@@ -1,0 +1,15 @@
+export const roles = {
+  citizen: "Citizen",
+  dispatcher: "Dispatcher",
+  driver: "Driver",
+  paramedic: "Paramedic",
+  hospital: "Hospital admin",
+  admin: "System admin",
+};
+export const areas = {
+  "Canal Road": [73.13, 31.43],
+  "Clock Tower": [73.079, 31.418],
+  "D Ground": [73.11, 31.407],
+  "University Road": [73.07, 31.44],
+};
+export const categories = ["Road collision", "Medical emergency", "Injury"];

@@ -1,0 +1,15 @@
+# Twenty-week delivery plan
+
+| Weeks | Milestone and exit evidence |
+|---|---|
+| 1–2 | Freeze scope, roles and research protocol. Review literature and confirm Faisalabad zone boundaries. |
+| 3–4 | M01 citizen reports, M02 queue, PWA, sessions, migrations and fleet registration. Extend current signed-in slice with guest tracking and pin selection. |
+| 5–6 | M03 manual allocation, M04 hospital capacity and referral, M05 shifts, GPS and handover. Demonstrate full closure across devices at 40%. |
+| 7–8 | M06 attributed routing, capability checks, stale tracking, ETA and declined referrals. |
+| 9–11 | M09 reversible duplicate review and M10 multi-unit exercises. Replay policies A/B for 65%. |
+| 12–13 | M07 isolated forecasting histories, validation MAE and demand map. |
+| 14–16 | M08 joint assignment and standby optimization. Run held-out A–D comparisons at 85%. |
+| 17–18 | M11 analytics, PDF and Excel, Urdu RTL, installation, lost connections and load tests. |
+| 19–20 | Repeat experiments, document limits and deliver code, generator, report and demonstration. |
+
+Prioritize reproducible dispatch experiments over optional media or hosting. Fire, flood and industrial cases will be review-only outside exercises.
