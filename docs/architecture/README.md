@@ -1,5 +1,18 @@
 # One application for Faisalabad
 
+## Milestone 10 · Local evaluation
+
+```mermaid
+flowchart LR
+  Fixture[Fixed roads, demand and seeds] --> Generator[500 synthetic calls per seed]
+  Generator --> Replay[Four policies in four conditions]
+  Replay --> Checks[Check counts, finite metrics and paired seeds]
+  Checks --> Summary[Markdown and offline HTML]
+  Checks --> Evidence[Run, metric and zone CSV files]
+```
+
+The evaluation command shares the simulator and contract definitions with the API. It uses a local research fixture and has no connection to sessions, dispatch actions or production data. The HTML uses native radio controls without scripts or external requests. It is a generated research document outside the six-dashboard PWA.
+
 ## Milestone 9 · Browser recovery
 
 ```mermaid

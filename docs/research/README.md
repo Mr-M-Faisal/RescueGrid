@@ -105,6 +105,12 @@ Each row compares D with C. Negative arrival differences indicate shorter waits 
 
 The outage is the only scenario whose p90 interval excludes zero. During closure more calls met the six-minute threshold under D, yet the proportion missed also rose. High unmet demand, fixed fleet size, repeated seeds and a single forecast limit interpretation. Intervals are exploratory and unadjusted for multiple comparisons. No result establishes field effectiveness.
 
+### Milestone 10 reproduction
+
+Run `npm.cmd run evaluate` from the repository root. The frozen [fixture](../../services/simulation/fixtures/faisalabad.json) comes from a local default six-site synthetic study with the seed-42 profile. It includes the ordered station names, road cost arrays, 169 rows of forecast weights, rules and 20 seeds. It excludes database identifiers, sessions, operational records and geometry. The road costs come from the project's local OSRM graph using OpenStreetMap data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The replay does not require a routing server or a new training run.
+
+The command writes five generated files to `.local/evaluation`. Each run replaces these outputs. The Markdown and HTML contain the SHA-256 of the compact JSON input. The metrics CSV gives means and paired intervals. The runs CSV preserves one record for each condition, seed and policy. The zones CSV shows the share reached within six minutes, aggregated over all calls in that zone. Wall-clock runtimes are excluded. See the [final report](final-report.md) for findings and limitations.
+
 ### Duplicate matching boundary check
 
 Nine labelled pairs, spaced an hour apart in the disposable database, exercise the actual PostGIS candidate view. Five are known links and four are distinct incidents. The view returned three true positives, one false positive, two false negatives and three true negatives. Precision was 3/4 and recall 3/5. One nearby independent incident was flagged. Two linked reports exceeded the distance or time threshold. This deliberately small boundary test cannot estimate population-level accuracy. Dispatcher confirmation remains essential.

@@ -2,6 +2,10 @@
 
 A local academic simulation of ambulance coordination in Faisalabad, Pakistan. Use fictional data only. **This app cannot summon help.**
 
+## Reproduce the local study
+
+Run `npm.cmd run evaluate` with Node 22.13 or later to generate a standalone interactive comparison, Markdown summary and three CSV files in `.local/evaluation`. Open `comparison.html` in a browser. The frozen study runs without a database, credentials or live routing. See the [final report](docs/research/final-report.md), [demonstration](docs/demo.md) and [reproduction notes](docs/research/README.md).
+
 ## Run in Windows PowerShell
 
 Start Docker Desktop, wait for Linux containers to be ready and run the following commands. On a fresh checkout run setup once. It generates random local passwords when .env is missing. If you manually created .env, fill in the empty values first.

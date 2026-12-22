@@ -10,6 +10,6 @@
 | 12–13 | Milestone 6 delivered M07 isolated histories, per-zone model selection, held-out errors and an interactive demand map. Freeze the forecast inputs for M08. |
 | 14–16 | Milestone 7 delivered M08 joint matching, standby optimization and 20 matched A-D runs. Test disruption sensitivity before generalizing. |
 | 17–18 | Milestone 8 delivered M11 analytics, historical reports, PDF and Excel exports and disruption comparisons. Milestone 9 adds English and Urdu, RTL, accessible mobile navigation, installation guidance, offline recovery, load and security checks. Physical device validation remains open. |
-| 19–20 | Repeat experiments, document limits and deliver code, generator, report and demonstration. |
+| 19–20 | Milestone 10 locally reproduces the four conditions, checks the published effects, and supplies an offline comparison, final report and guided demonstration. Physical device testing and audience review remain. |
 
 Prioritize reproducible dispatch experiments over optional media or hosting. Fire, flood and industrial cases will be review-only outside exercises.

@@ -1,0 +1,28 @@
+# RescueGrid demonstration guide
+
+Use fictional details only. Begin by identifying the app as an academic simulation. Never display the credentials file, private tracking links, local sign-in secrets or identifiable records to an audience.
+
+## Before the demonstration
+
+1. Run `npm.cmd run evaluate` from the repository root. Open `.local/evaluation/comparison.html` in a browser. It is self-contained and works without network access.
+2. For the live exercise, follow the [Windows setup](../README.md) and start the local application if it is stopped. Check readiness, local routing and a saved seed-42 forecast. Reserve separate tabs for each role using the sign-in page. Use only synthetic shifts and capacity in a dedicated demo environment.
+3. Confirm the demo driver is free, the hospital can publish a free bed and there are no conflicting open assignments. Do not clear an existing database to prepare the demo.
+
+## Eight-minute walkthrough
+
+| Time | Demonstration | Evidence to point out |
+|---|---|---|
+| 0–1 min | Open a citizen form. Type a fictional landmark and switch between English and Urdu. | Layout direction changes and the draft remains. |
+| 1–2 min | Publish hospital availability and start a simulated driver shift. Submit an injury report at Clock Tower. | A case number appears after confirmation. The dispatcher receives a queue update. |
+| 2–3 min | Verify one casualty, review available units, refresh the driver position if stale and confirm a dispatch. | Road time, eligibility and override rationale are visible. A human confirms assignment. |
+| 3–4 min | Acknowledge, depart and arrive as the driver. Request a referral as the paramedic. Accept as the hospital. | A reservation protects the last available bed. |
+| 4–5 min | Start transport, arrive at hospital, submit handover, confirm receipt and mark the crew ready. | Follow the timeline to closure and check release. End the demonstration shift. |
+| 5–6 min | Open a saved forecast and the coverage study. Show the administrator audit and a filtered snapshot. | Predictions, proposed moves and recorded actions are distinct. |
+| 6–7 min | Open the local comparison. Switch between baseline, closure and outage. | Clock Tower loses coverage in the baseline. During closure, more calls are also missed. |
+| 7–8 min | Demonstrate the offline fallback in a separate tab after a successful online visit. Restore the connection. | Only a public explanation appears offline. The original page returns after reconnection. |
+
+If a report response is lost, retry in the original form. If routing is unavailable, show the unavailable state and continue with the offline comparison. If a physical device is unavailable, label any browser viewport demonstration as emulation. Sign out of each tab at the end.
+
+## Repeatable evidence
+
+The [verification guide](testing/README.md) includes the full browser suite, the Urdu checks and load test. The [final report](research/final-report.md) explains interpretation. Generated data stay in the ignored workspace. Run the evaluation again to replace its five generated files.

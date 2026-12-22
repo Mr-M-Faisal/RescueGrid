@@ -2,6 +2,16 @@
 
 ## Current milestone
 
+Milestone 10 builds on 4763e14. It includes the evaluation command, frozen synthetic fixture, [final report](docs/research/final-report.md), [demo guide](docs/demo.md) and regression test. Generated outputs and environment files stay local.
+
+### Results and verification
+
+- Running npm.cmd run evaluate twice produced identical hashes for all five generated files. The offline comparison, summary and three CSV files are in .local/evaluation. The replay covers 320 policy runs and reproduced all 12 published comparisons. Baseline six-minute coverage rose 3.58 percentage points overall, while Clock Tower lost 18.91 points. Under closure the unserved share increased by 0.47 points.
+- With both feature flags enabled, npm.cmd run check passed lint, all 21 test results with no skips and a production build. Edge switched among all four scenarios at 360 and 1366 px. Each view rendered ten zones and five measures without page overflow. The local development server was restored.
+- The frozen replay does not rerun road extraction or model training. The guided demonstration has not been presented to a live audience. Next validate the bilingual PWA on physical devices and repeat the study with other demand profiles, fleet sizes and zone-level safeguards.
+
+## Milestone 9
+
 Milestone 9 builds on fd164dc. The six dashboards, guest flow and sign-in share an English and Urdu interface with RTL navigation, language and theme preferences, focus indicators and mobile controls. Installation guidance and a public bilingual offline page complement network recovery, coalesced position notifications, the fleet load harness and stricter HTTP boundaries.
 
 ### Verification and limitations
