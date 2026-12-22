@@ -108,6 +108,81 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
     sockets.push(socket);
     await once(socket, "connect", { signal: AbortSignal.timeout(4000) });
   }
+  await t.test("Forecast role boundaries and invalid input", async () => {
+    for (const role of ["driver", "citizen", "paramedic", "hospital"])
+      await call(role, "/demand", null, 403);
+    await call("dispatcher", "/demand", {}, 403);
+    await call(
+      "admin",
+      "/demand",
+      { seed: -1, requestId: crypto.randomUUID() },
+      400,
+    );
+    await call(
+      "admin",
+      "/demand",
+      { seed: 10, requestId: crypto.randomUUID(), counts: [2] },
+      400,
+    );
+    await call("dispatcher", "/demand/1", null, 404);
+  });
+  await t.test(
+    "Seeded forecasts, transactional retries and matched held-out errors",
+    { skip: !process.env.TEST_FORECAST },
+    async () => {
+      const body = { seed: 42, requestId: crypto.randomUUID() };
+      const event = once(sockets[0], "forecast", {
+        signal: AbortSignal.timeout(65000),
+      });
+      const before = (await dash("dispatcher")).incidents.length;
+      const [first, duplicate] = await Promise.all([
+        call("admin", "/demand", body),
+        call("admin", "/demand", body),
+      ]);
+      assert.deepEqual(await event, [first.id]);
+      assert.deepEqual(first, duplicate);
+      assert.deepEqual(first, await call("admin", "/demand", body));
+      await call("admin", "/demand", { ...body, seed: 2 }, 409);
+      assert.equal((await call("dispatcher", "/demand")).length, 1);
+      assert.equal(
+        (
+          await alternate.query(
+            "SELECT count(*) FROM audit_log WHERE action='Trained demand models'",
+          )
+        ).rows[0].count,
+        "1",
+      );
+      assert.deepEqual(first, await call("dispatcher", "/demand/" + first.id));
+      const repeated = await call("admin", "/demand", {
+        ...body,
+        requestId: crypto.randomUUID(),
+      });
+      assert.deepEqual(first.snapshot, repeated.snapshot);
+      assert.equal(first.snapshot.zones.length, 10);
+      for (const zone of first.snapshot.zones) {
+        assert.equal(
+          zone.winner,
+          zone.validation.average <= zone.validation.boost
+            ? "average"
+            : "boost",
+        );
+        for (const method of ["average", "boost"]) {
+          const predicted = zone.estimates[method];
+          assert.equal(predicted.length, 169);
+          assert.ok(predicted.every((x) => Number.isFinite(x) && x >= 0));
+          const error =
+            zone.counts
+              .slice(-168)
+              .reduce(
+                (total, count, i) => total + Math.abs(count - predicted[i]),
+                0,
+              ) / 168;
+          assert.ok(Math.abs(error - zone.test[method]) < 0.000051);
+        }
+      }
+      assert.equal((await dash("dispatcher")).incidents.length, before);
+    },
+  );
   const update = (i) =>
     once(sockets[i], "refresh", { signal: AbortSignal.timeout(4000) });
   const body = {

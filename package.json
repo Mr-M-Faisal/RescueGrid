@@ -6,6 +6,7 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "forecast:setup": "python -m venv .venv && .venv\\Scripts\\python.exe -m pip install --cache-dir .local/pip --only-binary=:all: -r services/ai/forecast.txt",
     "routing:setup": "node scripts/routing.js",
     "setup": "node scripts/manage.js setup",
     "dev": "node scripts/manage.js dev",

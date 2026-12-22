@@ -9,7 +9,7 @@ export async function api(path, body) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(path === "/demand" && body ? 70000 : 8000),
   });
   if (response.status === 204) return;
   const result = await response.json();

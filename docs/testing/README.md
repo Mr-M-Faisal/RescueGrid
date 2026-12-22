@@ -23,3 +23,20 @@ Run npm.cmd run routing:setup once. In PowerShell set $env:TEST_ROADS='1' before
 Run the road-enabled commands above with Python 3 available. The API suite checks positive and distant duplicate examples, access denial, reversible linking, witness status, simultaneous assignments, crew isolation and closure in stages. It generates two matched 500-call runs, compares saved frames, branches three disruptions and checks the incident count. A small controlled network verifies policy ordering independently of the installed roads.
 
 In Edge the road-enabled workflow also generates and branches a scenario, merges two citizen reports, undoes and repeats the decision, verifies two casualties, assigns both units and releases RG-20 after no transport while RG-01 completes hospital handover. The guest retry exercise remains independent. This creates saved exercises, witness history and closed missions on the local demo database. Screenshots stay under .local/previews.
+
+## Milestone 6
+
+Prepare forecasting and routing first. Run these from Windows PowerShell with Compose running. Stop the development supervisor before the production build.
+
+```powershell
+npm.cmd run forecast:setup
+.\.venv\Scripts\python.exe -B services/ai/test_demand.py
+$env:TEST_FORECAST='1'
+$env:TEST_ROADS='1'
+npm.cmd run check
+npm.cmd run dev
+```
+
+In another terminal set both flags and run node tests/browser.js. An admin training run is saved in the demo database. An already signed-in dispatcher must receive the new option, replay the first held-out hour, toggle the past layer, navigate by keyboard and inspect ten error rows. Edge also checks the narrow dark layout. Screenshots stay under .local/previews.
+
+The Python tests perturb future outcomes and check a zero-count tie. The isolated API suite denies unauthorized requests and invalid seeds. TEST_FORECAST enables training, concurrent and repeated retries, saved-run equality, independent test MAE recalculation, deterministic generation, notification and incident count checks. TEST_ROADS controls the separate OSRM regression suite.

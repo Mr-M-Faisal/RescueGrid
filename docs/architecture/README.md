@@ -11,7 +11,9 @@ flowchart LR
   S[Python scenario generator] -->|Seeded calls| A
   A -->|Calls and OSRM matrix| E[Independent A and B simulations]
   E -->|Saved replay via API| DB
-  A -. forecasts and OR-Tools .-> F[FastAPI]
+  A -->|Seed and zone count| W[Local Python forecasting worker]
+  W -->|Validated hourly series and scores| A
+  A -. future optimization .-> F[FastAPI and OR-Tools]
   A -->|local driving time| O[OSRM]
   P -->|optional street tiles| M[MapLibre and OpenStreetMap]
   A -. outbox .-> Q[BullMQ and test inbox]
@@ -26,11 +28,11 @@ Solid lines are implemented. One browser application uses two local ports. Futur
 |---|---|---|---|
 | /citizen | Own reports | Submit and track | Citizen-only registration |
 | /report and /track | One guest link | Submit, status and approximate travel time | Private notifications |
-| /dispatcher | Single demo area | Review duplicates, verify, assign each casualty, replay exercises | Escalate |
+| /dispatcher | Single demo area | Review duplicates, verify, assign each casualty, replay exercises, inspect forecasts | Escalate |
 | /driver | Own vehicle missions | Shift, foreground GPS, simulation, mission transitions and release | Breakdown escalation |
 | /paramedic | Linked ambulance | Referrals, no transport and simulated handover | Multiple crews |
 | /hospital | Managed facility | Publish capacity, decide referrals, confirm receipt | Multiple facilities |
-| /admin | Operational history | Register units and hospitals, read audit, replay exercises | Organizations |
+| /admin | Operational history | Register units and hospitals, read audit, replay exercises, train demand models | Organizations |
 
 API sessions authorize one role. The URL selects a view only. Add organization and area checks before adding another organization. Staff provisioning will be administrative.
 

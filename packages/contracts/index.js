@@ -20,3 +20,10 @@ export const capabilities = {
   equipment: ["oxygen", "monitor", "extrication"],
   skills: ["basic", "advanced", "rescue"],
 };
+
+// One-hour targets. Every stored replay ends with one unobserved forecast.
+export const demandWindow = {
+  trainHours: 8 * 7 * 24,
+  validationHours: 2 * 7 * 24,
+  testHours: 7 * 24,
+};

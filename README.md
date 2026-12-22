@@ -34,6 +34,15 @@ Verify the original and confirm two casualties. Choose each casualty in turn and
 
 Install Python 3 on PATH as python. The generator uses the standard library. With local routing running, open **Simulation lab** as dispatcher or admin. Choose a seed, 2 to 500 calls and 2 to 4 vehicles. Step through the calls or play at up to 10x speed. Branch at a selected call to simulate delay, unit loss or blocked access. Show final results to compare distance and road-time policies. Saved runs can be reopened without routing. See the [evaluation assumptions](docs/research/README.md).
 
+## Forecast fictional demand
+
+Run `npm.cmd run forecast:setup` once on Windows with Python 3.14 on PATH. This creates a project-local environment and installs pinned research packages. No pretrained weights, patient records or external data feeds are used.
+
+1. Sign in as admin, open **Demand forecasts** and choose **Train and compare** with history seed 42.
+2. Open the saved run as dispatcher. Select a map zone or use **Inspect zone** to compare its next-hour estimate, weekday average and last 24 hours of calls.
+3. Move the forecast origin back into the held-out week. Toggle **Past calls** and **Forecast** to compare the previous completed hour with the next hour. The replay also shows the observed outcome for the forecast hour when available.
+4. Open **Forecast error report and training period** to inspect model selection, dates and held-out errors. The synthetic clock uses Pakistan time. Geography and counts are illustrative. Forecasting cannot assign or move a vehicle.
+
 ## Try an incident
 
 Use separate tabs for each role. Select the role at sign-in and enter only the value after DEMO_PASSWORD=. The sign-in form supplies the address automatically. The six addresses use citizen, dispatcher, driver, paramedic, hospital or admin followed by @rescuegrid.test. Do not publish this file or share the password. Seed reruns leave existing hashes untouched.
@@ -55,6 +64,7 @@ All six roles have dedicated controls or read-only views. To install, use the do
 | npm.cmd run | Purpose |
 |---|---|
 | setup | Create missing .env, install locked local dependencies, wait for Compose, apply migrations and insert missing demo accounts |
+| forecast:setup | Prepare the optional local forecasting worker in .venv |
 | routing:setup | Prepare the local road network and verify a positive OSRM route |
 | dev | Start or reuse infrastructure, migrate, seed and supervise the API and Next.js together |
 | dev:web | Next development server only on 3000 |
@@ -69,7 +79,7 @@ All six roles have dedicated controls or read-only views. To install, use the do
 | check | Lint, integration tests and build, stopping on failure |
 | stop | Stop processes launched by dev. Infrastructure stays available |
 
-Use Ctrl+C to end foreground development. Run infra:down separately to conserve RAM. The app does not start the optional Python services.
+Use Ctrl+C to end foreground development. Run infra:down separately to conserve RAM. Express starts short-lived Python workers on demand. No additional web service is required.
 
 ## Repository guide
 
@@ -94,7 +104,7 @@ RescueGrid/
   packages/contracts/     roles and report values
   scripts/                Windows supervisor, setup and icon generation
   services/
-    ai/                   optional FastAPI entry point
+    ai/                   demand worker, evaluation tests and optional FastAPI entry point
     simulation/           deterministic fictional calls
   tests/                  integration and Edge browser checks
   compose.yaml            PostGIS and Redis

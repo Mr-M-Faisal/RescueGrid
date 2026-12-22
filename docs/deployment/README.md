@@ -13,3 +13,9 @@ Run npm.cmd run routing:setup with Linux containers and curl.exe. The ignored .l
 Road data copyright [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. The fixed west, south, east and north bounds are 73.064, 31.401, 73.137 and 31.446. The setup script reuses this small extract. Larger deployments should obtain a regional provider extract. Do not use the map endpoint for bulk downloads.
 
 The [OSRM route API](https://project-osrm.org/docs/v5.24.0/api/) is queried locally with a 500 m snap limit and 1.5 second timeout. Snapped road distances omit off-road access. Disconnected roads, identical snapped points, stale samples and service failures can yield unavailable estimates. No hosted router fallback is configured. The optional street tile switch remains independent.
+
+## Forecasting environment
+
+Use npm.cmd run forecast:setup from the project root on Windows with 64-bit Python 3.14. The first installation downloads binary packages listed in services/ai/forecast.txt into a local virtual environment. The package cache is under .local/pip. Run .venv\Scripts\python.exe -m pip check to verify dependencies.
+
+Express invokes the isolated worker with a seed and zone count. A single training process runs at a time with a 60-second timeout. This local configuration needs no FastAPI listener, GPU, pretrained model file, OSRM or network access during training. Past snapshots can be viewed while training is unavailable. Keep the environment, package cache and database outside source control.

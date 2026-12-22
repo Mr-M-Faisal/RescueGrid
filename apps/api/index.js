@@ -1,3 +1,4 @@
+import { demand } from "./demand.js";
 import { exercises } from "./exercises.js";
 import { reviews, reviewQueue, split } from "./cases.js";
 import { allocation, arrival, assign, requirements } from "./allocation.js";
@@ -120,6 +121,7 @@ app.use(async (req, res, next) => {
   req.user = await authenticate(req.token);
   next();
 });
+demand(app, { io, fail });
 exercises(app, { io, fail });
 reviews(app, { fail, io });
 allocation(app, { fail, io });

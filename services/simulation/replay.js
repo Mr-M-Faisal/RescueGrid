@@ -6,7 +6,7 @@ export const bases = [
   [73.09, 31.41],
   [73.12, 31.433],
 ];
-const locations = {
+export const locations = {
   ...areas,
   "Sector 1": [73.083, 31.434],
   "Sector 2": [73.098, 31.425],

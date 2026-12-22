@@ -1,5 +1,6 @@
 "use client";
 import { Registry, Eta } from "./allocation";
+import { Demand } from "./demand";
 import { Exercises } from "./exercises";
 import { Mission, Capacity, Inventory, Audit, Timeline } from "./mission";
 
@@ -17,6 +18,7 @@ export default function Workspace({ role }) {
     [error, warn] = useState(""),
     [busy, lock] = useState(false),
     [live, connect] = useState(false);
+  const [latest, announce] = useState(null);
   const refresh = useRef(null);
   useEffect(() => {
     if (login) {
@@ -52,6 +54,7 @@ export default function Workspace({ role }) {
     });
     socket.on("disconnect", () => connect(false));
     socket.on("refresh", load);
+    socket.on("forecast", announce);
     const interval = [
       "dispatcher",
       "driver",
@@ -162,6 +165,9 @@ export default function Workspace({ role }) {
       {data && (
         <>
           <h2>{roles[role]} dashboard</h2>
+          {["dispatcher", "admin"].includes(role) && (
+            <Demand role={role} live={live} latest={latest} />
+          )}
           {["dispatcher", "admin"].includes(role) && <Exercises />}
           {role === "citizen" && <Report refresh={() => refresh.current()} />}
           {role === "dispatcher" && (

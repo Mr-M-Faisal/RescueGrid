@@ -2,6 +2,21 @@
 
 ## Current milestone
 
+Milestone 6 builds on b7d1dd3. M07 adds seeded synthetic histories, hourly aggregation by zone, a weekday-hour baseline, gradient boosting, selection by validation MAE, an interactive past and forecast map and saved forecast error reports. The ten simulation sites and 11 weeks of hourly counts produce 18,480 observations. Training uses eight weeks, validation two and testing one. No operational incident is used. A short-lived local Python worker runs through Express. No persistent AI port is needed.
+
+### Verification
+
+- The first Windows npm command failed to resolve a forward-slash executable path. Corrected the script and repeated forecast:setup. pip check found no broken dependencies. During installation, an unavailable worker returned 503 with zero persisted forecasts.
+- Both Python tests passed, including changed future observations and a zero-demand tie. The road-only regression run passed 12 Node results with the optional training test skipped. With both TEST_FORECAST and TEST_ROADS set, npm.cmd run check passed lint, 13 Node results without skips and the production build. The integration suite exercised duplicate concurrent requests, role denial, audit and socket delivery, deterministic snapshots and independent held-out error calculations.
+- Edge trained and reopened seed 42 as different roles, received the saved-run notification, toggled history, replayed an observed hour and checked all ten error rows. A mobile screenshot revealed missing polygon areas from floating-point comparisons against the same site. The renderer now skips self-comparisons. A regression check verified ten nonempty polygons with combined area equal to the map. Desktop and dark mobile previews are in ignored .local/previews. The six-role regression passed through duplicate review, two crews, referral decline and acceptance, handover, guest retry, release and access denial.
+- Seed 42 selected boosting for seven zones and averages for three. Test MAE was 0.8659 for averages, 0.8558 for boosting and 0.8644 for validation selection. The unobserved hour starting 23 March 2026 at midnight PKT had 11.21 expected fictional calls across all zones. These are demonstration results.
+
+### Limits and next task
+
+The historical clock, zone boundaries and activity patterns are synthetic. Saved runs replay fixed estimates. They do not update from incoming reports. The test period is for retrospective inspection. Physical devices and real-world validity remain untested. Next implement M08 joint allocation and standby planning with human review, coverage constraints, move limits and matched held-out comparisons.
+
+## Milestone 5
+
 Milestone 5 builds on 7458bc1. Migration 005 and the dispatcher dashboard add proximity and time checks, reversible duplicate review, independent ambulance assignments and a casualty resource ledger. The dispatcher confirms a count at verification and assigns one mission per casualty. A seeded Python generator, saved playback with disruptions and matched A/B analytics run separately from the operational queue. All data used here is fictional.
 
 ### Evidence
@@ -13,7 +28,7 @@ Milestone 5 builds on 7458bc1. Migration 005 and the dispatcher dashboard add pr
 
 ### Limits and next task
 
-Counts and common equipment requirements are fixed at verification. The 150 m and ten-minute duplicate rule needs labelled precision and recall testing. The simulation uses fixed bases, a single disruption window, synthetic service times and a bounded road extract. Physical devices, full study runs, forecasting and relocation remain outstanding. Next prepare chronological synthetic histories and a demand forecasting baseline for M07.
+Counts and common equipment requirements are fixed at verification. The 150 m and ten-minute duplicate rule needs labelled precision and recall testing. The simulation uses fixed bases, a single disruption window, synthetic service times and a bounded road extract. Physical devices, full study runs and relocation remain outstanding. M07 followed in Milestone 6.
 
 ## Milestone 4
 
@@ -81,7 +96,7 @@ Local previews are under .local/previews and excluded from Git. The browser exer
 - A retry key survives in the open form only. Reconnection refreshes the current snapshot. Durable event replay, account provisioning, multi-organization permissions and session hardening remain open. Local credentials and plain HTTP loopback are for demonstration only.
 - Physical phone installation, HTTPS, Urdu, GPS interruptions, load tests and the research comparisons have not been verified. GPS tests use browser emulation. No background tracking is promised.
 - Limited RAM and C drive space make additional containers expensive. The npm cache is on D. Docker and Windows manage their own storage. ESLint 9.39.5 emitted an end-of-support warning. The current React lint plugin declares support through ESLint 9. Plan a compatible update.
-- One transfer reserves one resource. Multi-unit incidents and field testing are pending.
+- One transfer reserves one resource. Milestone 5 added multi-unit incidents. Field testing remains pending.
 
 ## Project references
 

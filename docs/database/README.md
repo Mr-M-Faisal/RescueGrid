@@ -35,6 +35,16 @@ erDiagram
   USERS ||--o{ EXERCISES : creates
 ```
 
+### Migration 006
+
+demand_runs stores the author, creation timestamp, nonnegative seed, request UUID and a synthetic JSONB snapshot. The unique author and request UUID pair protects retries. A snapshot includes the software version, time boundaries, zone labels, site coordinates, complete hourly counts, both prediction series, validation and test errors and the selected model per zone. The API saves the audit event in the same transaction. There are no operational incident, patient, vehicle or facility joins.
+
+```mermaid
+erDiagram
+  USERS ||--o{ DEMAND_RUNS : trains
+  USERS ||--o{ AUDIT_LOG : performs
+```
+
 ### Proposed full relationship model
 
 The diagram includes future entities. Consult database/migrations for the exact installed schema. Join entities represent memberships or decisions with timestamps. All scenario-specific data will be partitioned by scenario before replay.

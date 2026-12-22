@@ -62,6 +62,64 @@ try {
     return tab;
   }
   if (!process.argv.includes("--public")) {
+    if (process.env.TEST_FORECAST) {
+      const viewer = await login("dispatcher");
+      const trainer = await login("admin");
+      for (const tab of [trainer, viewer])
+        await tab.getByText(/Demand forecasts/).click();
+      assert.equal(await viewer.getByText("Train and compare").count(), 0);
+      await trainer.getByLabel("History seed").fill("42");
+      await trainer.getByText("Train and compare").click();
+      await trainer.getByText(/Outcome pending/).waitFor({ timeout: 75000 });
+      const id = await trainer.getByLabel("Saved forecasts").inputValue();
+      await viewer.getByLabel("Saved forecasts").selectOption(id);
+      await viewer.getByText(/Outcome pending/).waitFor();
+      const areas = await viewer
+        .locator(".heat polygon")
+        .evaluateAll((polygons) =>
+          polygons.map((p) => {
+            const points = Array.from(p.points);
+            return Math.abs(
+              points.reduce((sum, v, i) => {
+                const next = points[(i + 1) % points.length];
+                return sum + v.x * next.y - next.x * v.y;
+              }, 0) / 2,
+            );
+          }),
+        );
+      assert.equal(areas.length, 10);
+      assert.ok(areas.every((a) => a > 0));
+      assert.ok(Math.abs(areas.reduce((a, b) => a + b, 0) - 640 * 460) < 1);
+
+      await viewer.getByLabel("Forecast origin").press("Home");
+      await viewer.getByText(/Observed in replay/).waitFor();
+      await viewer.getByText("Past calls", { exact: true }).click();
+      await viewer.getByText(/Previous hour/).waitFor();
+      await viewer.locator(".heat g").first().press("Enter");
+      assert.equal(await viewer.getByLabel("Inspect zone").inputValue(), "0");
+      await viewer.getByText("Forecast", { exact: true }).click();
+      await viewer.getByLabel("Forecast origin").press("ArrowRight");
+      await viewer.getByText(/Forecast error report/).click();
+      assert.equal(await viewer.locator(".errorsTable tbody tr").count(), 10);
+      await viewer
+        .locator(".demand")
+        .screenshot({ path: dir + "forecast.png" });
+      await trainer.getByText(/Forecast error report/).click();
+      await trainer.getByTitle("Switch theme").click();
+      assert(
+        await trainer.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      );
+      await trainer
+        .locator(".demand")
+        .screenshot({ path: dir + "forecast-mobile.png" });
+      await trainer.close();
+      await viewer.close();
+      console.log(
+        "Training, forecast notification, replay, mobile layout and accuracy passed",
+      );
+    }
     if (process.env.TEST_ROADS) {
       const lab = await login("admin");
       await lab.getByText(/Simulation lab/).click();
