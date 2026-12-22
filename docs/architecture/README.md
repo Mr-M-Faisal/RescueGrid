@@ -1,5 +1,22 @@
 # One application for Faisalabad
 
+## Milestone 9 · Browser recovery
+
+```mermaid
+flowchart TD
+  Tab[One bilingual tab] -->|authorized read| API[Express]
+  API -->|snapshot| Ready[Current role view]
+  Ready -->|offline or failed refresh| Pause[Keep draft in memory and pause controls]
+  Pause -->|online, foreground or retry| API
+  API -->|401 or 403| Block[Clear displayed records and offer sign-in]
+  Tab -->|navigation without network| Static[Public bilingual fallback]
+  Static -->|retry original URL| Tab
+  GPS[Committed position samples] -->|80 ms window| Signal[Dispatch invalidation]
+  Signal -->|one read plus a pending refresh| API
+```
+
+Language and theme are origin preferences. Form values and protocol enums stay unchanged across language switches. Direction follows the document except for maps, coordinates and machine identifiers. Dashboard refreshes use one in-flight read per tab and collapse concurrent invalidations into a trailing read. Hidden tabs skip interval polls. The foreground event restores polling and reads fresh state. Offline events invalidate outstanding dashboard responses and pause GPS. Signing out still clears local access when disconnected. No background queue replays a clinical or dispatch decision.
+
 A fast response to one call can leave the next zone uncovered. The project will compare dispatch and relocation policies while keeping a human dispatcher responsible for every assignment. All records are synthetic.
 
 ```mermaid

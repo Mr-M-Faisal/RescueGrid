@@ -1,3 +1,5 @@
+"use client";
+import { useTranslate } from "@/lib/locale";
 import { useEffect, useState } from "react";
 import { Button } from "./ui/button";
 import { api } from "../lib/api";
@@ -38,28 +40,32 @@ const disruptions = {
   closure: "Unit 2 outbound roads blocked",
 };
 function Comparison({ frames }) {
+  const tr = useTranslate();
+
   const a = metrics(frames, "A"),
     b = metrics(frames, "B");
   return (
     <section>
-      <h3>Matched dispatch comparison</h3>
+      <h3>{tr("Matched dispatch comparison")}</h3>
       <p>
-        First arrival among served calls. Unserved calls have no arrival time.
+        {tr(
+          "First arrival among served calls. Unserved calls have no arrival time.",
+        )}
       </p>
       <table className="comparison">
         <thead>
           <tr>
-            <th>Measure</th>
-            <th>A · Distance</th>
-            <th>B · Road time</th>
+            <th>{tr("Measure")}</th>
+            <th>{tr("A · Distance")}</th>
+            <th>{tr("B · Road time")}</th>
           </tr>
         </thead>
         <tbody>
           {labels.map((label, n) => (
             <tr key={label}>
-              <td>{label}</td>
-              <td>{a[n]}</td>
-              <td>{b[n]}</td>
+              <td>{tr(label)}</td>
+              <td>{tr(a[n])}</td>
+              <td>{tr(b[n])}</td>
             </tr>
           ))}
         </tbody>
@@ -68,20 +74,26 @@ function Comparison({ frames }) {
   );
 }
 function Response({ result, title }) {
+  const tr = useTranslate();
+
   return (
     <div className="candidate">
-      <strong>{title}</strong>
+      <strong>{tr(title)}</strong>
       <p>
         {result.units.length
           ? result.units.map((n) => "SIM-" + n).join(", ")
-          : "Unserved"}{" "}
-        · {minutes(result.response)}
+          : tr("Unserved")}{" "}
+        · {tr(minutes(result.response))}
       </p>
-      <p>{result.missing} unfilled</p>
+      <p>
+        {result.missing} {tr("unfilled")}
+      </p>
     </div>
   );
 }
 function Playback({ exercise, fork, busy }) {
+  const tr = useTranslate();
+
   const { frames } = exercise.replay;
   const [index, seek] = useState(0),
     [playing, play] = useState(false),
@@ -104,22 +116,26 @@ function Playback({ exercise, fork, busy }) {
   return (
     <section className="panel playback">
       <div className="eyebrow">
-        Exercise #{exercise.id} · Seed {config.seed} · {config.fleet} simulated
-        units
+        {tr("Exercise #")}
+        {exercise.id} {tr("· Seed")} {config.seed} · {tr(config.fleet)}{" "}
+        {tr("simulated units")}
       </div>
       <h2>
-        Call {index + 1} of {frames.length} · T+{current.minute} min
+        {tr("Call")} {index + 1} {tr("of")} {frames.length} {tr("· T+")}
+        {current.minute} {tr("min")}
       </h2>
       <p>
-        {disruptions[config.disruption]}
-        {config.disruption !== "none" &&
-          " · Calls " +
-            (config.start + 1) +
-            " to " +
-            Math.min(frames.length, config.start + config.length)}
+        {tr(disruptions[config.disruption])}
+        {tr(
+          config.disruption !== "none" &&
+            " · Calls " +
+              (config.start + 1) +
+              " to " +
+              Math.min(frames.length, config.start + config.length),
+        )}
       </p>
       <input
-        aria-label="Call position"
+        aria-label={tr("Call position")}
         type="range"
         min="0"
         max={frames.length - 1}
@@ -133,23 +149,23 @@ function Playback({ exercise, fork, busy }) {
             play(!playing);
           }}
         >
-          {playing ? "Pause" : "Play"}
+          {tr(playing ? "Pause" : "Play")}
         </Button>
         <Button
           variant="outline"
           disabled={index === frames.length - 1}
           onClick={() => jump(index + 1)}
         >
-          Step
+          {tr("Step")}
         </Button>
         <Button variant="outline" onClick={() => jump(0)}>
-          Restart
+          {tr("Restart")}
         </Button>
         <Button variant="outline" onClick={() => jump(frames.length - 1)}>
-          Show final results
+          {tr("Show final results")}
         </Button>
         <select
-          aria-label="Playback speed"
+          aria-label={tr("Playback speed")}
           style={{ width: "auto" }}
           value={speed}
           onChange={(e) => setSpeed(Number(e.target.value))}
@@ -164,18 +180,22 @@ function Playback({ exercise, fork, busy }) {
       <div className="split">
         <div>
           <div className="eyebrow">
-            {current.A.disrupted ? "Disruption active" : "Synthetic call"}
+            {tr(current.A.disrupted ? "Disruption active" : "Synthetic call")}
           </div>
           <h3>
-            {current.category} · {current.landmark}
+            {tr(current.category)} · {current.landmark}
           </h3>
           <p>
-            {current.casualties} affected · {current.service} min service
+            {current.casualties} {tr("affected ·")} {current.service}{" "}
+            {tr("min service")}
           </p>
-          <Response result={current.A} title="A · Nearest straight-line unit" />
-          <Response result={current.B} title="B · Shortest road time" />
+          <Response
+            result={current.A}
+            title={tr("A · Nearest straight-line unit")}
+          />
+          <Response result={current.B} title={tr("B · Shortest road time")} />
           <label>
-            Branch from this call
+            {tr("Branch from this call")}
             <select
               disabled={busy}
               value=""
@@ -191,18 +211,19 @@ function Playback({ exercise, fork, busy }) {
               }}
             >
               <option disabled value="">
-                Choose a disruption
+                {tr("Choose a disruption")}
               </option>
               {Object.entries(disruptions).map(([k, v]) => (
                 <option key={k} value={k}>
-                  {v}
+                  {tr(v)}
                 </option>
               ))}
             </select>
           </label>
           <p>
-            Creates a new replay with the same calls and roads. The original
-            stays saved.
+            {tr(
+              "Creates a new replay with the same calls and roads. The original stays saved.",
+            )}
           </p>
         </div>
         <Comparison frames={frames.slice(0, index + 1)} />
@@ -211,6 +232,8 @@ function Playback({ exercise, fork, busy }) {
   );
 }
 export function Exercises() {
+  const tr = useTranslate();
+
   const [rows, list] = useState([]),
     [exercise, show] = useState(null),
     [busy, lock] = useState(false),
@@ -238,10 +261,11 @@ export function Exercises() {
   }
   return (
     <details className="panel lab">
-      <summary>Simulation lab · Replay and analytics</summary>
+      <summary>{tr("Simulation lab · Replay and analytics")}</summary>
       <p>
-        Isolated fictional fleet. Comparing policies never dispatches an
-        operational unit.
+        {tr(
+          "Isolated fictional fleet. Comparing policies never dispatches an operational unit.",
+        )}
       </p>
       <form
         onSubmit={(e) => {
@@ -264,7 +288,7 @@ export function Exercises() {
             ["fleet", "Units", 4, 2, 4],
           ].map(([key, title, value, min, max]) => (
             <label key={key}>
-              {title}
+              {tr(title)}
               <input
                 type="number"
                 name={key}
@@ -276,27 +300,27 @@ export function Exercises() {
             </label>
           ))}
         </div>
-        <Button disabled={busy}>Generate scenario</Button>
+        <Button disabled={busy}>{tr("Generate scenario")}</Button>
       </form>
       {error && (
         <p className="error" role="alert">
-          {error}
+          {tr(error)}
         </p>
       )}
       <label>
-        Saved exercises
+        {tr("Saved exercises")}
         <select
           disabled={busy}
           value={exercise?.id || ""}
           onChange={(e) => load(+e.target.value)}
         >
           <option disabled value="">
-            Select a replay
+            {tr("Select a replay")}
           </option>
           {rows.map((r) => (
             <option key={r.id} value={r.id}>
-              #{r.id} · Seed {r.config.seed} · {r.config.count} calls ·{" "}
-              {disruptions[r.config.disruption]}
+              #{r.id} {tr("· Seed")} {tr(r.config.seed)} · {tr(r.config.count)}{" "}
+              {tr("calls ·")} {tr(disruptions[r.config.disruption])}
             </option>
           ))}
         </select>

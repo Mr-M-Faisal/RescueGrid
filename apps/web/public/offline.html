@@ -1,1 +1,81 @@
-<!doctype html><meta name="viewport" content="width=device-width"><title>Offline | RescueGrid</title><main style="font:1.25rem system-ui;padding:10%"><h1>RescueGrid is offline</h1>Reconnect to access the simulation. <a href="/">Retry</a></main>
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Offline | RescueGrid</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font:
+        1.1rem/1.6 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 32rem;
+      margin: 12vh auto;
+      padding: 6%;
+    }
+    button {
+      font: inherit;
+      background: #007969;
+      color: white;
+      border: 0;
+      border-radius: 0.75rem;
+      padding: 0.6rem 1rem;
+      cursor: pointer;
+    }
+  </style>
+  <main>
+    <button id="language" lang="ur">اردو</button>
+    <h1>RescueGrid is offline</h1>
+    <p>
+      Simulation only. No private records are saved offline. Reconnect to reopen
+      this page.
+    </p>
+    <button id="retry">Retry</button>
+  </main>
+  <script>
+    const root = document.documentElement,
+      language = document.querySelector("#language"),
+      retry = document.querySelector("#retry");
+    function render(urdu) {
+      root.dir = urdu ? "rtl" : "ltr";
+      root.lang = urdu ? "ur" : "en";
+      language.lang = urdu ? "en" : "ur";
+      language.textContent = urdu ? "English" : "اردو";
+      document.querySelector("h1").textContent = urdu
+        ? "ریسکیو گرڈ آف لائن ہے"
+        : "RescueGrid is offline";
+      document.querySelector("p").textContent = urdu
+        ? "صرف مشق۔ نجی ریکارڈ آف لائن محفوظ نہیں ہوتے۔ صفحہ دوبارہ کھولنے کے لیے رابطہ بحال کریں۔"
+        : "Simulation only. No private records are saved offline. Reconnect to reopen this page.";
+      retry.textContent = urdu ? "دوبارہ کوشش کریں" : "Retry";
+    }
+    try {
+      render(localStorage.language === "ur");
+    } catch {}
+    language.onclick = () => {
+      render(root.lang !== "ur");
+      try {
+        localStorage.language = root.lang;
+      } catch {}
+    };
+    retry.onclick = () => location.reload();
+    async function reconnect() {
+      if (!navigator.onLine) return;
+      try {
+        const res = await fetch(location.pathname, {
+          method: "HEAD",
+          cache: "no-store",
+        });
+        if (res.ok) {
+          location.reload();
+          return;
+        }
+      } catch {}
+      setTimeout(reconnect, 5000);
+    }
+    window.addEventListener("online", () => setTimeout(reconnect, 400));
+    if (navigator.onLine) setTimeout(reconnect, 1500);
+  </script>
+</html>

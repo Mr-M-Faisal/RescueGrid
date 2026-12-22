@@ -34,10 +34,14 @@ await redis.connect();
 const fail = (status, message) => {
   throw Object.assign(Error(message), { status });
 };
+app.disable("x-powered-by");
 app.use(
   (req, res, next) => {
     res.set({
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Headers": "Authorization, Content-Type",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -50,6 +54,8 @@ app.use(
         user: req.user?.id,
       }),
     );
+    if (req.headers.origin && req.headers.origin !== origin)
+      return res.status(403).json({ error: "Origin denied" });
     if (req.method === "OPTIONS") return res.sendStatus(204);
     next();
   },
@@ -119,7 +125,7 @@ io.on("connection", (socket) => {
 });
 publicRoutes(app, { fail, change, redis });
 app.use(async (req, res, next) => {
-  req.token = req.headers.authorization?.replace(/^Bearer /, "");
+  req.token = /^Bearer ([a-f0-9]{48})$/.exec(req.headers.authorization)?.[1];
   req.user = await authenticate(req.token);
   next();
 });

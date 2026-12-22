@@ -70,6 +70,24 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
     if (status !== 204) return r.json();
   }
   const dash = (r) => call(r, "/dashboard/" + r);
+  await t.test("API privacy, origin and invalid payload handling", async () => {
+    const path = url + "/dashboard/citizen";
+    const response = await fetch(path, {
+      headers: { origin: "https://outside.invalid" },
+    });
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.has("x-powered-by"), false);
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    const invalid = await fetch(url + "/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{",
+    });
+    assert.equal(invalid.status, 400);
+    assert.deepEqual(await invalid.json(), { error: "Invalid fields" });
+  });
   await t.test("Readiness and dashboard boundaries", async () => {
     const health = await call(null, "/health/ready");
     assert.equal(health.redis, "PONG");
@@ -89,6 +107,10 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
         })
       ).token;
       await dash(r);
+      const invalidScheme = await fetch(url + "/dashboard/" + r, {
+        headers: { authorization: "Basic " + tokens[r] },
+      });
+      assert.equal(invalidScheme.status, 401);
       await call(
         r,
         "/dashboard/" + (r === "driver" ? "citizen" : "driver"),

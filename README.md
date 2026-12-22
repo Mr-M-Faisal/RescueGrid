@@ -16,6 +16,12 @@ npm.cmd run dev
 
 Open [RescueGrid](http://127.0.0.1:3000) using the exact host shown. The [readiness endpoint](http://127.0.0.1:4000/health/ready) checks both stores. On subsequent runs just use npm.cmd run dev from this directory. Using npm.cmd also works when PowerShell blocks npm.ps1.
 
+## Language, installation and recovery
+
+Choose **اردو** or **English** in the header. The interface changes direction in place and remembers the preference on this origin when storage is available. Use the download icon for installation or browser-specific guidance. The app needs a successful first visit for its public offline page. The interface includes a skip link, keyboard focus indicators and reduced-motion support.
+
+If the connection drops, leave the tab open. The dashboard pauses actions until it can fetch a fresh authorized view. A report whose receipt is uncertain must be retried in the original form. Closing or reloading the tab discards unsent entries. Private records are never available from the offline page. User-entered content, identifiers, audit details and generated PDF and Excel documents retain their original language.
+
 ## Routing and additional demo resources
 
 Run routing:setup once for local road times. It downloads a bounded central Faisalabad extract, prepares the OSRM driving graph on D and probes a route. Afterward dev starts the routing container automatically. Without a graph, dispatch requires a manual reason and routes remain unavailable. See [routing operations](docs/deployment/README.md).

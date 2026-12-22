@@ -1,3 +1,5 @@
+"use client";
+import { useTranslate } from "@/lib/locale";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "./ui/button";
 import { api } from "../lib/api";
@@ -15,34 +17,38 @@ const labels = {
 };
 const number = (n) => (n == null ? "Unavailable" : n.toFixed(2));
 function Study({ report }) {
+  const tr = useTranslate();
+
   const { metrics, byZone, runs } = report.results;
   const [index, select] = useState(0);
   const run = runs[index];
   return (
     <section className="study">
       <div className="eyebrow">
-        Study #{report.id} · Forecast #{report.forecast} · 10,000 synthetic
-        calls
+        {tr("Study #")}
+        {report.id} {tr("· Forecast #")}
+        {report.forecast} {tr("· 10,000 synthetic calls")}
       </div>
-      <h3>Four dispatch policies</h3>
+      <h3>{tr("Four dispatch policies")}</h3>
       <p>
-        A uses straight-line distance. B uses road time. C jointly assigns
-        simultaneous requests with a coverage penalty. D adds standby reviews
-        every 30 simulated minutes.
+        {tr(
+          "A uses straight-line distance. B uses road time. C jointly assigns simultaneous requests with a coverage penalty. D adds standby reviews every 30 simulated minutes.",
+        )}
       </p>
       <p>
-        Four units start at{" "}
+        {tr("Four units start at")}{" "}
         {report.inputs.sites
           .slice(0, 4)
           .map((s) => s.name)
           .join(", ")}
-        . All policies share calls and roads. Results average 20 runs of 500
-        calls. Intervals use 2,000 paired bootstrap samples.
+        {tr(
+          ". All policies share calls and roads. Results average 20 runs of 500 calls. Intervals use 2,000 paired bootstrap samples.",
+        )}
       </p>
       <div
         className="errorsTable"
         role="region"
-        aria-label="Policy results"
+        aria-label={tr("Policy results")}
         tabIndex={0}
       >
         <table className="comparison">
@@ -57,20 +63,20 @@ function Study({ report }) {
                 "D minus C",
                 "95% interval",
               ].map((s) => (
-                <th key={s}>{s}</th>
+                <th key={s}>{tr(s)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {metrics.map((m) => (
               <tr key={m.key}>
-                <td>{labels[m.key]}</td>
+                <td>{tr(labels[m.key])}</td>
                 {m.values.map((v, i) => (
                   <td key={i}>{number(v)}</td>
                 ))}
                 <td>{number(m.difference)}</td>
                 <td>
-                  {number(m.low)} to {number(m.high)}
+                  {number(m.low)} {tr("to")} {number(m.high)}
                 </td>
               </tr>
             ))}
@@ -78,21 +84,21 @@ function Study({ report }) {
         </table>
       </div>
       <details>
-        <summary>Six-minute coverage by zone</summary>
+        <summary>{tr("Six-minute coverage by zone")}</summary>
         <div className="errorsTable">
           <table className="comparison">
             <thead>
               <tr>
-                <th>Zone</th>
+                <th>{tr("Zone")}</th>
                 {["A", "B", "C", "D"].map((k) => (
-                  <th key={k}>{k} (%)</th>
+                  <th key={k}>{tr(k)} (%)</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {byZone.map((z) => (
                 <tr key={z.name}>
-                  <td>{z.name}</td>
+                  <td>{tr(z.name)}</td>
                   {z.values.map((v, i) => (
                     <td key={i}>{number(v)}</td>
                   ))}
@@ -103,24 +109,28 @@ function Study({ report }) {
         </div>
       </details>
       <label>
-        Inspect paired run
+        {tr("Inspect paired run")}
         <select value={index} onChange={(e) => select(+e.target.value)}>
           {runs.map((r, i) => (
             <option key={i} value={i}>
-              Seed {r.seed}
+              {tr("Seed")} {r.seed}
             </option>
           ))}
         </select>
       </label>
       <p>
-        90th percentile · C {run.C.p90} s / D {run.D.p90} s. D retained
-        positions on {run.D.shortfalls} of {run.D.checks} reviews due to
-        coverage constraints.
+        {tr("90th percentile · C")} {tr(run.C.p90)} {tr("s / D")}{" "}
+        {tr(run.D.p90)} {tr("s. D retained positions on")}{" "}
+        {tr(run.D.shortfalls)} {tr("of")} {tr(run.D.checks)}{" "}
+        {tr("reviews due to coverage constraints.")}
       </p>
       {run.D.moves.map((m, i) => (
         <p key={i}>
-          T+{m.minute} min · SIM-{m.unit} · {report.inputs.sites[m.from].name} →{" "}
-          {report.inputs.sites[m.to].name} · {number(m.meters / 1000)} km
+          {tr("T+")}
+          {m.minute} {tr("min · SIM-")}
+          {tr(m.unit)} · {tr(report.inputs.sites[m.from].name)} →{" "}
+          {tr(report.inputs.sites[m.to].name)} · {number(m.meters / 1000)}{" "}
+          {tr("km")}
         </p>
       ))}
     </section>
@@ -131,6 +141,8 @@ const travel = (r) =>
     ? "No unit"
     : r.unit + " / " + Math.ceil(r.seconds / 60) + " min";
 function Preview({ plan, input, modify, decide, disabled, assign }) {
+  const tr = useTranslate();
+
   const [selected, pick] = useState(0),
     [after, toggle] = useState(true);
   const site = (id) => plan.sites.find((s) => s.id === id)?.name;
@@ -155,17 +167,19 @@ function Preview({ plan, input, modify, decide, disabled, assign }) {
   return (
     <section className="study">
       <div className="eyebrow">
-        Simulated standby · Forecast #{input.forecast} · {plan.units.length}{" "}
-        eligible
+        {tr("Simulated standby · Forecast #")}
+        {input.forecast} · {tr(plan.units.length)} {tr("eligible")}
       </div>
       <h3>
-        {number(plan.before.covered)} → {number(plan.after.covered)} of{" "}
-        {number(total)} expected calls within {input.target} min
+        {number(plan.before.covered)} → {number(plan.after.covered)} {tr("of")}{" "}
+        {number(total)} {tr("expected calls within")} {tr(input.target)}{" "}
+        {tr("min")}
       </h3>
       {!plan.feasible && (
         <p role="alert">
-          No feasible move. Keep current positions. Check the 12-minute minimum,
-          move limits and pinned sites.
+          {tr(
+            "No feasible move. Keep current positions. Check the 12-minute minimum, move limits and pinned sites.",
+          )}
         </p>
       )}
       <div className="split">
@@ -178,7 +192,7 @@ function Preview({ plan, input, modify, decide, disabled, assign }) {
                 variant={after === !!i ? "default" : "outline"}
                 onClick={() => toggle(!!i)}
               >
-                {label}
+                {tr(label)}
               </Button>
             ))}
           </div>
@@ -189,52 +203,67 @@ function Preview({ plan, input, modify, decide, disabled, assign }) {
             target={target}
           />
           <label>
-            Review zone
+            {tr("Review zone")}
             <select value={selected} onChange={(e) => pick(+e.target.value)}>
               {plan.zones.map((name, i) => (
                 <option value={i} key={name}>
-                  {name}
+                  {tr(name)}
                 </option>
               ))}
             </select>
           </label>
           <p>
-            {travel(plan.before.rows[selected])} →{" "}
-            {travel(plan.after.rows[selected])} ·{" "}
-            {number(plan.before.rows[selected].demand)} expected calls
+            {tr(travel(plan.before.rows[selected]))} →{" "}
+            {tr(travel(plan.after.rows[selected]))} ·{" "}
+            {number(plan.before.rows[selected].demand)} {tr("expected calls")}
           </p>
-          <p>Outside target · {gaps.map((r) => r.name).join(", ") || "None"}</p>
           <p>
-            Outside 12 minutes ·{" "}
+            {tr("Outside target ·")}{" "}
+            {gaps
+              .map((r) => r.name)
+              .map(tr)
+              .join(", ") || tr("None")}
+          </p>
+          <p>
+            {tr("Outside 12 minutes ·")}{" "}
             {(after ? plan.after : plan.before).gaps
               .map((i) => plan.zones[i])
-              .join(", ") || "None"}
+              .map(tr)
+              .join(", ") || tr("None")}
           </p>
-          <p>Longer road time after moves / {slower.join(", ") || "None"}</p>
-          <p>Closest unit changes · {losses.join(", ") || "None"}</p>
+          <p>
+            {tr("Longer road time after moves /")}{" "}
+            {tr(slower.map(tr).join(", ") || tr("None"))}
+          </p>
+          <p>
+            {tr("Closest unit changes ·")}{" "}
+            {tr(losses.map(tr).join(", ") || tr("None"))}
+          </p>
         </div>
         <div>
-          <h3>Standby recommendations</h3>
+          <h3>{tr("Standby recommendations")}</h3>
           <p>
-            At most two moves per shift. Approval requests a simulated move.
-            Only driver confirmation changes the position.
+            {tr(
+              "At most two moves per shift. Approval requests a simulated move. Only driver confirmation changes the position.",
+            )}
           </p>
           {plan.units.map((u) => {
             const move = plan.moves.find((m) => m.name === u.name);
             return (
               <div className="candidate" key={u.name}>
                 <strong>
-                  {u.name} · {move ? site(move.site) : "Stay"} · {u.moves}/2
-                  used
+                  {tr(u.name)} · {tr(move ? site(move.site) : "Stay")} ·{" "}
+                  {u.moves}
+                  {tr("/2 used")}
                 </strong>
                 {move && (
                   <p>
-                    {number(move.meters / 1000)} km ·{" "}
-                    {Math.ceil(move.seconds / 60)} min
+                    {number(move.meters / 1000)} {tr("km ·")}{" "}
+                    {Math.ceil(move.seconds / 60)} {tr("min")}
                   </p>
                 )}
                 <label>
-                  Destination for {u.name}
+                  {tr("Destination for")} {tr(u.name)}
                   <select
                     disabled={disabled || u.moves >= 2}
                     value={
@@ -244,11 +273,11 @@ function Preview({ plan, input, modify, decide, disabled, assign }) {
                     }
                     onChange={(e) => modify(u.name, e.target.value)}
                   >
-                    <option value="">Optimize</option>
-                    <option value="stay">Stay here</option>
+                    <option value="">{tr("Optimize")}</option>
+                    <option value="stay">{tr("Stay here")}</option>
                     {u.options.map((id) => (
                       <option value={id} key={id}>
-                        {site(id)}
+                        {tr(site(id))}
                       </option>
                     ))}
                   </select>
@@ -261,27 +290,30 @@ function Preview({ plan, input, modify, decide, disabled, assign }) {
               disabled={disabled || !plan.feasible || !plan.moves.length}
               onClick={() => decide("approve")}
             >
-              Approve moves
+              {tr("Approve moves")}
             </Button>
             <Button
               variant="outline"
               disabled={disabled}
               onClick={() => decide("reject")}
             >
-              Reject plan
+              {tr("Reject plan")}
             </Button>
           </div>
         </div>
       </div>
-      <h3>Joint dispatch review</h3>
+      <h3>{tr("Joint dispatch review")}</h3>
       <p>
-        Alternative to standby moves for the first 12 verified missions. Each
-        confirmation rechecks availability. {plan.waiting} without a match.
+        {tr(
+          "Alternative to standby moves for the first 12 verified missions. Each confirmation rechecks availability.",
+        )}{" "}
+        {tr(plan.waiting)} {tr("without a match.")}
       </p>
       {!!plan.dispatch.length && (
         <p>
-          Forecast calls losing target coverage · {number(plan.lost)}. Zones ·{" "}
-          {plan.uncovered.join(", ") || "None"}
+          {tr("Forecast calls losing target coverage ·")} {number(plan.lost)}
+          {tr(". Zones ·")}{" "}
+          {tr(plan.uncovered.map(tr).join(", ") || tr("None"))}
         </p>
       )}
       {plan.dispatch.map((p) => (
@@ -291,13 +323,17 @@ function Preview({ plan, input, modify, decide, disabled, assign }) {
           key={p.incident}
           onClick={() => assign(p)}
         >
-          Confirm #{p.incident} with {p.name} · {Math.ceil(p.seconds / 60)} min
+          {tr("Confirm #")}
+          {tr(p.incident)} {tr("with")} {tr(p.name)} ·{" "}
+          {Math.ceil(p.seconds / 60)} {tr("min")}
         </Button>
       ))}
     </section>
   );
 }
 export function Standby({ role, live, latest, act, busy, data }) {
+  const tr = useTranslate();
+
   const admin = role === "admin";
   const [catalog, set] = useState({ sites: [], studies: [] }),
     [runs, list] = useState([]),
@@ -372,13 +408,14 @@ export function Standby({ role, live, latest, act, busy, data }) {
         if (e.currentTarget.open) refresh().catch((e) => say(e.message));
       }}
     >
-      <summary>Coverage and standby planning</summary>
+      <summary>{tr("Coverage and standby planning")}</summary>
       <p>
-        Simulation only · Six-minute study target · At least one idle unit
-        within 12 minutes of every zone after a planned move.
+        {tr(
+          "Simulation only · Six-minute study target · At least one idle unit within 12 minutes of every zone after a planned move.",
+        )}
       </p>
       <label>
-        Planning forecast
+        {tr("Planning forecast")}
         <select
           disabled={disabled || !runs.length}
           value={chosen || ""}
@@ -388,31 +425,33 @@ export function Standby({ role, live, latest, act, busy, data }) {
           }}
         >
           {!runs.length && (
-            <option value="">Train a forecast as admin first</option>
+            <option value="">{tr("Train a forecast as admin first")}</option>
           )}
           {runs.map((r) => (
             <option value={r.id} key={r.id}>
-              Forecast #{r.id} · Seed {r.seed}
+              {tr("Forecast #")}
+              {r.id} {tr("· Seed")} {r.seed}
             </option>
           ))}
         </select>
       </label>
-      {message && <p role="status">{message}</p>}
+      {message && <p role="status">{tr(message)}</p>}
       {!admin ? (
         <>
           <p>
-            Use fresh simulated positions. Busy, stale, off-duty and pending
-            units are excluded. Refresh after each assignment.
+            {tr(
+              "Use fresh simulated positions. Busy, stale, off-duty and pending units are excluded. Refresh after each assignment.",
+            )}
           </p>
           {data.fleet
             .filter((u) => u.standby)
             .map((u) => (
               <p key={u.code}>
-                {u.code} · Awaiting arrival at {u.standby}
+                {u.code} {tr("· Awaiting arrival at")} {tr(u.standby)}
               </p>
             ))}
           <label>
-            Travel target in minutes
+            {tr("Travel target in minutes")}
             <select
               disabled={disabled}
               value={target}
@@ -422,12 +461,12 @@ export function Standby({ role, live, latest, act, busy, data }) {
               }}
             >
               {Array.from({ length: 10 }, (_, i) => (
-                <option key={i}>{i + 3}</option>
+                <option key={i}>{tr(i + 3)}</option>
               ))}
             </select>
           </label>
           <Button disabled={!chosen || disabled} onClick={() => analyze()}>
-            Analyze coverage
+            {tr("Analyze coverage")}
           </Button>
           {preview && (
             <Preview
@@ -464,13 +503,14 @@ export function Standby({ role, live, latest, act, busy, data }) {
               })
             }
           >
-            Compare four policies
+            {tr("Compare four policies")}
           </Button>
           <details className="accuracy">
-            <summary>Manage standby sites</summary>
+            <summary>{tr("Manage standby sites")}</summary>
             <p>
-              Enable up to eight fictional posts. The first four enabled sites
-              in registration order are the starting stations.
+              {tr(
+                "Enable up to eight fictional posts. The first four enabled sites in registration order are the starting stations.",
+              )}
             </p>
             {catalog.sites.map((s) => (
               <div key={s.id} className="candidate">
@@ -482,7 +522,7 @@ export function Standby({ role, live, latest, act, busy, data }) {
                   disabled={disabled}
                   onClick={() => site({ id: s.id, enabled: !s.enabled })}
                 >
-                  {s.enabled ? "Disable" : "Enable"} {s.name}
+                  {tr(s.enabled ? "Disable" : "Enable")} {s.name}
                 </Button>
               </div>
             ))}
@@ -496,11 +536,11 @@ export function Standby({ role, live, latest, act, busy, data }) {
               }}
             >
               <label>
-                Fictional site name
+                {tr("Fictional site name")}
                 <input name="name" required minLength={3} maxLength={40} />
               </label>
               <label>
-                Longitude
+                {tr("Longitude")}
                 <input
                   name="lng"
                   type="number"
@@ -511,7 +551,7 @@ export function Standby({ role, live, latest, act, busy, data }) {
                 />
               </label>
               <label>
-                Latitude
+                {tr("Latitude")}
                 <input
                   name="lat"
                   type="number"
@@ -521,13 +561,13 @@ export function Standby({ role, live, latest, act, busy, data }) {
                   required
                 />
               </label>
-              <Button disabled={disabled}>Register standby site</Button>
+              <Button disabled={disabled}>{tr("Register standby site")}</Button>
             </form>
           </details>
         </>
       )}
       <label>
-        Saved comparisons
+        {tr("Saved comparisons")}
         <select
           disabled={!catalog.studies.length || disabled}
           value={report?.id || ""}
@@ -537,16 +577,18 @@ export function Standby({ role, live, latest, act, busy, data }) {
           }}
         >
           <option disabled value="">
-            Select a study
+            {tr("Select a study")}
           </option>
           {catalog.studies.map((r) => (
             <option key={r.id} value={r.id}>
-              Study #{r.id} · Forecast #{r.forecast}
+              {tr("Study #")}
+              {r.id} {tr("· Forecast #")}
+              {r.forecast}
             </option>
           ))}
         </select>
       </label>
-      {working && <p role="status">Checking the exercise…</p>}
+      {working && <p role="status">{tr("Checking the exercise…")}</p>}
       {report && <Study key={report.id} report={report} />}
     </details>
   );

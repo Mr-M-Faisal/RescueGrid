@@ -23,3 +23,9 @@ Express invokes the isolated worker with a seed and zone count. A single trainin
 ## Reporting
 
 Use npm.cmd run setup to install the locked PDFKit and ExcelJS versions and apply migration 008. Two ExcelJS dependency overrides pin unzipper and uuid. Recheck npm.cmd audit --omit=dev and Excel round trips when upgrading. Rendering uses server memory. The current installation targets bounded classroom simulations. Large historical workloads, storage retention policies and production access controls need separate evaluation.
+
+## Browser lifecycle
+
+Use the exact loopback origin. For installation, open the header download control and follow the browser prompt or displayed menu instructions. The manifest uses root scope, a stable app id, two public shortcuts and 192/512 icons. The service worker script bypasses HTTP caching. A replacement worker activates after old controlled tabs close. Increment its rg-public version when changing the offline page or icons. Activation retires only earlier numbered RescueGrid public caches. The allowlist contains the bilingual fallback and two icons. No page, API response, report, map tile or private tracking key is written to Cache Storage.
+
+Test with a clean browser profile, visit once online, wait for worker registration, then navigate while offline. Reconnect or use Retry to restore the original URL. Do not use a production database for a demonstration. A desktop browser emulating a narrow screen cannot establish installation, GPS permission or background behavior on a phone.

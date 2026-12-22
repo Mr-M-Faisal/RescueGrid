@@ -1,4 +1,5 @@
 import "./globals.css";
+import { LanguageProvider, Notice } from "@/lib/locale";
 import Header from "@/components/header";
 export const metadata = {
   title: "RescueGrid • Faisalabad",
@@ -12,14 +13,16 @@ export default function Layout({ children }) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "document.documentElement.dataset.theme=localStorage.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')",
+              "try{document.documentElement.dataset.theme=localStorage.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');if(localStorage.language==='ur'){document.documentElement.dir='rtl';document.documentElement.lang='ur'}}catch{}",
           }}
         />
-        <Header />
-        {children}
-        <footer>
-          Academic simulation only. No emergency services will be contacted.
-        </footer>
+        <LanguageProvider>
+          <Header />
+          <div id="content" tabIndex={-1}>
+            {children}
+          </div>
+          <Notice />
+        </LanguageProvider>
       </body>
     </html>
   );

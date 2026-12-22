@@ -1,15 +1,40 @@
+const version = "rg-public-3";
 const offline = "/offline.html";
-self.addEventListener("install", (e) =>
-  e.waitUntil(
+const assets = [offline, "/icon-192.png", "/icon-512.png"];
+self.addEventListener("install", (event) =>
+  event.waitUntil(
     caches
-      .open("rg-public-1")
-      .then((c) => c.addAll([offline, "/icon-192.png", "/icon-512.png"])),
+      .open(version)
+      .then((cache) =>
+        cache.addAll(
+          assets.map((url) => new self.Request(url, { cache: "reload" })),
+        ),
+      ),
   ),
 );
-self.addEventListener("fetch", (e) => {
-  if (
-    e.request.mode === "navigate" &&
-    new URL(e.request.url).origin === self.location.origin
-  )
-    e.respondWith(fetch(e.request).catch(() => caches.match(offline)));
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    (async () => {
+      for (const key of await caches.keys()) {
+        if (/^rg-public-\d+$/.test(key) && key !== version)
+          await caches.delete(key);
+      }
+      await self.clients.claim();
+    })(),
+  ),
+);
+self.addEventListener("fetch", (event) => {
+  const { request } = event,
+    url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (request.mode === "navigate")
+    event.respondWith(
+      fetch(request).catch(() => caches.match(offline, { cacheName: version })),
+    );
+  else if (!url.search && assets.includes(url.pathname))
+    event.respondWith(
+      caches
+        .match(request, { cacheName: version })
+        .then((hit) => hit || fetch(request)),
+    );
 });

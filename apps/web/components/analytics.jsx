@@ -1,3 +1,5 @@
+"use client";
+import { useTranslate } from "@/lib/locale";
 import { useState, useRef } from "react";
 import { BarChart3, Download } from "lucide-react";
 import { categories, reportStatuses } from "../../../packages/contracts";
@@ -42,22 +44,24 @@ const notes = {
     "Matched 90th percentile arrival times among served calls. Missed percentages use all calls.",
 };
 function Grid({ sheet }) {
+  const tr = useTranslate();
+
   const [page, go] = useState(0);
   const { name, rows, columns } = sheet;
-  if (!rows.length) return <p>No matching records.</p>;
+  if (!rows.length) return <p>{tr("No matching records.")}</p>;
   return (
     <>
       <div
         className="errorsTable"
         role="region"
         tabIndex={0}
-        aria-label={name + " results"}
+        aria-label={tr(name + " results")}
       >
         <table className="comparison">
           <thead>
             <tr>
               {columns.map((col) => (
-                <th key={col}>{col}</th>
+                <th key={col}>{tr(col)}</th>
               ))}
             </tr>
           </thead>
@@ -65,7 +69,7 @@ function Grid({ sheet }) {
             {rows.slice(page * 20, page * 20 + 20).map((row, i) => (
               <tr key={i}>
                 {row.map((cell, j) => (
-                  <td key={j}>{format(cell)}</td>
+                  <td key={j}>{tr(format(cell))}</td>
                 ))}
               </tr>
             ))}
@@ -79,17 +83,17 @@ function Grid({ sheet }) {
             disabled={!page}
             onClick={() => go(page - 1)}
           >
-            Previous
+            {tr("Previous")}
           </Button>
           <span>
-            Page {page + 1} of {Math.ceil(rows.length / 20)}
+            {tr("Page")} {page + 1} {tr("of")} {Math.ceil(rows.length / 20)}
           </span>
           <Button
             variant="outline"
             disabled={(page + 1) * 20 >= rows.length}
             onClick={() => go(page + 1)}
           >
-            Next
+            {tr("Next")}
           </Button>
         </div>
       )}
@@ -102,19 +106,21 @@ function Bars({
   suffix = "",
   max = Math.max(1, ...values.map((r) => r[1])),
 }) {
+  const tr = useTranslate();
+
   if (!values.length) return null;
   return (
     <section className="reportBars">
-      <h3>{title}</h3>
+      <h3>{tr(title)}</h3>
       {values.map(([name, value]) => (
         <div key={name}>
-          <span>{name}</span>
+          <span>{tr(name)}</span>
           <div>
             <i style={{ width: (100 * (value ?? 0)) / max + "%" }} />
           </div>
           <b>
-            {format(value)}
-            {value != null && suffix}
+            {tr(format(value))}
+            {tr(value != null && suffix)}
           </b>
         </div>
       ))}
@@ -122,6 +128,8 @@ function Bars({
   );
 }
 function Results({ report }) {
+  const tr = useTranslate();
+
   const [tab, choose] = useState("Overview");
   const sheets = Object.fromEntries(report.snapshot.map((t) => [t.name, t]));
   const sheet = sheets[tab];
@@ -131,12 +139,13 @@ function Results({ report }) {
   return (
     <>
       <div className="eyebrow">
-        Snapshot #{report.id} · {stamp(report.created_at)} PKT
+        {tr("Snapshot #")}
+        {report.id} · {stamp(report.created_at)} {tr("PKT")}
       </div>
       <p>
         {Object.entries(report.filters)
-          .map(([k, v]) => k + " " + v)
-          .join(" · ") || "All operational cases"}
+          .map(([k, v]) => tr(k) + " " + tr(v))
+          .join(" · ") || tr("All operational cases")}
       </p>
       <div className="reportActions">
         {Object.keys(labels)
@@ -148,17 +157,20 @@ function Results({ report }) {
               variant={tab === k ? "default" : "outline"}
               onClick={() => choose(k)}
             >
-              {labels[k]}
+              {tr(labels[k])}
             </Button>
           ))}
       </div>
       {research && (
         <p>
           <strong>
-            Study #{report.filters.study} · 4 units · Simulation only
+            {tr("Study #")}
+            {tr(report.filters.study)} {tr("· 4 units · Simulation only")}
           </strong>
-          <br />A distance / B road time / C joint dispatch / D joint plus
-          relocation. Case filters do not apply.
+          <br />
+          {tr(
+            "A distance / B road time / C joint dispatch / D joint plus relocation. Case filters do not apply.",
+          )}
         </p>
       )}
       {tab === "Overview" ? (
@@ -166,29 +178,28 @@ function Results({ report }) {
           <div className="reportKPIs">
             {sheet.rows.map(([name, value]) => (
               <div key={name}>
-                {name}
-                <strong>{format(value)}</strong>
+                {tr(name)}
+                <strong>{tr(format(value))}</strong>
               </div>
             ))}
           </div>
           <p>
-            Queue includes cases awaiting verification or a unit. Response is
-            time to first arrival. A missing arrival can indicate ongoing work
-            or incomplete history. Unserved calls are measured in the research
-            study.
+            {tr(
+              "Queue includes cases awaiting verification or a unit. Response is time to first arrival. A missing arrival can indicate ongoing work or incomplete history. Unserved calls are measured in the research study.",
+            )}
           </p>
           <Bars
-            title="Recent reporting days"
+            title={tr("Recent reporting days")}
             values={sheets.Daily.rows.slice(0, 7).map((r) => [r[0], r[1]])}
           />
           <Grid sheet={sheets.Daily} />
         </>
       ) : (
         <>
-          <p>{notes[tab]}</p>
+          <p>{tr(notes[tab])}</p>
           {tab === "Fleet" && (
             <Bars
-              title="Share of duty time on selected missions"
+              title={tr("Share of duty time on selected missions")}
               max={100}
               suffix="%"
               values={sheet.rows.map((r) => [r[0], r[5]])}
@@ -196,7 +207,7 @@ function Results({ report }) {
           )}
           {tab === "Hospitals" && (
             <Bars
-              title="Accepted among decided referrals"
+              title={tr("Accepted among decided referrals")}
               max={100}
               suffix="%"
               values={sheet.rows.map((r) => [r[0], r[7]])}
@@ -204,7 +215,7 @@ function Results({ report }) {
           )}
           {tab === "Sensitivity" && (
             <Bars
-              title="Policy D · 90th percentile arrival"
+              title={tr("Policy D · 90th percentile arrival")}
               suffix=" s"
               values={sheet.rows
                 .filter((r) => r[1] === "P90 s")
@@ -218,6 +229,8 @@ function Results({ report }) {
   );
 }
 export function Analytics() {
+  const tr = useTranslate();
+
   const [catalog, set] = useState({ reports: [], zones: [], studies: [] }),
     [report, show] = useState(null),
     [busy, lock] = useState(false),
@@ -276,23 +289,24 @@ export function Analytics() {
         if (e.currentTarget.open) run(refresh);
       }}
     >
-      <summary>Analytics and reports</summary>
+      <summary>{tr("Analytics and reports")}</summary>
       <div className="eyebrow">
-        <BarChart3 size={18} /> Simulation only · Pakistan time
+        <BarChart3 size={18} /> {tr("Simulation only · Pakistan time")}
       </div>
-      <h3>Operational performance</h3>
+      <h3>{tr("Operational performance")}</h3>
       <p>
-        Select cases by report date and current status. Leave filters blank for
-        all cases. Generate a new snapshot to include recent changes.
+        {tr(
+          "Select cases by report date and current status. Leave filters blank for all cases. Generate a new snapshot to include recent changes.",
+        )}
       </p>
       <form onSubmit={generate}>
         <div className="fields">
           <label>
-            From date
+            {tr("From date")}
             <input type="date" name="from" min="2000-01-01" />
           </label>
           <label>
-            Through date
+            {tr("Through date")}
             <input type="date" name="to" min="2000-01-01" />
           </label>
           {[
@@ -301,22 +315,26 @@ export function Analytics() {
             ["status", "Case status", reportStatuses],
           ].map(([key, title, items]) => (
             <label key={key}>
-              {title}
+              {tr(title)}
               <select name={key}>
-                <option value="">All</option>
+                <option value="">{tr("All")}</option>
                 {items.map((v) => (
-                  <option key={v}>{v}</option>
+                  <option value={v} key={v}>
+                    {tr(v)}
+                  </option>
                 ))}
               </select>
             </label>
           ))}
           <label>
-            Research study
+            {tr("Research study")}
             <select name="study">
-              <option value="">Latest forecast only</option>
+              <option value="">{tr("Latest forecast only")}</option>
               {catalog.studies.map((s) => (
                 <option key={s.id} value={s.id}>
-                  Study #{s.id} · Forecast #{s.forecast}
+                  {tr("Study #")}
+                  {s.id} {tr("· Forecast #")}
+                  {s.forecast}
                 </option>
               ))}
             </select>
@@ -324,15 +342,15 @@ export function Analytics() {
         </div>
         <div className="reportActions">
           <Button type="submit" disabled={busy}>
-            Generate report
+            {tr("Generate report")}
           </Button>
           <Button variant="outline" type="reset" disabled={busy}>
-            Clear filters
+            {tr("Clear filters")}
           </Button>
         </div>
       </form>
       <label>
-        My saved reports
+        {tr("My saved reports")}
         <select
           disabled={busy || !catalog.reports.length}
           value={report?.id || ""}
@@ -342,18 +360,18 @@ export function Analytics() {
           }}
         >
           <option value="" disabled>
-            Open a snapshot
+            {tr("Open a snapshot")}
           </option>
           {catalog.reports.map((r) => (
             <option key={r.id} value={r.id}>
               #{r.id} · {stamp(r.created_at)} ·{" "}
-              {r.filters.status || "All statuses"}
+              {tr(r.filters.status || "All statuses")}
             </option>
           ))}
         </select>
       </label>
-      {busy && <p role="status">Preparing report…</p>}
-      {error && <p role="alert">{error}</p>}
+      {busy && <p role="status">{tr("Preparing report…")}</p>}
+      {error && <p role="alert">{tr(error)}</p>}
       {report && (
         <section className="reportData">
           <div className="reportActions">
@@ -365,7 +383,7 @@ export function Analytics() {
                 onClick={() => download(f)}
               >
                 <Download size={16} />
-                {f === "pdf" ? "Download PDF" : "Download Excel"}
+                {tr(f === "pdf" ? "Download PDF" : "Download Excel")}
               </Button>
             ))}
           </div>

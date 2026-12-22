@@ -86,3 +86,9 @@ Admin and dispatcher sessions can generate snapshots. Each user can read and exp
 Optional filters include from and to as YYYY-MM-DD from 2000 onward, zone as a simulation site name, category, status and study as a positive integer ID. Dates are inclusive in PKT. The filter schema rejects unknown fields, reversed dates and unsupported values. Matching retries return the same snapshot. Reusing the UUID with different filters returns 409. An unknown or inaccessible report returns 404.
 
 Each snapshot contains named tables with columns and rows. Null denotes unavailable measurements. Forecast errors appear when a forecast exists. Selecting a study uses its linked forecast and adds scenario metrics, zone coverage and paired seed rows. Report generation and exports write audit events. Responses use no-store and require a bearer session.
+
+## Milestone 9 transport contract
+
+The API accepts the configured loopback web origin or requests without an Origin header. Foreign browser origins receive 403. Authenticated requests require the Bearer scheme and a valid 48-character session token. Authorization still comes from the Redis session. Responses use no-store, nosniff, no-referrer and a restrictive content security policy. Invalid JSON receives a generic 400. No locale parameters, role grants or schema changes are required.
+
+After a successful shift move the driver receives immediate invalidation. Dispatcher invalidations are batched over 80 ms. Refresh represents an instruction to re-read authorized state. Consumers must tolerate duplicate or coalesced events. Shift start and end still notify the audit audience. A failed read does not authorize a write. An ambiguous report submission can be retried in the same form using the original request identifier and guest key.

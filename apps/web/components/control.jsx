@@ -1,3 +1,5 @@
+"use client";
+import { useTranslate } from "@/lib/locale";
 import { Reviews, Ledger } from "./review";
 import { Choices, Options, usePlan, Eta } from "./allocation";
 import { Timeline, Tracker } from "./mission";
@@ -7,25 +9,33 @@ import { Button } from "./ui/button";
 import { areas } from "../../../packages/contracts";
 
 export function Driver({ fleet, act, busy }) {
+  const tr = useTranslate();
+
   const unit = fleet[0];
   const [place, choose] = useState("Clock Tower");
-  if (!unit) return <p>No ambulance linked to this account.</p>;
+  if (!unit) return <p>{tr("No ambulance linked to this account.")}</p>;
   return (
     <section className="panel duty">
       <div>
-        <div className="eyebrow">Ambulance {unit.code}</div>
-        <h2>{unit.state}</h2>
+        <div className="eyebrow">
+          {tr("Ambulance")} {unit.code}
+        </div>
+        <h2>{tr(unit.state)}</h2>
         <p>
           {unit.started_at
-            ? "Shift started " + new Date(unit.started_at).toLocaleTimeString()
-            : "Confirm your test position to join the fleet."}
+            ? tr("Shift started") +
+              " " +
+              new Date(unit.started_at).toLocaleTimeString()
+            : tr("Confirm your test position to join the fleet.")}
         </p>
       </div>
       <label>
-        Simulated position
+        {tr("Simulated position")}
         <select value={place} onChange={(e) => choose(e.target.value)}>
           {Object.keys(areas).map((k) => (
-            <option key={k}>{k}</option>
+            <option value={k} key={k}>
+              {tr(k)}
+            </option>
           ))}
         </select>
       </label>
@@ -37,7 +47,7 @@ export function Driver({ fleet, act, busy }) {
           })
         }
       >
-        {unit.on_duty ? "Update position" : "Start shift"}
+        {tr(unit.on_duty ? "Update position" : "Start shift")}
       </Button>
       {unit.on_duty && (
         <Button
@@ -45,15 +55,18 @@ export function Driver({ fleet, act, busy }) {
           disabled={busy || unit.state === "Busy"}
           onClick={() => act("/shift/end", {})}
         >
-          End shift
+          {tr("End shift")}
         </Button>
       )}
       {unit.standby && (
         <section className="candidate">
-          <strong>Standby request / {unit.standby}</strong>
+          <strong>
+            {tr("Standby request /")} {tr(unit.standby)}
+          </strong>
           <p>
-            Simulation only. An emergency assignment takes priority. Stop
-            sharing GPS and publish a simulated position before arrival.
+            {tr(
+              "Simulation only. An emergency assignment takes priority. Stop sharing GPS and publish a simulated position before arrival.",
+            )}
           </p>
           {["arrived", "declined"].map((outcome) => (
             <Button
@@ -63,9 +76,11 @@ export function Driver({ fleet, act, busy }) {
                 act("/relocation", { order: unit.standby_id, outcome })
               }
             >
-              {outcome === "arrived"
-                ? "Confirm simulated arrival"
-                : "Decline move"}
+              {tr(
+                outcome === "arrived"
+                  ? "Confirm simulated arrival"
+                  : "Decline move",
+              )}
             </Button>
           ))}
         </section>
@@ -75,6 +90,8 @@ export function Driver({ fleet, act, busy }) {
   );
 }
 export function Control({ data, act, busy }) {
+  const tr = useTranslate();
+
   const [selected, choose] = useState(null);
   const queue = data.incidents.filter((i) => i.status !== "Closed");
   const roots = Array.from(new Map(queue.map((i) => [i.root, i])).values());
@@ -125,7 +142,7 @@ export function Control({ data, act, busy }) {
         ].map(([title, n]) => (
           <div key={title}>
             <strong>{n}</strong>
-            {title}
+            {tr(title)}
           </div>
         ))}
       </div>
@@ -137,26 +154,26 @@ export function Control({ data, act, busy }) {
             focus={current && [current.lng, current.lat]}
           />
           <div className="panel">
-            <h3>Ambulance fleet</h3>
+            <h3>{tr("Ambulance fleet")}</h3>
             {data.fleet.map((v) => (
               <p key={v.code}>
                 <strong>
-                  {v.code} · {v.state}
+                  {v.code} · {tr(v.state)}
                 </strong>{" "}
-                {v.standby && " / Standby requested at " + v.standby}
+                {tr(v.standby && tr(" / Standby requested at ") + v.standby)}
                 {v.located_at
                   ? (v.gps
-                      ? " GPS (" + Math.round(v.accuracy) + " m) at "
-                      : " Simulated position at ") +
+                      ? tr(" GPS (") + Math.round(v.accuracy) + tr(" m) at ")
+                      : tr(" Simulated position at ")) +
                     new Date(v.located_at).toLocaleTimeString()
                   : ""}
-                {v.stale && " - Last point stale"}
+                {tr(v.stale && " - Last point stale")}
               </p>
             ))}
           </div>
         </div>
         <div className="panel">
-          <h3>Incident queue</h3>
+          <h3>{tr("Incident queue")}</h3>
           {current ? (
             <>
               <div className="queue">
@@ -166,17 +183,19 @@ export function Control({ data, act, busy }) {
                     aria-pressed={current.root === i.root}
                     onClick={() => choose(i.id)}
                   >
-                    #{i.root} / {i.requested > 1 ? "Multiple crews" : i.status}
+                    #{i.root} /{" "}
+                    {tr(i.requested > 1 ? "Multiple crews" : i.status)}
                   </button>
                 ))}
               </div>
               <div className="eyebrow">
-                {current.guest ? "Guest" : "Citizen"} •{" "}
+                {tr(current.guest ? "Guest" : "Citizen")} •{" "}
                 {new Date(current.created_at).toLocaleString()}
               </div>
-              <h3 className="mt-4">{current.category}</h3>
+              <h3 className="mt-4">{tr(current.category)}</h3>
               <p>
-                {current.landmark} · {current.casualties} initially reported
+                {current.landmark} · {current.casualties}{" "}
+                {tr("initially reported")}
               </p>
               <p>
                 {current.lat.toFixed(5)}, {current.lng.toFixed(5)}
@@ -192,7 +211,9 @@ export function Control({ data, act, busy }) {
                 {current.status === "Reported" && (
                   <>
                     <p>
-                      Review the location and report details before confirming.
+                      {tr(
+                        "Review the location and report details before confirming.",
+                      )}
                     </p>
                     <form
                       key={current.id}
@@ -205,7 +226,7 @@ export function Control({ data, act, busy }) {
                       }}
                     >
                       <label>
-                        Confirmed casualties
+                        {tr("Confirmed casualties")}
                         <input
                           type="number"
                           name="casualties"
@@ -215,9 +236,11 @@ export function Control({ data, act, busy }) {
                           defaultValue={current.casualties}
                         />
                       </label>
-                      <p>One independent ambulance mission per casualty.</p>
+                      <p>
+                        {tr("One independent ambulance mission per casualty.")}
+                      </p>
                       <Options verify />
-                      <Button disabled={busy}>Verify report</Button>
+                      <Button disabled={busy}>{tr("Verify report")}</Button>
                     </form>
                   </>
                 )}
@@ -232,18 +255,20 @@ export function Control({ data, act, busy }) {
                 )}
                 <Eta item={current} />
                 {current.status === "Assigned" && (
-                  <p>Awaiting acknowledgement from {current.vehicle}</p>
+                  <p>
+                    {tr("Awaiting acknowledgement from")} {current.vehicle}
+                  </p>
                 )}
                 {current.destination && (
                   <p>
-                    {current.destination} / {current.decision}
+                    {tr(current.destination)} / {tr(current.decision)}
                   </p>
                 )}
                 <Timeline item={current} />
               </div>
             </>
           ) : (
-            <p>No open incidents</p>
+            <p>{tr("No open incidents")}</p>
           )}
         </div>
       </div>

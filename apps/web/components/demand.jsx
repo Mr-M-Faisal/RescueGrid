@@ -1,3 +1,5 @@
+"use client";
+import { useTranslate } from "@/lib/locale";
 import { useEffect, useState, useRef } from "react";
 import { api } from "../lib/api";
 import { Button } from "./ui/button";
@@ -43,13 +45,15 @@ function cell([x, y], sites) {
   return vertices.map((p) => p.join(",")).join(" ");
 }
 export function Heatmap({ rows, selected, choose, target }) {
+  const tr = useTranslate();
+
   const sites = rows.map((r) => project(r.point));
   return (
     <div>
       <svg
         className="heat"
         viewBox="0 0 640 460"
-        aria-label="Faisalabad simulation zones, north up"
+        aria-label={tr("Faisalabad simulation zones, north up")}
       >
         {rows.map((r, i) => {
           // Offset labels that would otherwise cross a nearby cell boundary.
@@ -78,7 +82,7 @@ export function Heatmap({ rows, selected, choose, target }) {
               key={r.name}
               tabIndex="0"
               role="button"
-              aria-label={r.name + ", " + label}
+              aria-label={tr(r.name) + ", " + tr(label)}
               aria-pressed={selected === i}
               onClick={() => choose(i)}
               onKeyDown={(e) => {
@@ -97,7 +101,7 @@ export function Heatmap({ rows, selected, choose, target }) {
                 }
               />
               <text x={x} y={y - 4} fill={level > 1 ? "white" : "#123b38"}>
-                {r.name === "University Road" ? "Univ. Road" : r.name}
+                {tr(r.name === "University Road" ? "Univ. Road" : r.name)}
               </text>
               <text
                 x={x}
@@ -105,7 +109,7 @@ export function Heatmap({ rows, selected, choose, target }) {
                 fill={level > 1 ? "white" : "#123b38"}
                 fontSize="22"
               >
-                {target ? label : display(r.value)}
+                {tr(target ? label : display(r.value))}
               </text>
             </g>
           );
@@ -113,28 +117,31 @@ export function Heatmap({ rows, selected, choose, target }) {
       </svg>
       {target ? (
         <p>
-          Teal within target / Amber outside target / Red beyond 12 min or no
-          unit
+          {tr(
+            "Teal within target / Amber outside target / Red beyond 12 min or no unit",
+          )}
         </p>
       ) : (
         <div className="bands">
           {["Under 1", "1 to <2", "2 to <4", "4+"].map((v, i) => (
             <span key={v}>
               <i style={{ background: colors[i] }} />
-              {v}
+              {tr(v)}
             </span>
           ))}
         </div>
       )}
       <p>
-        {target ? "Road time" : "Calls per hour"} · North up · Illustrative
-        zones around fictional sites
+        {tr(target ? "Road time" : "Calls per hour")}{" "}
+        {tr("· North up · Illustrative zones around fictional sites")}
       </p>
     </div>
   );
 }
 
 function Report({ run }) {
+  const tr = useTranslate();
+
   const { periods, zones, sklearn } = run.snapshot;
   const [hour, seek] = useState(testHours),
     [past, toggle] = useState(false);
@@ -156,11 +163,12 @@ function Report({ run }) {
   return (
     <section className="demandResult">
       <div className="eyebrow">
-        Run #{run.id} · Seed {run.seed} · Synthetic time in PKT
+        {tr("Run #")}
+        {run.id} {tr("· Seed")} {run.seed} {tr("· Synthetic time in PKT")}
       </div>
       <h2>
-        {past ? "Previous hour" : "Next hour"} ·{" "}
-        {date(periods[2], hour - (past ? 1 : 0))}
+        {tr(past ? "Previous hour" : "Next hour")} ·{" "}
+        {tr(date(periods[2], hour - (past ? 1 : 0)))}
       </h2>
       <div className="flex gap-2 flex-wrap">
         {[false, true].map((v) => (
@@ -170,18 +178,18 @@ function Report({ run }) {
             aria-pressed={past === v}
             onClick={() => toggle(v)}
           >
-            {v ? "Past calls" : "Forecast"}
+            {tr(v ? "Past calls" : "Forecast")}
           </Button>
         ))}
         <Button variant="outline" onClick={() => seek(testHours)}>
-          Latest hour
+          {tr("Latest hour")}
         </Button>
       </div>
       <label>
-        Forecast origin · {when}
+        {tr("Forecast origin ·")} {when}
         <input
           type="range"
-          aria-label="Forecast origin"
+          aria-label={tr("Forecast origin")}
           min="0"
           max={testHours}
           value={hour}
@@ -192,45 +200,52 @@ function Report({ run }) {
         <Heatmap rows={rows} selected={current.i} choose={choose} />
         <div>
           <div className="eyebrow">
-            {past ? "Recorded" : "Expected"} across ten zones
+            {tr(past ? "Recorded" : "Expected")} {tr("across ten zones")}
           </div>
-          <h2>{display(rows.reduce((s, r) => s + r.value, 0))} calls</h2>
+          <h2>
+            {display(rows.reduce((s, r) => s + r.value, 0))} {tr("calls")}
+          </h2>
           <p>
-            Highest demand · {sorted[0].name} ({display(sorted[0].value)})
+            {tr("Highest demand ·")} {tr(sorted[0].name)} (
+            {display(sorted[0].value)})
           </p>
           <label>
-            Inspect zone
+            {tr("Inspect zone")}
             <select value={current.i} onChange={(e) => choose(+e.target.value)}>
               {sorted.map((r) => (
                 <option key={r.name} value={r.i}>
-                  {r.name} · {display(r.value)}
+                  {tr(r.name)} · {display(r.value)}
                 </option>
               ))}
             </select>
           </label>
-          <h3>{current.name}</h3>
+          <h3>{tr(current.name)}</h3>
           <p>
-            {names[current.winner]} predicts{" "}
+            {tr(names[current.winner])} {tr("predicts")}{" "}
             <strong>
-              {display(current.estimates[current.winner][hour])} calls
+              {display(current.estimates[current.winner][hour])} {tr("calls")}
             </strong>{" "}
-            for {when}.{" "}
-            {hour === testHours
-              ? "Outcome pending."
-              : "Observed in replay: " + current.counts[testStart + hour] + "."}
+            {tr("for")} {when}.{" "}
+            {tr(
+              hour === testHours
+                ? "Outcome pending."
+                : "Observed in replay: " +
+                    current.counts[testStart + hour] +
+                    ".",
+            )}
           </p>
           <p>
-            Weekday average {display(current.estimates.average[hour])} /
-            Boosting {display(current.estimates.boost[hour])}
+            {tr("Weekday average")} {display(current.estimates.average[hour])}{" "}
+            {tr("/ Boosting")} {display(current.estimates.boost[hour])}
           </p>
-          <div className="eyebrow">Last 24 completed hours</div>
+          <div className="eyebrow">{tr("Last 24 completed hours")}</div>
           <div className="demandBars">
             {recent.map((count, j) => (
               <span
                 key={j}
-                title={
-                  date(periods[2], hour - 24 + j) + " · " + count + " calls"
-                }
+                title={tr(
+                  date(periods[2], hour - 24 + j) + " · " + count + " calls",
+                )}
                 style={{ height: Math.max(2, (count / max) * 100) + "%" }}
               >
                 <b>{count}</b>
@@ -238,23 +253,24 @@ function Report({ run }) {
             ))}
           </div>
           <p>
-            {recent.reduce((a, b) => a + b, 0)} calls · Peak of{" "}
-            {Math.max(...recent)} per hour
+            {recent.reduce((a, b) => a + b, 0)} {tr("calls · Peak of")}{" "}
+            {Math.max(...recent)} {tr("per hour")}
           </p>
         </div>
       </div>
       <details className="accuracy">
-        <summary>Forecast error report and training period</summary>
+        <summary>{tr("Forecast error report and training period")}</summary>
         <p>
-          Training from {periods[0].slice(0, 10)}, validation from{" "}
-          {periods[1].slice(0, 10)}, held-out week from{" "}
-          {periods[2].slice(0, 10)} until {periods[3].slice(0, 10)} exclusive.
-          All boundaries are midnight PKT.
+          {tr("Training from")} {tr(periods[0].slice(0, 10))}
+          {tr(", validation from")} {tr(periods[1].slice(0, 10))}
+          {tr(", held-out week from")} {tr(periods[2].slice(0, 10))}{" "}
+          {tr("until")} {tr(periods[3].slice(0, 10))}{" "}
+          {tr("exclusive. All boundaries are midnight PKT.")}
         </p>
         <p>
-          Lower mean absolute error (MAE) wins in each zone on validation. The
-          held-out report below covers the entire test week, independent of the
-          slider. Values are calls per zone per hour.
+          {tr(
+            "Lower mean absolute error (MAE) wins in each zone on validation. The held-out report below covers the entire test week, independent of the slider. Values are calls per zone per hour.",
+          )}
         </p>
         <div className="stats">
           {[
@@ -263,8 +279,8 @@ function Report({ run }) {
             ["Selected", mean()],
           ].map(([title, value]) => (
             <div key={title}>
-              <strong>{value}</strong>
-              {title} · Test MAE
+              <strong>{tr(value)}</strong>
+              {tr(title)} {tr("· Test MAE")}
             </div>
           ))}
         </div>
@@ -272,37 +288,37 @@ function Report({ run }) {
           className="errorsTable"
           tabIndex={0}
           role="region"
-          aria-label="Zone errors"
+          aria-label={tr("Zone errors")}
         >
           <table className="comparison">
             <thead>
               <tr>
-                <th>Zone</th>
+                <th>{tr("Zone")}</th>
                 <th>
-                  Average MAE
+                  {tr("Average MAE")}
                   <br />
-                  Validation
+                  {tr("Validation")}
                 </th>
                 <th>
-                  Boost MAE
+                  {tr("Boost MAE")}
                   <br />
-                  Validation
+                  {tr("Validation")}
                 </th>
-                <th>Selected model</th>
+                <th>{tr("Selected model")}</th>
                 <th>
-                  Selected MAE
+                  {tr("Selected MAE")}
                   <br />
-                  Test
+                  {tr("Test")}
                 </th>
               </tr>
             </thead>
             <tbody>
               {zones.map((z) => (
                 <tr key={z.name}>
-                  <td>{z.name}</td>
+                  <td>{tr(z.name)}</td>
                   <td>{z.validation.average.toFixed(3)}</td>
                   <td>{z.validation.boost.toFixed(3)}</td>
-                  <td>{names[z.winner]}</td>
+                  <td>{tr(names[z.winner])}</td>
                   <td>{z.test[z.winner].toFixed(3)}</td>
                 </tr>
               ))}
@@ -311,15 +327,18 @@ function Report({ run }) {
         </div>
         <p>
           {((testStart + testHours) * zones.length).toLocaleString("en-US")}{" "}
-          hourly observations · scikit-learn {sklearn} · Hour, weekday, prior
-          counts and six-hour mean. Estimated demand does not direct vehicle
-          movements.
+          {tr("hourly observations · scikit-learn")} {sklearn}{" "}
+          {tr(
+            "· Hour, weekday, prior counts and six-hour mean. Estimated demand does not direct vehicle movements.",
+          )}
         </p>
       </details>
     </section>
   );
 }
 export function Demand({ role, latest, live }) {
+  const tr = useTranslate();
+
   const [runs, list] = useState([]),
     [run, show] = useState(null),
     [busy, lock] = useState(false),
@@ -358,10 +377,11 @@ export function Demand({ role, latest, live }) {
   }
   return (
     <details className="panel demand">
-      <summary>Demand forecasts · Faisalabad</summary>
+      <summary>{tr("Demand forecasts · Faisalabad")}</summary>
       <p>
-        Simulation only. Explore the next hour using eleven weeks of fictional
-        calls. Each zone uses the model with lower validation error.
+        {tr(
+          "Simulation only. Explore the next hour using eleven weeks of fictional calls. Each zone uses the model with lower validation error.",
+        )}
       </p>
       {role === "admin" && (
         <form
@@ -371,7 +391,7 @@ export function Demand({ role, latest, live }) {
           }}
         >
           <label>
-            History seed
+            {tr("History seed")}
             <input
               name="seed"
               type="number"
@@ -381,26 +401,28 @@ export function Demand({ role, latest, live }) {
               max="2147483647"
             />
           </label>
-          <Button disabled={busy}>Train and compare</Button>
+          <Button disabled={busy}>{tr("Train and compare")}</Button>
         </form>
       )}
-      {busy && <p role="status">Preparing forecast…</p>}
-      {error && <p role="alert">{error}</p>}
+      {busy && <p role="status">{tr("Preparing forecast…")}</p>}
+      {error && <p role="alert">{tr(error)}</p>}
       <label>
-        Saved forecasts
+        {tr("Saved forecasts")}
         <select
           disabled={busy || !runs.length}
           value={run?.id || ""}
           onChange={(e) => load(+e.target.value)}
         >
           <option disabled value="">
-            {runs.length
-              ? "Choose a saved run"
-              : "Awaiting an admin training run"}
+            {tr(
+              runs.length
+                ? "Choose a saved run"
+                : "Awaiting an admin training run",
+            )}
           </option>
           {runs.map((r) => (
             <option key={r.id} value={r.id}>
-              #{r.id} · Seed {r.seed} ·{" "}
+              #{r.id} {tr("· Seed")} {r.seed} ·{" "}
               {new Date(r.created_at).toLocaleString()}
             </option>
           ))}

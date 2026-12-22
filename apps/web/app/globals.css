@@ -297,7 +297,7 @@ select {
 }
 .error {
   color: var(--ink);
-  border-left: 4px solid #eb6556;
+  border-inline-start: 4px solid #eb6556;
   padding: 10px;
 }
 article {
@@ -586,8 +586,8 @@ article h3 {
   margin: 14px 0;
 }
 .history ol {
-  border-left: 2px solid var(--line);
-  padding-left: 16px;
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: 16px;
   line-height: 1.6;
 }
 .history li {
@@ -676,7 +676,7 @@ article h3 {
 .comparison {
   width: 100%;
   font-size: 14px;
-  text-align: left;
+  text-align: start;
 }
 .comparison td,
 .comparison th {
@@ -703,7 +703,7 @@ article h3 {
 }
 .slots button {
   display: block;
-  text-align: left;
+  text-align: start;
   width: 100%;
   padding: 12px;
   border-bottom: 1px solid var(--line);
@@ -997,5 +997,145 @@ article h3 {
   .reportActions button {
     padding: 10px 12px;
     font-size: 14px;
+  }
+}
+.skip {
+  position: absolute;
+  inset-inline-start: 1rem;
+  top: -10rem;
+  padding: 1rem;
+  z-index: 20;
+  background: var(--paper);
+}
+.skip:focus {
+  top: 0.5rem;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+dialog {
+  margin: auto;
+  padding: 1.6rem;
+  background: var(--paper);
+  color: var(--ink);
+  max-width: min(28rem, 92vw);
+  border-radius: 1rem;
+}
+dialog::backdrop {
+  background: #08272aa6;
+}
+.notice {
+  background: var(--paper);
+  padding: 1rem;
+  text-align: center;
+  border-block: 1px solid var(--line);
+}
+.language {
+  color: var(--accent);
+  font-weight: bold;
+}
+nav button,
+nav .primary,
+summary {
+  min-height: 44px;
+  min-width: 40px;
+}
+nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.5rem;
+}
+nav {
+  height: auto;
+  min-height: 74px;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding-block: 0.6rem;
+}
+:lang(ur):is(h1, h2, h3, .eyebrow) {
+  letter-spacing: normal;
+  line-height: 1.55;
+}
+html[dir="rtl"] body {
+  line-height: 1.8;
+  font-family: "Noto Sans Arabic", "Segoe UI", Arial, sans-serif;
+}
+html[dir="rtl"] .eyebrow {
+  font-size: 0.95rem;
+}
+html[dir="rtl"] .float-right {
+  float: left;
+}
+html[dir="rtl"] :is(.lucide-arrow-right, .lucide-arrow-up-right) {
+  transform: scaleX(-1);
+}
+.city,
+.geo,
+.flat,
+input:is([type="number"], [type="email"], [type="date"]),
+input[name="code"],
+input[type="range"],
+svg {
+  direction: ltr;
+}
+html[dir="rtl"] :is(.legend, .maplabel) {
+  direction: rtl;
+}
+select,
+input,
+fieldset {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  nav.wrap {
+    width: 96%;
+    justify-content: space-around;
+  }
+  nav .gap-2 {
+    gap: 2px;
+  }
+  nav .brand {
+    font-size: 18px;
+  }
+  nav .brand i {
+    width: 28px;
+    height: 28px;
+  }
+  nav .primary {
+    padding-inline: 0.45rem;
+  }
+  button,
+  .primary,
+  .outlineBtn {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+  input,
+  select {
+    font-size: 16px;
+  }
+  .panel {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 380px) {
+  nav .brand i {
+    display: none;
+  }
+  nav.wrap {
+    justify-content: space-evenly;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after,
+  *::before {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
   }
 }

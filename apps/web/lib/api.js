@@ -1,6 +1,7 @@
 export const base = "http://127.0.0.1:4000";
 export async function api(path, body) {
   const response = await fetch(base + path, {
+    cache: "no-store",
     method: body ? "POST" : "GET",
     headers: {
       ...(path.startsWith("/guest/")

@@ -1,3 +1,5 @@
+"use client";
+import { useTranslate } from "@/lib/locale";
 import { Travel, usePlan } from "./allocation";
 import { useState, useEffect } from "react";
 import { Button } from "./ui/button";
@@ -9,6 +11,8 @@ const resources = {
   ventilators: "Ventilators",
 };
 export function Tracker({ unit }) {
+  const tr = useTranslate();
+
   const [sharing, share] = useState(false),
     [message, say] = useState("");
   useEffect(() => {
@@ -53,11 +57,13 @@ export function Tracker({ unit }) {
       { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
     );
     document.addEventListener("visibilitychange", stop);
+    window.addEventListener("offline", stop);
     window.addEventListener("pagehide", stop);
     return () => {
       active = false;
       gps.clearWatch(watch);
       document.removeEventListener("visibilitychange", stop);
+      window.removeEventListener("offline", stop);
       window.removeEventListener("pagehide", stop);
     };
   }, [sharing, unit.shift]);
@@ -65,17 +71,20 @@ export function Tracker({ unit }) {
     <div className="tracking">
       <div>
         <strong>
-          {unit.stale
-            ? "Stale position • refresh required"
-            : unit.gps
-              ? "Last position from GPS"
-              : "Simulated position"}
+          {tr(
+            unit.stale
+              ? "Stale position • refresh required"
+              : unit.gps
+                ? "Last position from GPS"
+                : "Simulated position",
+          )}
         </strong>
         <p>
-          Sharing sends your current position to local dispatch while this tab
-          is visible. Your last point remains until replaced or duty ends.
+          {tr(
+            "Sharing sends your current position to local dispatch while this tab is visible. Your last point remains until replaced or duty ends.",
+          )}
         </p>
-        <p role="status">{message}</p>
+        <p role="status">{tr(message)}</p>
       </div>
       <Button
         variant="outline"
@@ -84,21 +93,25 @@ export function Tracker({ unit }) {
           share(!sharing);
         }}
       >
-        {sharing ? "Stop sharing" : "Share live GPS"}
+        {tr(sharing ? "Stop sharing" : "Share live GPS")}
       </Button>
     </div>
   );
 }
 export function Timeline({ item }) {
+  const tr = useTranslate();
+
   return (
     <details className="history">
-      <summary>Incident timeline</summary>
+      <summary>{tr("Incident timeline")}</summary>
       <ol>
         {item.timeline?.map((entry, n) => (
           <li key={n}>
-            <strong>{entry.status}</strong> ·{" "}
-            {entry.role || (entry.status === "Reported" ? "guest" : "system")} ·{" "}
-            {new Date(entry.time).toLocaleString()}
+            <strong>{tr(entry.status)}</strong> ·{" "}
+            {tr(
+              entry.role || (entry.status === "Reported" ? "guest" : "system"),
+            )}{" "}
+            · {new Date(entry.time).toLocaleString()}
             {entry.detail && <p>{entry.detail}</p>}
           </li>
         ))}
@@ -107,19 +120,24 @@ export function Timeline({ item }) {
   );
 }
 export function Capacity({ hospital: h, act, busy }) {
-  if (!h) return <p>No facility assigned.</p>;
+  const tr = useTranslate();
+
+  if (!h) return <p>{tr("No facility assigned.")}</p>;
   return (
     <section className="panel">
       <div className="eyebrow">
-        Simulated facility · {h.fresh ? "Current" : "Confirmation needed"}
+        {tr("Simulated facility ·")}{" "}
+        {tr(h.fresh ? "Current" : "Confirmation needed")}
       </div>
       <h2>{h.name}</h2>
       <p>
-        Publish free resources only. Exclude all reservations and occupied
-        slots. {h.reserved} reserved.{" "}
+        {tr(
+          "Publish free resources only. Exclude all reservations and occupied slots.",
+        )}{" "}
+        {h.reserved} {tr("reserved.")}{" "}
         {h.updated_at
-          ? "Updated " + new Date(h.updated_at).toLocaleString()
-          : "No recent inventory."}
+          ? tr("Updated") + " " + new Date(h.updated_at).toLocaleString()
+          : tr("No recent inventory.")}
       </p>
       <form
         key={h.revision}
@@ -137,7 +155,7 @@ export function Capacity({ hospital: h, act, busy }) {
         <div className="fields">
           {Object.entries(resources).map(([key, title]) => (
             <label key={key}>
-              {title}
+              {tr(title)}
               <input
                 type="number"
                 name={key}
@@ -149,25 +167,27 @@ export function Capacity({ hospital: h, act, busy }) {
             </label>
           ))}
         </div>
-        <Button disabled={busy}>Publish capacity</Button>
+        <Button disabled={busy}>{tr("Publish capacity")}</Button>
       </form>
     </section>
   );
 }
 export function Inventory({ hospitals }) {
+  const tr = useTranslate();
+
   return (
     <section className="panel">
-      <h3>Hospital availability</h3>
+      <h3>{tr("Hospital availability")}</h3>
       {hospitals.map((h) => (
         <div key={h.id}>
           <p>
-            {h.name} · {h.fresh ? "Current" : "Needs confirmation"}
+            {h.name} · {tr(h.fresh ? "Current" : "Needs confirmation")}
           </p>
           <div className="stats">
             {Object.entries(resources).map(([k, title]) => (
               <div key={k}>
-                <strong>{h[k]}</strong>
-                {title}
+                <strong>{tr(h[k])}</strong>
+                {tr(title)}
               </div>
             ))}
           </div>
@@ -177,14 +197,16 @@ export function Inventory({ hospitals }) {
   );
 }
 export function Audit({ entries }) {
+  const tr = useTranslate();
+
   return (
     <section className="panel">
-      <div className="eyebrow">Latest 100 changes • Simulation</div>
-      <h2>Operations audit</h2>
+      <div className="eyebrow">{tr("Latest 100 changes • Simulation")}</div>
+      <h2>{tr("Operations audit")}</h2>
       {entries.map((entry, n) => (
         <article key={n}>
           <div>
-            <strong>{entry.action}</strong>
+            <strong>{tr(entry.action)}</strong>
             <p>
               {Object.entries(entry.details)
                 .filter(([, v]) => v !== null)
@@ -193,7 +215,9 @@ export function Audit({ entries }) {
             </p>
           </div>
           <div>
-            {entry.role || (entry.action === "Reported" ? "Guest" : "System")}{" "}
+            {tr(
+              entry.role || (entry.action === "Reported" ? "Guest" : "System"),
+            )}{" "}
             {entry.actor && "#" + entry.actor}
             <p>{new Date(entry.occurred_at).toLocaleString()}</p>
           </div>
@@ -210,6 +234,8 @@ const driverSteps = {
   Completed: ["ready", "Confirm readiness"],
 };
 export function Mission({ role, item: i, act, busy, hospitals }) {
+  const tr = useTranslate();
+
   const [hospital, select] = useState(hospitals?.[0]?.id),
     [resource, pick] = useState("beds");
   const [note, type] = useState("");
@@ -227,43 +253,49 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
     <div className="actions">
       {i.destination && (
         <p>
-          {i.destination} · {resources[i.resource]} · {i.decision}
+          {tr(i.destination)} · {tr(resources[i.resource])} · {tr(i.decision)}
         </p>
       )}
       {i.expires_at && (
-        <p>Expires {new Date(i.expires_at).toLocaleTimeString()}</p>
+        <p>
+          {tr("Expires")} {new Date(i.expires_at).toLocaleTimeString()}
+        </p>
       )}
-      {i.reference && <p>Handover {i.reference}</p>}
+      {i.reference && (
+        <p>
+          {tr("Handover")} {i.reference}
+        </p>
+      )}
       {role === "driver" && step && (
         <Button disabled={busy} onClick={() => run(step[0])}>
-          {step[1]}
+          {tr(step[1])}
         </Button>
       )}
       {role === "paramedic" && i.status === "At scene" && (
         <>
-          <h3>Scene to hospital</h3>
+          <h3>{tr("Scene to hospital")}</h3>
           {options?.map((row, n) => (
             <div key={row.id} className="candidate">
               <strong>{row.name}</strong>
               <p>
                 {row.blocked.length ? (
-                  row.blocked.join(", ")
+                  row.blocked.map(tr).join(", ")
                 ) : (
                   <>
-                    {n === 0 && row.trip ? "Recommended / " : ""}
+                    {tr(n === 0 && row.trip ? "Recommended / " : "")}
                     <Travel trip={row.trip} />
                   </>
                 )}
               </p>
               {!row.blocked.length && (
                 <Button variant="outline" onClick={() => select(row.id)}>
-                  Select {row.name}
+                  {tr("Select")} {row.name}
                 </Button>
               )}
             </div>
           ))}
           <label>
-            Destination
+            {tr("Destination")}
             <select
               value={hospital}
               onChange={(e) => select(Number(e.target.value))}
@@ -276,11 +308,11 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
             </select>
           </label>
           <label>
-            Requested resource
+            {tr("Requested resource")}
             <select value={resource} onChange={(e) => pick(e.target.value)}>
               {Object.entries(resources).map(([key, title]) => (
                 <option key={key} value={key}>
-                  {title} · {h?.[key]} free
+                  {tr(title)} · {tr(h?.[key])} {tr("free")}
                 </option>
               ))}
             </select>
@@ -289,12 +321,12 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
             disabled={busy || !h?.fresh || !h[resource]}
             onClick={() => run("refer", { hospital, resource })}
           >
-            Request referral
+            {tr("Request referral")}
           </Button>
           <details>
-            <summary>Close without transport</summary>
+            <summary>{tr("Close without transport")}</summary>
             <label>
-              Exercise reason
+              {tr("Exercise reason")}
               <input
                 value={note}
                 maxLength={100}
@@ -305,7 +337,7 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
               disabled={busy || note.trim().length < 3}
               onClick={() => run("noTransport", { reason: note })}
             >
-              Record no transport
+              {tr("Record no transport")}
             </Button>
           </details>
         </>
@@ -316,13 +348,13 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
             disabled={busy || !h?.fresh || !h[i.resource]}
             onClick={() => run("accept")}
           >
-            Accept referral
+            {tr("Accept referral")}
           </Button>
           {(!h?.fresh || !h[i.resource]) && (
-            <p>Confirm available capacity before accepting.</p>
+            <p>{tr("Confirm available capacity before accepting.")}</p>
           )}
           <label>
-            Decline reason
+            {tr("Decline reason")}
             <input
               value={note}
               maxLength={100}
@@ -334,14 +366,15 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
             variant="outline"
             onClick={() => run("decline", { reason: note })}
           >
-            Decline referral
+            {tr("Decline referral")}
           </Button>
         </>
       )}
       {role === "paramedic" && i.status === "At hospital" && (
         <>
           <p>
-            Fictional reference SIM-{i.id}-{i.referral}
+            {tr("Fictional reference SIM-")}
+            {i.id}-{i.referral}
           </p>
           <Button
             disabled={busy}
@@ -349,13 +382,13 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
               run("handover", { reference: "SIM-" + i.id + "-" + i.referral })
             }
           >
-            Submit handover
+            {tr("Submit handover")}
           </Button>
         </>
       )}
       {role === "hospital" && i.status === "Handover pending" && (
         <Button disabled={busy} onClick={() => run("receive")}>
-          Confirm receipt
+          {tr("Confirm receipt")}
         </Button>
       )}
     </div>

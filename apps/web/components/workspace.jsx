@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/lib/locale";
+
 import { Registry, Eta } from "./allocation";
 import { Standby } from "./standby";
 import { Analytics } from "./analytics";
@@ -14,12 +16,17 @@ import { base, api } from "../lib/api";
 import { Report } from "./report";
 import { Control, Driver } from "./control";
 export default function Workspace({ role }) {
+  const tr = useTranslate();
+
   const login = role === "login";
   const [selected, select] = useState("citizen"),
     [data, set] = useState(null),
     [error, warn] = useState(""),
     [busy, lock] = useState(false),
     [live, connect] = useState(false);
+  const [paused, pause] = useState(false),
+    [synced, sync] = useState(""),
+    [denied, deny] = useState(false);
   const [latest, announce] = useState(null);
   const refresh = useRef(null);
   useEffect(() => {
@@ -33,47 +40,94 @@ export default function Workspace({ role }) {
       return;
     }
     let active = true,
-      version = 0;
+      fetching = false,
+      pending = false,
+      blocked = false,
+      generation = 0;
+    const socket = io(base, { auth: { token: sessionStorage.token } });
+    function offline() {
+      generation++;
+      pause(true);
+      connect(false);
+      socket.disconnect();
+    }
     async function load() {
-      const seq = ++version;
+      if (!active || blocked) return;
+      if (!navigator.onLine) {
+        offline();
+        return;
+      }
+      if (fetching) {
+        pending = true;
+        return;
+      }
+      fetching = true;
+      const current = generation;
       try {
         const result = await api("/dashboard/" + role);
-        if (active && seq === version) {
+        if (active && generation === current) {
           set(result);
+          pause(false);
+          sync(new Date().toLocaleTimeString());
         }
       } catch (e) {
-        if (active && seq === version) {
-          set(null);
-          warn(e.message);
+        if (active && generation === current) {
+          if (e.status === 401 || e.status === 403) {
+            blocked = true;
+            socket.disconnect();
+            set(null);
+            deny(true);
+            warn(e.message);
+            if (e.status === 401) sessionStorage.removeItem("token");
+          } else pause(true);
+        }
+      } finally {
+        fetching = false;
+        if (pending) {
+          pending = false;
+          load();
         }
       }
     }
+    function resume() {
+      if (!document.hidden && !blocked) {
+        if (navigator.onLine && !socket.connected) socket.connect();
+        load();
+      }
+    }
     refresh.current = load;
-    const socket = io(base, { auth: { token: sessionStorage.token } });
     socket.on("connect", () => {
       connect(true);
       load();
     });
     socket.on("disconnect", () => connect(false));
+    socket.on("connect_error", () => {
+      connect(false);
+      load();
+    });
     socket.on("refresh", load);
     socket.on("forecast", announce);
-    const interval = [
-      "dispatcher",
-      "driver",
-      "hospital",
-      "paramedic",
-      "citizen",
-    ].includes(role)
-      ? setInterval(load, 5000)
-      : null;
+    const interval = setInterval(
+      () => {
+        if (!document.hidden && navigator.onLine) load();
+      },
+      role === "admin" ? 15000 : 5000,
+    );
+    window.addEventListener("online", resume);
+    window.addEventListener("offline", offline);
+    document.addEventListener("visibilitychange", resume);
     load();
     return () => {
       clearInterval(interval);
       active = false;
+      window.removeEventListener("online", resume);
+      window.removeEventListener("offline", offline);
+      document.removeEventListener("visibilitychange", resume);
       socket.disconnect();
     };
   }, [role, login]);
   async function act(path, body) {
+    if (!login && paused) return;
     lock(true);
     warn("");
 
@@ -101,7 +155,9 @@ export default function Workspace({ role }) {
     location.replace("/");
   }
   const message = (
-    <div aria-live="polite">{error && <p className="error">{error}</p>}</div>
+    <div aria-live="polite">
+      {error && <p className="error">{tr(error)}</p>}
+    </div>
   );
   if (login)
     return (
@@ -119,27 +175,29 @@ export default function Workspace({ role }) {
             });
           }}
         >
-          <div className="eyebrow">Local simulation</div>
-          <h2>Sign in</h2>
+          <div className="eyebrow">{tr("Local simulation")}</div>
+          <h2>{tr("Sign in")}</h2>
           <label>
-            Demo account
+            {tr("Demo account")}
             <select value={selected} onChange={(e) => select(e.target.value)}>
-              <option value="registered">Registered staff account</option>
+              <option value="registered">
+                {tr("Registered staff account")}
+              </option>
               {Object.entries(roles).map(([k, v]) => (
                 <option value={k} key={k}>
-                  {v}
+                  {tr(v)}
                 </option>
               ))}
             </select>
           </label>
           {selected === "registered" && (
             <label>
-              Demo address
+              {tr("Demo address")}
               <input name="account" type="email" required />
             </label>
           )}
           <label>
-            Demo password
+            {tr("Demo password")}
             <input
               required
               type="password"
@@ -147,9 +205,9 @@ export default function Workspace({ role }) {
               autoComplete="current-password"
             />
           </label>
-          <p>Use DEMO_PASSWORD from your local .env file.</p>
+          <p>{tr("Use DEMO_PASSWORD from your local .env file.")}</p>
           {message}
-          <Button disabled={busy}>Open dashboard</Button>
+          <Button disabled={busy}>{tr("Open dashboard")}</Button>
         </form>
       </main>
     );
@@ -157,16 +215,39 @@ export default function Workspace({ role }) {
     <main className="wrap work">
       <div className="flex justify-between items-center">
         <div className="eyebrow">
-          Simulation • {live ? "Live updates" : "Disconnected"}
+          {tr("Simulation •")} {tr(live ? "Live updates" : "Disconnected")}
         </div>
         <Button variant="outline" onClick={logout}>
-          Sign out
+          {tr("Sign out")}
         </Button>
       </div>
       {message}
-      {data && (
+      {denied ? (
+        <a href={"/login?role=" + role}>{tr("Sign in again")}</a>
+      ) : (
         <>
-          <h2>{roles[role]} dashboard</h2>
+          {synced && (
+            <small>
+              {tr("Last refresh")} <bdi>{synced}</bdi>
+            </small>
+          )}
+          {paused ? (
+            <div className="notice" role="alert">
+              {tr("Updates paused. Data may be outdated.")}{" "}
+              <Button onClick={() => refresh.current()}>
+                {tr("Retry now")}
+              </Button>
+            </div>
+          ) : (
+            !data && <p role="status">{tr("Refreshing…")}</p>
+          )}
+        </>
+      )}
+      {data && (
+        <div inert={paused}>
+          <h2>
+            {tr(roles[role])} {tr("dashboard")}
+          </h2>
           {["dispatcher", "admin"].includes(role) && (
             <>
               <Analytics />
@@ -202,42 +283,44 @@ export default function Workspace({ role }) {
             </>
           ) : (
             <>
-              <h3 className="mt-8">Mission records</h3>
-              {!data.incidents.length && <p>No incidents yet.</p>}
+              <h3 className="mt-8">{tr("Mission records")}</h3>
+              {!data.incidents.length && <p>{tr("No incidents yet.")}</p>}
               {data.incidents
                 .filter((i) => role !== "dispatcher" || i.status === "Closed")
                 .map((i) => (
                   <article key={i.id} className="panel">
                     <div>
                       <div className="eyebrow">
-                        #{i.id} • {i.status} {i.vehicle}
+                        #{i.id} • {tr(i.status)} {i.vehicle}
                       </div>
                       <h3>
-                        {i.category}
+                        {tr(i.category)}
                         {i.landmark && " / " + i.landmark}
                       </h3>
                       <p>
-                        {new Date(i.created_at).toLocaleString()} · People
-                        initially reported {i.casualties}
+                        {new Date(i.created_at).toLocaleString()}{" "}
+                        {tr("· People initially reported")} {i.casualties}
                       </p>
                       {i.requested > 1 && (
                         <p>
-                          {role === "citizen"
-                            ? i.finished +
-                              " of " +
-                              i.requested +
-                              " missions closed"
-                            : "Incident #" +
-                              i.root +
-                              " / casualty " +
-                              i.slot +
-                              " of " +
-                              i.requested}
+                          {tr(
+                            role === "citizen"
+                              ? i.finished +
+                                  " of " +
+                                  i.requested +
+                                  " missions closed"
+                              : "Incident #" +
+                                  i.root +
+                                  " / casualty " +
+                                  i.slot +
+                                  " of " +
+                                  i.requested,
+                          )}
                         </p>
                       )}
                       <Eta item={i} />
                       {role === "citizen" && i.requested > 1 && (
-                        <p>Original report history</p>
+                        <p>{tr("Original report history")}</p>
                       )}
                       <Timeline item={i} />
                     </div>
@@ -264,14 +347,14 @@ export default function Workspace({ role }) {
                           act("/incidents/" + i.id + "/acknowledge", {})
                         }
                       >
-                        Acknowledge mission
+                        {tr("Acknowledge mission")}
                       </Button>
                     )}
                   </article>
                 ))}
             </>
           )}
-        </>
+        </div>
       )}
     </main>
   );

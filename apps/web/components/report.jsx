@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/lib/locale";
+
 import { Eta } from "./allocation";
 import { useState, useEffect, useRef } from "react";
 import { areas, categories } from "../../../packages/contracts";
@@ -7,6 +9,8 @@ import Geo, { within } from "./geo";
 import { api } from "../lib/api";
 
 export function Report({ refresh }) {
+  const tr = useTranslate();
+
   const guest = !refresh;
   const [point, pin] = useState(areas["Canal Road"]),
     [name, label] = useState("Canal Road"),
@@ -75,25 +79,27 @@ export function Report({ refresh }) {
   }
   return (
     <section className="panel">
-      <div className="eyebrow">Faisalabad • Simulation only</div>
-      <h2>Report a test incident</h2>
+      <div className="eyebrow">{tr("Faisalabad • Simulation only")}</div>
+      <h2>{tr("Report a test incident")}</h2>
       <p>
-        This exercise cannot summon help. Use fictional details. GPS sends the
-        selected point to this local server only when you submit.
+        {tr(
+          "This exercise cannot summon help. Use fictional details. GPS sends the selected point to this local server only when you submit.",
+        )}
       </p>
-      <p role="status">{message}</p>
+      <p role="status">{tr(message)}</p>
       {link ? (
         <div className="receipt">
-          <h3>Save your private link</h3>
-          <p>Anyone with this link can see the status for 24 hours.</p>
+          <h3>{tr("Save your private link")}</h3>
+          <p>{tr("Anyone with this link can see the status for 24 hours.")}</p>
           <input
-            aria-label="Private tracking link"
+            aria-label={tr("Private tracking link")}
             readOnly
+            dir="ltr"
             value={link}
             onFocus={(e) => e.target.select()}
           />
           <Button asChild>
-            <a href={link}>Track incident</a>
+            <a href={link}>{tr("Track incident")}</a>
           </Button>
         </div>
       ) : (
@@ -105,7 +111,7 @@ export function Report({ refresh }) {
               pins={[{ name: "Report", pos: point, kind: "incident" }]}
             />
             <p>
-              Tap the map to move the pin. {point[1].toFixed(5)},{" "}
+              {tr("Tap the map to move the pin.")} {point[1].toFixed(5)},{" "}
               {point[0].toFixed(5)}
             </p>
             <Button
@@ -114,27 +120,29 @@ export function Report({ refresh }) {
               variant="outline"
               onClick={locate}
             >
-              Use my GPS
+              {tr("Use my GPS")}
             </Button>{" "}
-            <span role="status">{gps}</span>
+            <span role="status">{tr(gps)}</span>
           </div>
           <fieldset disabled={busy || !!pending.current}>
             <label>
-              Test location
+              {tr("Test location")}
               <select
                 value={Object.hasOwn(areas, name) ? name : ""}
                 onChange={(e) => choose(areas[e.target.value], e.target.value)}
               >
                 <option disabled value="">
-                  Selected pin
+                  {tr("Selected pin")}
                 </option>
                 {Object.keys(areas).map((c) => (
-                  <option key={c}>{c}</option>
+                  <option value={c} key={c}>
+                    {tr(c)}
+                  </option>
                 ))}
               </select>
             </label>
             <label>
-              Nearby landmark
+              {tr("Nearby landmark")}
               <input
                 required
                 maxLength={80}
@@ -143,15 +151,17 @@ export function Report({ refresh }) {
               />
             </label>
             <label>
-              Category
+              {tr("Category")}
               <select name="category">
                 {categories.map((c) => (
-                  <option key={c}>{c}</option>
+                  <option value={c} key={c}>
+                    {tr(c)}
+                  </option>
                 ))}
               </select>
             </label>
             <label>
-              People affected
+              {tr("People affected")}
               <input
                 required
                 type="number"
@@ -163,59 +173,73 @@ export function Report({ refresh }) {
             </label>
             {!pending.current && (
               <Button disabled={busy || !name.trim()}>
-                Submit test report
+                {tr("Submit test report")}
               </Button>
             )}
           </fieldset>
-          {pending.current && <Button disabled={busy}>Retry report</Button>}
+          {pending.current && (
+            <Button disabled={busy}>{tr("Retry report")}</Button>
+          )}
         </form>
       )}
     </section>
   );
 }
 export function Tracking() {
+  const tr = useTranslate();
+
   const [data, set] = useState(null),
     [error, warn] = useState("");
   useEffect(() => {
-    let active = true;
+    let active = true,
+      sequence = 0;
     async function load() {
+      const seq = ++sequence;
       const key = location.hash.slice(1);
       try {
         const result = await api("/guest/track", { key });
-        if (active) {
+        if (active && seq === sequence) {
           set(result);
           warn("");
         }
       } catch (e) {
-        if (active) {
+        if (active && seq === sequence) {
           set(null);
           warn(e.message);
         }
       }
     }
     load();
-    const timer = setInterval(load, 3000);
+    window.addEventListener("online", load);
+    window.addEventListener("hashchange", load);
+    const timer = setInterval(() => {
+      if (navigator.onLine && !document.hidden) load();
+    }, 3000);
     return () => {
       active = false;
       clearInterval(timer);
+      window.removeEventListener("online", load);
+      window.removeEventListener("hashchange", load);
     };
   }, []);
   return (
     <main className="wrap">
       <section className="panel login">
-        <div className="eyebrow">Private tracking • Simulation</div>
-        <h2>Incident status</h2>
+        <div className="eyebrow">{tr("Private tracking • Simulation")}</div>
+        <h2>{tr("Incident status")}</h2>
         <div aria-live="polite">
           {data ? (
             <h3>
-              #{data.id} • {data.status}
+              #{data.id} • {tr(data.status)}
             </h3>
           ) : (
             error || "Checking…"
           )}
         </div>
         {data && <Eta item={data} />}
-        <p>Updates every three seconds. No real help is being dispatched.</p>
+        <p>
+          {tr("Updates every three seconds. No real help is being dispatched.")}
+        </p>
       </section>
     </main>
   );

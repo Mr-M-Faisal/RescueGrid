@@ -1,4 +1,6 @@
 "use client";
+import { useTranslate } from "@/lib/locale";
+
 import { useEffect, useRef, useState } from "react";
 import { areas, bounds } from "../../../packages/contracts";
 
@@ -118,6 +120,8 @@ const style = {
   ],
 };
 export default function Geo({ pins = [], pick, focus, line }) {
+  const tr = useTranslate();
+
   const lastPositions = useRef(new Map());
   const root = useRef(null),
     click = useRef(null);
@@ -213,7 +217,7 @@ export default function Geo({ pins = [], pick, focus, line }) {
     ].map(({ name, pos, kind, select, unit }) => {
       const el = document.createElement(select ? "button" : "span");
       el.className = "geoMark " + kind;
-      el.textContent = name;
+      el.textContent = tr(name);
       if (select) {
         el.type = "button";
         el.onclick = (e) => {
@@ -247,10 +251,14 @@ export default function Geo({ pins = [], pick, focus, line }) {
       frames.forEach((frame) => window.cancelAnimationFrame(frame));
       markers.forEach((m) => m.remove());
     };
-  }, [view, pins]);
+  }, [view, pins, tr]);
   return (
     <div className="atlas">
-      <div className="geo" ref={root} aria-label="Faisalabad simulation map" />
+      <div
+        className="geo"
+        ref={root}
+        aria-label={tr("Faisalabad simulation map")}
+      />
       {failed && (
         <div
           className="flat"
@@ -280,33 +288,37 @@ export default function Geo({ pins = [], pick, focus, line }) {
                 select?.();
               }}
             >
-              {name}
+              {tr(name)}
             </button>
           ))}
         </div>
       )}
       {line && (
         <p>
-          OSRM driving route /{" "}
+          {tr("OSRM driving route /")}{" "}
           <a href="https://www.openstreetmap.org/copyright">
-            OpenStreetMap contributors (ODbL)
+            {tr("OpenStreetMap contributors (ODbL)")}
           </a>
         </p>
       )}
       <div className="mapFoot">
         <span>
-          {failed
-            ? "Coordinate grid • WebGL unavailable"
-            : streets
-              ? "OpenStreetMap"
-              : tileError
-                ? "Streets unavailable - simulated grid"
-                : "Faisalabad • Simulated grid"}
+          {tr(
+            failed
+              ? "Coordinate grid • WebGL unavailable"
+              : streets
+                ? "OpenStreetMap"
+                : tileError
+                  ? "Streets unavailable - simulated grid"
+                  : "Faisalabad • Simulated grid",
+          )}
         </span>
         {view && (
           <button
             type="button"
-            title="Street tiles request the visible map area from OpenStreetMap"
+            title={tr(
+              "Street tiles request the visible map area from OpenStreetMap",
+            )}
             onClick={() => {
               failTiles(false);
               view.map.setLayoutProperty(
@@ -317,7 +329,7 @@ export default function Geo({ pins = [], pick, focus, line }) {
               toggle(!streets);
             }}
           >
-            {streets ? "Local grid" : "Load OSM streets"}
+            {tr(streets ? "Local grid" : "Load OSM streets")}
           </button>
         )}
       </div>

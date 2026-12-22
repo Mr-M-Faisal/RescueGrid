@@ -2,6 +2,19 @@
 
 ## Current milestone
 
+Milestone 9 builds on fd164dc. The six dashboards, guest flow and sign-in share an English and Urdu interface with RTL navigation, language and theme preferences, focus indicators and mobile controls. Installation guidance and a public bilingual offline page complement network recovery, coalesced position notifications, the fleet load harness and stricter HTTP boundaries.
+
+### Verification and limitations
+
+- Lint found browser-global references and a dictionary syntax mistake. An Urdu screenshot exposed misencoded punctuation. The first offline test also timed out after reconnecting. Corrected the translation keys and added a connectivity check before reloading the original route.
+- Two development-server browser runs stopped at GPS sharing and the coverage panel. With the production build held fixed, Edge passed the complete English workflow including two GPS updates, standby planning, replay, duplicate review, two crews, referrals, handover, no transport, role denial and PDF and Excel exports. The separate Urdu run passed all six dashboards at 360 px, install help, offline navigation, draft retention after switching language and reconnecting, and the three-file cache allowlist.
+- With TEST_FORECAST and TEST_ROADS enabled, npm.cmd run check passed lint, 20 test results without skips and a production build. The production dependency audit reported zero vulnerabilities. The 15-minute local test delivered 9,000 of 9,000 samples with zero request errors, p95 of 971 ms and maximum of 2,512 ms. See [testing](docs/testing/README.md).
+- Desktop emulation leaves physical installation, updates on phones, assistive technology review, native Urdu editing and independent security review open. Exports, source records, technical messages and audit details can retain English. No field readiness is implied.
+
+Next prepare a local, repeatable evaluation, final report and demonstration for Milestone 10.
+
+## Milestone 8
+
 Milestone 8 builds on 28f3a50. M11 adds operational dashboards, response indicators, ambulance utilization, hospital performance, filtered historical reports, PDF and Excel downloads and a four-policy disruption evaluation. Migration 008 persists owner-scoped snapshots. Reports use one row per original case and keep study outcomes separate.
 
 ### Verification

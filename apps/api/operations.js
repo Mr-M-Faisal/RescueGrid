@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers";
 import { arrival } from "./allocation.js";
 import { audit } from "./coordination.js";
 import { createHash } from "node:crypto";
@@ -105,6 +106,8 @@ export async function fleet(user) {
 }
 
 export function shifts(app, { fail, io }) {
+  // Coalesce bursts after commit without delaying a driver's own confirmation.
+  let dispatchTimer;
   app.post("/shift/:action", async ({ user, body, params }, res) => {
     if (user.role !== "driver") fail(403, "Driver access required");
     const action = z.enum(["start", "move", "end"]).parse(params.action);
@@ -171,11 +174,13 @@ export function shifts(app, { fail, io }) {
       if (action !== "move")
         await audit(db, user, "Shift " + action, { unit: v.code });
     });
-    io.to([
-      "dispatch",
-      ...(action === "move" ? [] : ["audit"]),
-      "user:" + user.id,
-    ]).emit("refresh");
+    if (action === "move") {
+      io.to("user:" + user.id).emit("refresh");
+      dispatchTimer ??= setTimeout(() => {
+        dispatchTimer = null;
+        io.to("dispatch").emit("refresh");
+      }, 80);
+    } else io.to(["dispatch", "audit", "user:" + user.id]).emit("refresh");
     res.json({ fleet: await fleet(user) });
   });
 }

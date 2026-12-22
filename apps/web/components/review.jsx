@@ -1,13 +1,20 @@
+"use client";
+import { useTranslate } from "@/lib/locale";
 import { Button } from "./ui/button";
 export function Reviews({ data, act, busy }) {
+  const tr = useTranslate();
+
   if (!data.length) return null;
   const pending = data.filter((r) => ["pending", "undo"].includes(r.decision));
   return (
     <details className="panel lab">
-      <summary>Duplicate review · {pending.length} pending</summary>
+      <summary>
+        {tr("Duplicate review ·")} {pending.length} {tr("pending")}
+      </summary>
       <p>
-        Same category, within 150 metres and 10 minutes. Check both accounts
-        before linking. Original reports stay intact.
+        {tr(
+          "Same category, within 150 metres and 10 minutes. Check both accounts before linking. Original reports stay intact.",
+        )}
       </p>
       {data.map((r) => {
         const decide = (decision) =>
@@ -19,15 +26,18 @@ export function Reviews({ data, act, busy }) {
         return (
           <section className="candidate" key={r.witness + "-" + r.original}>
             <strong>
-              {r.category} · {r.meters} m apart · {Math.abs(r.seconds)} s apart
+              {tr(r.category)} · {tr(r.meters)} {tr("m apart ·")}{" "}
+              {Math.abs(r.seconds)} {tr("s apart")}
             </strong>
             <p>
-              Original #{r.original} · {r.original_place} · {r.original_count}{" "}
-              affected
+              {tr("Original #")}
+              {tr(r.original)} · {tr(r.original_place)} · {tr(r.original_count)}{" "}
+              {tr("affected")}
             </p>
             <p>
-              Witness #{r.witness} · {r.witness_place} · {r.witness_count}{" "}
-              affected
+              {tr("Witness #")}
+              {tr(r.witness)} · {tr(r.witness_place)} · {tr(r.witness_count)}{" "}
+              {tr("affected")}
             </p>
             <div className="flex flex-wrap gap-2">
               {r.decision === "merge" ? (
@@ -36,22 +46,25 @@ export function Reviews({ data, act, busy }) {
                   variant="outline"
                   onClick={() => decide("undo")}
                 >
-                  Undo merge #{r.witness}
+                  {tr("Undo merge #")}
+                  {tr(r.witness)}
                 </Button>
               ) : (
                 <>
                   <Button disabled={busy} onClick={() => decide("merge")}>
-                    Merge #{r.witness} into #{r.original}
+                    {tr("Merge #")}
+                    {tr(r.witness)} {tr("into #")}
+                    {tr(r.original)}
                   </Button>
                   {r.decision === "separate" ? (
-                    <p>Reviewed separately</p>
+                    <p>{tr("Reviewed separately")}</p>
                   ) : (
                     <Button
                       disabled={busy}
                       variant="outline"
                       onClick={() => decide("separate")}
                     >
-                      Keep separate
+                      {tr("Keep separate")}
                     </Button>
                   )}
                 </>
@@ -64,17 +77,24 @@ export function Reviews({ data, act, busy }) {
   );
 }
 export function Ledger({ current, incidents, choose }) {
+  const tr = useTranslate();
+
   const missions = incidents
     .filter((i) => i.root === current.root)
     .sort((a, b) => a.slot - b.slot);
   return (
     <section className="ledger">
-      <h3>Incident #{current.root} · Casualty resources</h3>
+      <h3>
+        {tr("Incident #")}
+        {current.root} {tr("· Casualty resources")}
+      </h3>
       <p>
-        {current.requested} requested · {current.active} active ·{" "}
-        {current.finished} closed
+        {current.requested} {tr("requested ·")} {tr(current.active)}{" "}
+        {tr("active ·")} {tr(current.finished)} {tr("closed")}
       </p>
-      <strong>{current.outstanding} awaiting a unit</strong>
+      <strong>
+        {tr(current.outstanding)} {tr("awaiting a unit")}
+      </strong>
       <div className="slots">
         {missions.map((m) => (
           <button
@@ -84,11 +104,13 @@ export function Ledger({ current, incidents, choose }) {
             onClick={() => choose(m.id)}
           >
             <b>
-              #{m.id} · Casualty {m.slot}
+              #{m.id} {tr("· Casualty")} {m.slot}
             </b>{" "}
-            · {m.vehicle || "Unassigned"} · {m.status}
-            {m.destination &&
-              " · " + m.destination + " / " + m.resource + " / " + m.decision}
+            · {tr(m.vehicle || "Unassigned")} · {tr(m.status)}
+            {tr(
+              m.destination &&
+                " · " + m.destination + " / " + m.resource + " / " + m.decision,
+            )}
           </button>
         ))}
       </div>

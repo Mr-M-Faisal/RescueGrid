@@ -1,12 +1,17 @@
 "use client";
-import { motion } from "motion/react";
+import { useTranslate } from "@/lib/locale";
+
+import { motion, useReducedMotion } from "motion/react";
 import { Ambulance, Plus, MapPin, LocateFixed } from "lucide-react";
 export default function City() {
+  const tr = useTranslate();
+  const reduced = useReducedMotion();
+
   return (
     <div
       className="city"
       role="img"
-      aria-label="Illustrative dispatch route through Faisalabad"
+      aria-label={tr("Illustrative dispatch route through Faisalabad")}
     >
       <svg viewBox="0 0 540 480" preserveAspectRatio="xMidYMid slice">
         <defs>
@@ -53,15 +58,17 @@ export default function City() {
         ))}
         <g fill="var(--muted)" fontSize="12" fontWeight="600" letterSpacing="1">
           <text x="206" y="291">
-            CLOCK TOWER
+            {tr("CLOCK TOWER")}
           </text>
           <text x="52" y="182">
-            JINNAH COLONY
+            {tr("JINNAH COLONY")}
           </text>
           <text x="341" y="380">
-            D GROUND
+            {tr("D GROUND")}
           </text>
-          <text transform="translate(484 168) rotate(66)">CANAL ROAD</text>
+          <text transform="translate(484 168) rotate(66)">
+            {tr("CANAL ROAD")}
+          </text>
         </g>
         <path
           d="M109 350L172 321L200 280L205 242Q190 210 218 186L197 143L293 100L314 147L389 113"
@@ -72,7 +79,7 @@ export default function City() {
         <motion.path
           initial={{ pathLength: 0 }}
           animate={{ pathLength: 1 }}
-          transition={{ duration: 1.6 }}
+          transition={{ duration: reduced ? 0 : 1.6 }}
           d="M109 350L172 321L200 280L205 242Q190 210 218 186L197 143L293 100L314 147L389 113"
           fill="none"
           stroke="#009c80"
@@ -90,21 +97,21 @@ export default function City() {
         />
       </svg>
       <div className="maplabel">
-        <LocateFixed size={16} /> Faisalabad, PK
+        <LocateFixed size={16} /> {tr("Faisalabad, PK")}
       </div>
       <div className="pin ambulance">
         <Ambulance />
-        <small>RG-01</small>
+        <small>{tr("RG-01")}</small>
       </div>
       <div className="pin alert">
         <MapPin />
-        <small>Test incident</small>
+        <small>{tr("Test incident")}</small>
       </div>
       <div className="pin hospital">
         <Plus strokeWidth={4} />
       </div>
       <div className="legend">
-        <b /> Simulated route
+        <b /> {tr("Simulated route")}
       </div>
     </div>
   );
