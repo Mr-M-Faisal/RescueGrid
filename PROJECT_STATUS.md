@@ -2,11 +2,26 @@
 
 ## Current milestone
 
+Milestone 5 builds on 7458bc1. Migration 005 and the dispatcher dashboard add proximity and time checks, reversible duplicate review, independent ambulance assignments and a casualty resource ledger. The dispatcher confirms a count at verification and assigns one mission per casualty. A seeded Python generator, saved playback with disruptions and matched A/B analytics run separately from the operational queue. All data used here is fictional.
+
+### Evidence
+
+- npm.cmd run setup reused the local PostGIS, Redis and OSRM containers. With TEST_ROADS enabled, npm.cmd run check passed lint, 11 Node test results with no skips, and the Next.js production build.
+- Edge exercised all six roles. Exercise 4 branched a saved 30-call run with unit 1 unavailable. Report 17 was merged into 16, restored and merged again. RG-20 finished mission 18 without transport while RG-01 was still active. References 16 and 17 both showed Response in progress, then Closed after the hospital workflow and readiness. Guest retry 19 closed separately. Local screenshots are under .local/previews.
+- The initial four-landmark fixture produced identical policy choices. A controlled example now verifies that the nearer unit can have the slower route. With ten call locations and seed 42, a local 500-call replay had 86 differences in ordered unit lists. Two repeated runs matched and three disruptions preserved the tested baseline prefix. These checks do not establish policy superiority.
+- An early Edge run hit a scenario service error while the running API had an older matrix definition. Restarting with matching generator and matrix resolved it. Another run matched GPS text in historical cases. The browser test now checks only the live fleet panel.
+
+### Limits and next task
+
+Counts and common equipment requirements are fixed at verification. The 150 m and ten-minute duplicate rule needs labelled precision and recall testing. The simulation uses fixed bases, a single disruption window, synthetic service times and a bounded road extract. Physical devices, full study runs, forecasting and relocation remain outstanding. Next prepare chronological synthetic histories and a demand forecasting baseline for M07.
+
+## Milestone 4
+
 Milestone 4 adds local OSRM routing, road-time ranking and explanations, ETA updates, capability filtering, hospital recommendations, registration and audited overrides. Admin can provision additional simulation resources. Migration 004 adds requirements, capability lists, hospital points and decision snapshots. The local seed has two units and two fictional hospitals.
 
 The central Faisalabad OpenStreetMap extract has 31,420 nodes and 4,509 highway-tagged ways. Public Overpass attempts failed. A single bounded OSM map request succeeded. Route preparation and a repeated setup probe returned 508.9 seconds from Clock Tower to D Ground. Eight Node results passed with TEST_ROADS enabled. A fixture that assumed a single paramedic was corrected. Edge completed the two-unit exercise with hospital decline, acceptance, receipt and a separate no-transport case. Incident 14 preserved RG-20 as recommended, RG-01 as selected and the reason Retain central coverage. Incident 15 selected the recommended RG-01. Both closed.
 
-The road extract and graph stay in ignored local storage. Coverage is limited to the central demo area. No live traffic, full-city validation or physical phone test. The next milestone is duplicate review, multi-unit assignments and a repeatable scenario replay.
+The road extract and graph stay in ignored local storage. Coverage is limited to the central demo area. No live traffic, full-city validation or physical phone test. Milestone 5 subsequently added duplicate review, multi-unit assignments and repeatable scenario replay.
 
 ## Previous milestone
 

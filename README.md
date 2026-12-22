@@ -24,6 +24,16 @@ Sign in as admin to register ambulances with crew skills and equipment, or hospi
 
 To compare units, start RG-01 at D Ground and RG-20 at Clock Tower using driver-rg-20@rescuegrid.test in a separate tab. Refresh both positions before assignment. Verify a report near Clock Tower with no requirements to compare times. Select monitor on another report to see RG-20 excluded. Use the reason field to choose a slower eligible unit. Publish free counts at both facilities to compare destinations. Travel times are fictional exercise estimates with no live traffic or response delay.
 
+## Coordinate multiple crews
+
+Submit two fictional reports in the same category within 150 metres and ten minutes. In **Duplicate review**, compare the location and casualty estimates. Keep independent reports separate or merge a witness into the earlier case. Undo restores the original submission. Each reporter retains their own tracking reference.
+
+Verify the original and confirm two casualties. Choose each casualty in turn and assign a different eligible ambulance. The ledger tracks outstanding requests, active missions, referral decisions and releases. Both crews must confirm readiness before the public status closes.
+
+## Run an isolated simulation
+
+Install Python 3 on PATH as python. The generator uses the standard library. With local routing running, open **Simulation lab** as dispatcher or admin. Choose a seed, 2 to 500 calls and 2 to 4 vehicles. Step through the calls or play at up to 10x speed. Branch at a selected call to simulate delay, unit loss or blocked access. Show final results to compare distance and road-time policies. Saved runs can be reopened without routing. See the [evaluation assumptions](docs/research/README.md).
+
 ## Try an incident
 
 Use separate tabs for each role. Select the role at sign-in and enter only the value after DEMO_PASSWORD=. The sign-in form supplies the address automatically. The six addresses use citizen, dispatcher, driver, paramedic, hospital or admin followed by @rescuegrid.test. Do not publish this file or share the password. Seed reruns leave existing hashes untouched.

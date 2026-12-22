@@ -8,7 +8,9 @@ flowchart LR
   A -->|Socket.IO invalidation| P
   A --> DB[(PostgreSQL and PostGIS)]
   A --> R[(Redis sessions)]
-  S[Python simulator] -. scenarios .-> A
+  S[Python scenario generator] -->|Seeded calls| A
+  A -->|Calls and OSRM matrix| E[Independent A and B simulations]
+  E -->|Saved replay via API| DB
   A -. forecasts and OR-Tools .-> F[FastAPI]
   A -->|local driving time| O[OSRM]
   P -->|optional street tiles| M[MapLibre and OpenStreetMap]
@@ -24,11 +26,11 @@ Solid lines are implemented. One browser application uses two local ports. Futur
 |---|---|---|---|
 | /citizen | Own reports | Submit and track | Citizen-only registration |
 | /report and /track | One guest link | Submit, status and approximate travel time | Private notifications |
-| /dispatcher | Single demo area | Verify requirements, rank, override with reason and assign | Escalate and review duplicates |
+| /dispatcher | Single demo area | Review duplicates, verify, assign each casualty, replay exercises | Escalate |
 | /driver | Own vehicle missions | Shift, foreground GPS, simulation, mission transitions and release | Breakdown escalation |
 | /paramedic | Linked ambulance | Referrals, no transport and simulated handover | Multiple crews |
 | /hospital | Managed facility | Publish capacity, decide referrals, confirm receipt | Multiple facilities |
-| /admin | Operational history | Register units and hospitals, read audit | Organizations and exercises |
+| /admin | Operational history | Register units and hospitals, read audit, replay exercises | Organizations |
 
 API sessions authorize one role. The URL selects a view only. Add organization and area checks before adding another organization. Staff provisioning will be administrative.
 
@@ -37,7 +39,9 @@ API sessions authorize one role. The URL selects a view only. Add organization a
 ```mermaid
 stateDiagram-v2
  [*] --> Reported: citizen or guest submits once
- Reported --> Verified: dispatcher reviews report and pin
+ Reported --> Linked: dispatcher confirms duplicate
+ Linked --> Reported: undo merge
+ Reported --> Verified: dispatcher confirms one mission per casualty
  Verified --> Assigned: dispatcher reserves on-duty free unit
  Assigned --> Acknowledged: assigned driver confirms
  Acknowledged --> EnRoute

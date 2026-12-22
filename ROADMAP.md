@@ -6,7 +6,7 @@
 | 3–4 | M01 citizen reports, M02 queue, PWA, sessions, migrations and fleet registration. Guest tracking and map pins delivered in Milestone 2. Fleet registration and physical device validation remain. |
 | 5–6 | M03 manual allocation and simulated shifts delivered. Milestone 3 implemented M04 capacity and referrals plus M05 foreground tracking and handover. Demonstrate full closure across devices at 40%. |
 | 7–8 | Milestone 4 delivered local M06 routing, capability checks, decision records and destination ranking. Validate on physical devices. |
-| 9–11 | M09 reversible duplicate review and M10 multi-unit exercises. Replay policies A/B for 65%. |
+| 9–11 | Milestone 5 delivered M09 reversible duplicate review, M10 multi-unit exercises and saved A/B replay. Validate duplicate precision and recall on labelled cases. |
 | 12–13 | M07 isolated forecasting histories, validation MAE and demand map. |
 | 14–16 | M08 joint assignment and standby optimization. Run held-out A–D comparisons at 85%. |
 | 17–18 | M11 analytics, PDF and Excel, Urdu RTL, installation, lost connections and load tests. |

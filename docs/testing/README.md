@@ -17,3 +17,9 @@ The disposable API database additionally exercises out-of-order positions, a pos
 ## Milestone 4
 
 Run npm.cmd run routing:setup once. In PowerShell set $env:TEST_ROADS='1' before npm.cmd run check and node tests/browser.js. The browser exercise needs a running dev instance, both units free and their default equipment. The road-enabled suite requires positive OSRM times and geometry, registers extra resources in an isolated database and tests ownership, capabilities, override requirements and destination filtering. The Edge run activates the second crew, compares RG-20 at Clock Tower and RG-01 at D Ground, records an override, then tests monitor requirements on a guest case. It saves allocation.png under .local/previews. Expected ranking depends on the local extract. Without TEST_ROADS the suite permits manual dispatch when OSRM is unavailable.
+
+## Milestone 5
+
+Run the road-enabled commands above with Python 3 available. The API suite checks positive and distant duplicate examples, access denial, reversible linking, witness status, simultaneous assignments, crew isolation and closure in stages. It generates two matched 500-call runs, compares saved frames, branches three disruptions and checks the incident count. A small controlled network verifies policy ordering independently of the installed roads.
+
+In Edge the road-enabled workflow also generates and branches a scenario, merges two citizen reports, undoes and repeats the decision, verifies two casualties, assigns both units and releases RG-20 after no transport while RG-01 completes hospital handover. The guest retry exercise remains independent. This creates saved exercises, witness history and closed missions on the local demo database. Screenshots stay under .local/previews.

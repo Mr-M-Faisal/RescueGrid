@@ -1,3 +1,4 @@
+import { Reviews, Ledger } from "./review";
 import { Choices, Options, usePlan, Eta } from "./allocation";
 import { Timeline, Tracker } from "./mission";
 import { useState } from "react";
@@ -54,6 +55,7 @@ export function Driver({ fleet, act, busy }) {
 export function Control({ data, act, busy }) {
   const [selected, choose] = useState(null);
   const queue = data.incidents.filter((i) => i.status !== "Closed");
+  const roots = Array.from(new Map(queue.map((i) => [i.root, i])).values());
   const current = queue.find((i) => i.id === selected) || queue[0];
   const plan = usePlan(
     current?.status === "Verified" ? current.id : null,
@@ -65,10 +67,10 @@ export function Control({ data, act, busy }) {
     current?.route ?? (plan?.find((v) => v.name === shown) || plan?.[0])?.trip;
   const ready = data.fleet.filter((v) => v.state === "Available");
   const pins = [
-    ...queue.map((i) => ({
+    ...roots.map((i) => ({
       pos: [i.lng, i.lat],
       kind: "incident",
-      name: "#" + i.id,
+      name: "#" + i.root,
       select: () => choose(i.id),
     })),
     ...data.fleet
@@ -89,9 +91,10 @@ export function Control({ data, act, busy }) {
   }
   return (
     <section>
+      <Reviews data={data.reviews} act={act} busy={busy} />
       <div className="stats">
         {[
-          ["Open incidents", queue.length],
+          ["Open incidents", roots.length],
           [
             "Awaiting verification",
             queue.filter((i) => i.status === "Reported").length,
@@ -134,13 +137,13 @@ export function Control({ data, act, busy }) {
           {current ? (
             <>
               <div className="queue">
-                {queue.map((i) => (
+                {roots.map((i) => (
                   <button
                     key={i.id}
-                    aria-pressed={current.id === i.id}
+                    aria-pressed={current.root === i.root}
                     onClick={() => choose(i.id)}
                   >
-                    #{i.id} · {i.status}
+                    #{i.root} / {i.requested > 1 ? "Multiple crews" : i.status}
                   </button>
                 ))}
               </div>
@@ -150,11 +153,18 @@ export function Control({ data, act, busy }) {
               </div>
               <h3 className="mt-4">{current.category}</h3>
               <p>
-                {current.landmark} · {current.casualties} affected
+                {current.landmark} · {current.casualties} initially reported
               </p>
               <p>
                 {current.lat.toFixed(5)}, {current.lng.toFixed(5)}
               </p>
+              {current.requested > 1 && (
+                <Ledger
+                  current={current}
+                  incidents={data.incidents}
+                  choose={choose}
+                />
+              )}
               <div className="mt-5">
                 {current.status === "Reported" && (
                   <>
@@ -166,10 +176,23 @@ export function Control({ data, act, busy }) {
                       onSubmit={(e) => {
                         e.preventDefault();
                         change("verify", {
+                          casualties: Number(e.currentTarget.casualties.value),
                           needs: new FormData(e.currentTarget).getAll("needs"),
                         });
                       }}
                     >
+                      <label>
+                        Confirmed casualties
+                        <input
+                          type="number"
+                          name="casualties"
+                          min="1"
+                          max="99"
+                          required
+                          defaultValue={current.casualties}
+                        />
+                      </label>
+                      <p>One independent ambulance mission per casualty.</p>
                       <Options verify />
                       <Button disabled={busy}>Verify report</Button>
                     </form>

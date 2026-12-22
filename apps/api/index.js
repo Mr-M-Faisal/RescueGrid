@@ -1,3 +1,5 @@
+import { exercises } from "./exercises.js";
+import { reviews, reviewQueue, split } from "./cases.js";
 import { allocation, arrival, assign, requirements } from "./allocation.js";
 import { coordinate, overview } from "./coordination.js";
 import express from "express";
@@ -118,6 +120,8 @@ app.use(async (req, res, next) => {
   req.user = await authenticate(req.token);
   next();
 });
+exercises(app, { io, fail });
+reviews(app, { fail, io });
 allocation(app, { fail, io });
 shifts(app, { fail, io });
 coordinate(app, { fail, io, change });
@@ -131,7 +135,9 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
   if (user.role !== params.role)
     fail(403, "This dashboard belongs to another role");
   const { rows } = await pool.query(
-    `SELECT i.id,i.status,i.needs,i.created_at,r.category,
+    `SELECT i.id,CASE WHEN $1='citizen' THEN cp.public_status ELSE i.status END status,
+ CASE WHEN $1!='citizen' THEN cp.root END AS root,i.slot,cp.requested,cp.outstanding,cp.active,cp.finished,
+ i.needs,i.created_at,r.category,
  CASE WHEN $1!='hospital' THEN r.landmark END landmark,r.casualties,a.vehicle,
  CASE WHEN $1!='hospital' THEN ST_X(r.location::geometry) END lng,
  CASE WHEN $1!='hospital' THEN ST_Y(r.location::geometry) END lat,
@@ -145,10 +151,10 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
  (SELECT json_agg(json_build_object('status',e.status,'time',e.occurred_at,'role',u.role,
  'detail',CASE WHEN $1!='citizen' THEN e.detail END) ORDER BY e.id)
  FROM events e LEFT JOIN users u ON u.id=e.actor WHERE e.incident=i.id) timeline
- FROM incidents i JOIN reports r ON r.incident=i.id LEFT JOIN assignments a ON a.incident=i.id LEFT JOIN vehicles v ON v.code=a.vehicle
+ FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN mission_reports r ON r.incident=i.id LEFT JOIN assignments a ON a.incident=i.id LEFT JOIN vehicles v ON v.code=a.vehicle
  LEFT JOIN LATERAL (SELECT * FROM referrals WHERE incident=i.id ORDER BY id DESC LIMIT 1) f ON true
  LEFT JOIN hospitals h ON h.id=f.hospital LEFT JOIN handovers t ON t.referral=f.id
- WHERE $1='dispatcher' OR ($1='citizen' AND r.citizen=$2) OR ($1='driver' AND v.driver=$2)
+ WHERE ($1='dispatcher' AND i.merged_into IS NULL) OR ($1='citizen' AND i.parent_id IS NULL AND r.citizen=$2) OR ($1='driver' AND v.driver=$2)
  OR ($1='paramedic' AND v.paramedic=$2) OR ($1='hospital' AND h.manager=$2 AND f.status NOT IN ('Declined','Expired'))
  ORDER BY i.id DESC`,
     [user.role, user.id],
@@ -168,6 +174,7 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
   );
   res.json({
     incidents: rows,
+    ...(user.role === "dispatcher" ? { reviews: await reviewQueue() } : {}),
     fleet: await fleet(user),
     ...(await overview(user)),
   });
@@ -178,7 +185,7 @@ async function change(res, user, fn) {
     const {
       rows: [row],
     } = await db.query(
-      `SELECT i.id,i.status,r.citizen,v.driver FROM incidents i JOIN reports r ON i.id=r.incident LEFT JOIN assignments a ON a.incident=i.id LEFT JOIN vehicles v ON a.vehicle=v.code WHERE i.id=$1`,
+      `SELECT i.id,CASE WHEN i.merged_into IS NULL THEN i.status ELSE cp.public_status END status,r.citizen,v.driver,cp.root FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN mission_reports r ON i.id=r.incident LEFT JOIN assignments a ON a.incident=i.id LEFT JOIN vehicles v ON a.vehicle=v.code WHERE i.id=$1`,
       [id],
     );
     if (!existing)
@@ -188,12 +195,17 @@ async function change(res, user, fn) {
       );
     return row;
   });
-  const { id, status, citizen, driver } = result;
+  const { id, status, citizen, driver, root } = result;
+  const linked = await pool.query(
+    "SELECT r.citizen FROM reports r JOIN incidents i ON r.incident=i.id WHERE i.merged_into=$1 AND r.citizen IS NOT NULL",
+    [root],
+  );
   io.to([
     "dispatch",
     "audit",
     ...(driver ? ["coordination"] : []),
     "user:" + citizen,
+    ...linked.rows.map((row) => "user:" + row.citizen),
     "user:" + driver,
   ]).emit("refresh");
   res.json({ id, status });
@@ -216,9 +228,10 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
     fail(403, "Permission denied");
   await change(res, user, async (db) => {
     const current = (
-      await db.query("SELECT status FROM incidents WHERE id=$1 FOR UPDATE", [
-        id,
-      ])
+      await db.query(
+        "SELECT status FROM incidents WHERE id=$1 AND merged_into IS NULL FOR UPDATE",
+        [id],
+      )
     ).rows[0];
     if (
       !current ||
@@ -236,6 +249,7 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
         "UPDATE incidents SET verified_by=$2,verified_at=now(),needs=$3 WHERE id=$1",
         [id, user.id, requirements.parse(body?.needs)],
       );
+      detail = await split(db, id, user, body?.casualties, fail);
     } else if (action === "assign") {
       detail = await assign(db, id, user, body, fail);
     } else if (action === "acknowledge") {
@@ -258,11 +272,9 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
 });
 app.use((err, req, res, _next) => {
   if (err.code === "23505")
-    return res
-      .status(409)
-      .json({
-        error: "Resource already registered or reserved. Refresh and check.",
-      });
+    return res.status(409).json({
+      error: "Resource already registered or reserved. Refresh and check.",
+    });
   if (err instanceof z.ZodError || err.type === "entity.parse.failed")
     return res.status(400).json({ error: "Invalid fields" });
   log.warn({ code: err.code, status: err.status });

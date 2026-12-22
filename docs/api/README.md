@@ -43,3 +43,9 @@ POST /shift/move accepts a simulated point, or point plus sampledAt (Unix millis
 - POST /incidents/:id/assign takes vehicle and optional reason (4 to 160 characters when overriding). A conflict requires review. No automatic assignment occurs.
 - GET /plans/:id?resource=icu lists destinations for dispatchers or the assigned paramedic. Other values are beds and ventilators. Referral creation checks capacity again.
 - Active dashboard and guest tracking responses include eta in seconds or null where unavailable. Citizen and guest responses omit route geometry. The admin dashboard includes registry entries.
+
+## Milestone 5 endpoints
+
+- Dispatcher dashboard reviews contain witness and original IDs, category, separation in metres and seconds, landmarks, counts and decision. POST /reviews takes integer witness and original plus decision merge, separate or undo. Only a newer, unverified, unlinked report without dependents can merge into an open original of the same category within 150 metres and 600 seconds. Both rows lock in ID order. Stale pairs return 409.
+- POST /incidents/:id/verify accepts optional integer casualties from 1 to 99, defaulting to the report estimate. Each mission ID uses the existing assignment and mission endpoints. Staff see root, slot, requested, outstanding, active and finished. Citizen and guest references retain their own IDs and follow aggregate status.
+- Dispatcher and admin may GET /exercises for the newest 50 summaries or GET /exercises/:id for a snapshot. POST /exercises takes seed (0 to 2147483647), count (2 to 500), fleet (2 to 4), disruption (none, outage, delay or closure), zero-based start and length in calls (1 to 500). Optional source reuses a saved matrix and calls with matching seed, count and fleet. New scenarios require Python and local OSRM. A missing route yields 503. Snapshots never create incidents or assignments.

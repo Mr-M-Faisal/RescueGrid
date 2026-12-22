@@ -15,11 +15,25 @@ Vehicles link to the demo paramedic and store only the latest shift location, so
 - handovers records one unique simulation reference per referral with separate submission and receipt timestamps and staff IDs.
 - events records each incident transition and a detail field for staff. audit_log captures shift changes and capacity publications. The admin feed combines both and reads the most recent 100 entries.
 
-An accepted hold expires before transport if unused. During transport it remains reserved until receipt. After receipt the slot is occupied and staff explicitly update the free inventory when appropriate. Each referral covers one resource for one simulated transfer. Multi-casualty allocation remains planned.
+An accepted hold expires before transport if unused. During transport it remains reserved until receipt. After receipt the slot is occupied and staff explicitly update the free inventory when appropriate. Each referral covers one resource for one simulated transfer.
 
 ### Migration 004
 
 Vehicles carry equipment and skills. Hospital locations use PostGIS geography. Incidents store dispatcher requirements. Assignments store a JSON decision snapshot with selected alternative reason, recommendation and candidate times or exclusions. Referrals preserve the destination comparison. Neither snapshot includes route geometry or precise vehicle coordinates. Historical rows can lack snapshots.
+
+### Migration 005
+
+The reported incident doubles as mission 1. Verification creates additional missions with distinct IDs and unique (parent_id, slot) pairs. Each mission retains the existing assignment, referral and handover constraints. mission_reports resolves the common report. case_progress aggregates workload and public status. possible_duplicates derives spatial candidates. duplicate_reviews keeps the latest decision per pair and audit_log retains the decision history. Each exercise stores config and a snapshot of inputs, road times, distances and results in JSONB.
+
+```mermaid
+erDiagram
+  REPORTS |o--|| INCIDENTS : originates
+  INCIDENTS ||--o{ INCIDENTS : additional_missions
+  INCIDENTS ||--o{ DUPLICATE_REVIEWS : original
+  INCIDENTS ||--o{ DUPLICATE_REVIEWS : witness
+  INCIDENTS ||--o| ASSIGNMENTS : reserves
+  USERS ||--o{ EXERCISES : creates
+```
 
 ### Proposed full relationship model
 

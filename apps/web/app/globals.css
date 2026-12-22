@@ -659,3 +659,71 @@ article h3 {
   padding: 7px 12px;
   background: var(--paper);
 }
+
+.lab {
+  margin: 18px 0;
+}
+.lab summary {
+  color: var(--accent);
+  font-weight: bold;
+  cursor: pointer;
+}
+.lab[open] summary,
+.lab p,
+.ledger p {
+  margin-bottom: 14px;
+}
+.comparison {
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+}
+.comparison td,
+.comparison th {
+  padding: 11px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.comparison th,
+.slots button[aria-pressed="true"] {
+  background: var(--map);
+  color: var(--accent);
+}
+.playback h3,
+.ledger h3 {
+  margin-top: 16px;
+}
+.playback input[type="range"] {
+  accent-color: var(--accent);
+  padding: 0;
+  margin: 18px 0;
+}
+.slots {
+  max-height: 260px;
+  overflow: auto;
+}
+.slots button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.slots button:disabled {
+  opacity: 0.7;
+}
+.ledger {
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 650px) {
+  .playback {
+    padding: 10px;
+  }
+  .comparison {
+    font-size: 12px;
+    table-layout: fixed;
+  }
+  .comparison td,
+  .comparison th {
+    overflow-wrap: anywhere;
+  }
+}

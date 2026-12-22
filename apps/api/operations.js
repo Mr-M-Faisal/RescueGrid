@@ -45,7 +45,7 @@ export function publicRoutes(app, { fail, change, redis }) {
     const {
       rows: [row],
     } = await pool.query(
-      "SELECT i.id,i.status FROM reports r JOIN incidents i ON i.id=r.incident WHERE tracking_hash=$1 AND expires_at>now()",
+      "SELECT i.id,i.public_status status FROM reports r JOIN case_progress i ON i.id=r.incident WHERE tracking_hash=$1 AND expires_at>now()",
       [digest(req.body?.key)],
     );
     if (!row) fail(404, "Invalid or expired tracking link");

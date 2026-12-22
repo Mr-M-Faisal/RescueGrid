@@ -1,5 +1,6 @@
 "use client";
 import { Registry, Eta } from "./allocation";
+import { Exercises } from "./exercises";
 import { Mission, Capacity, Inventory, Audit, Timeline } from "./mission";
 
 import { useState, useEffect, useRef } from "react";
@@ -161,6 +162,7 @@ export default function Workspace({ role }) {
       {data && (
         <>
           <h2>{roles[role]} dashboard</h2>
+          {["dispatcher", "admin"].includes(role) && <Exercises />}
           {role === "citizen" && <Report refresh={() => refresh.current()} />}
           {role === "dispatcher" && (
             <Control data={data} act={act} busy={busy} />
@@ -197,9 +199,27 @@ export default function Workspace({ role }) {
                       </h3>
                       <p>
                         {new Date(i.created_at).toLocaleString()} · People
-                        affected {i.casualties}
+                        initially reported {i.casualties}
                       </p>
+                      {i.requested > 1 && (
+                        <p>
+                          {role === "citizen"
+                            ? i.finished +
+                              " of " +
+                              i.requested +
+                              " missions closed"
+                            : "Incident #" +
+                              i.root +
+                              " / casualty " +
+                              i.slot +
+                              " of " +
+                              i.requested}
+                        </p>
+                      )}
                       <Eta item={i} />
+                      {role === "citizen" && i.requested > 1 && (
+                        <p>Original report history</p>
+                      )}
                       <Timeline item={i} />
                     </div>
                     {["driver", "paramedic", "hospital"].includes(role) &&

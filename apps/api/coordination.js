@@ -206,6 +206,7 @@ export function coordinate(app, { io, fail, change }) {
             "audit",
             "user:" + audiences.driver,
             "user:" + audiences.citizen,
+            ...audiences.linked.map((id) => "user:" + id),
           ]).emit("refresh");
       }
     } catch (e) {
@@ -219,7 +220,7 @@ async function expire(id) {
     const {
       rows: [audiences],
     } = await db.query(
-      `SELECT v.driver,r.citizen FROM incidents i JOIN reports r ON r.incident=i.id JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle WHERE i.id=$1 FOR UPDATE OF i`,
+      `SELECT v.driver,r.citizen,ARRAY(SELECT w.citizen FROM incidents x JOIN reports w ON w.incident=x.id WHERE x.merged_into=coalesce(i.parent_id,i.id) AND w.citizen IS NOT NULL) linked FROM incidents i JOIN mission_reports r ON r.incident=i.id JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle WHERE i.id=$1 FOR UPDATE OF i`,
       [id],
     );
     const {

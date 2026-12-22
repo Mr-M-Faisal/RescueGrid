@@ -70,7 +70,7 @@ export async function directory() {
 async function scene(db, id) {
   return (
     await db.query(
-      `SELECT i.needs,ST_X(r.location::geometry) lng,ST_Y(r.location::geometry) lat FROM reports r JOIN incidents i ON r.incident=i.id WHERE i.id=$1`,
+      `SELECT i.needs,ST_X(r.location::geometry) lng,ST_Y(r.location::geometry) lat FROM mission_reports r JOIN incidents i ON r.incident=i.id WHERE i.id=$1`,
       [id],
     )
   ).rows[0];
@@ -157,7 +157,7 @@ export async function arrival(id) {
     `SELECT ST_X(v.position::geometry) x,ST_Y(v.position::geometry) y,
  ST_X((CASE WHEN i.status='Transporting' THEN h.location ELSE r.location END)::geometry) lng,
  ST_Y((CASE WHEN i.status='Transporting' THEN h.location ELSE r.location END)::geometry) lat
- FROM incidents i JOIN reports r ON r.incident=i.id JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle
+ FROM incidents i JOIN mission_reports r ON r.incident=i.id JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle
  LEFT JOIN referrals f ON f.incident=i.id AND f.status='Transporting' LEFT JOIN hospitals h ON h.id=f.hospital
  WHERE i.id=$1 AND a.released_at IS NULL AND v.located_at>now()-interval '30 seconds'`,
     [id],

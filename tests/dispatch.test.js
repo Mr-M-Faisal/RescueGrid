@@ -7,7 +7,7 @@ import { pool, hash } from "../apps/api/db.js";
 import pg from "pg";
 import { roles } from "../packages/contracts/index.js";
 
-test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
+test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
   const name = "rg_test_" + crypto.randomUUID().replaceAll("-", "");
   const env = {
     ...process.env,
@@ -113,7 +113,7 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
   const body = {
     requestId: crypto.randomUUID(),
     category: "Injury",
-    casualties: 2,
+    casualties: 1,
     landmark: "Canal Road",
   };
   const submit = () => call("citizen", "/reports", body);
@@ -295,6 +295,141 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
   );
 
   await t.test(
+    "Reversible witness links and independent casualty missions",
+    async () => {
+      const sign = async (name) =>
+        (
+          await call(null, "/login", {
+            email: name + "@rescuegrid.test",
+            password: env.DEMO_PASSWORD,
+          })
+        ).token;
+      tokens.driver = await sign("driver");
+      tokens.second = await sign("driver-rg-20");
+      tokens.medic2 = await sign("paramedic-rg-20");
+      const input = {
+        ...body,
+        category: "Road collision",
+        point: [73.08, 31.42],
+        casualties: 2,
+      };
+      const original = (
+        await call("citizen", "/reports", {
+          ...input,
+          requestId: crypto.randomUUID(),
+        })
+      ).id;
+      const key = crypto.randomUUID().replaceAll("-", "").repeat(2);
+      const witness = (
+        await call(null, "/guest/reports", {
+          ...input,
+          requestId: crypto.randomUUID(),
+          key,
+          point: [73.0802, 31.42],
+        })
+      ).id;
+      const distant = (
+        await call("citizen", "/reports", {
+          ...input,
+          requestId: crypto.randomUUID(),
+          point: [73.13, 31.43],
+        })
+      ).id;
+      const reviews = (await dash("dispatcher")).reviews;
+      assert.ok(
+        reviews.some((r) => r.original === original && r.witness === witness),
+      );
+      assert.ok(!reviews.some((r) => r.witness === distant));
+      const link = { original, witness, decision: "merge" };
+      await call("driver", "/reviews", link, 403);
+      await call("dispatcher", "/reviews", { ...link, witness: distant }, 409);
+      for (const decision of ["separate", "merge", "undo", "merge"])
+        await call("dispatcher", "/reviews", { ...link, decision });
+      await call("dispatcher", "/incidents/" + witness + "/verify", {}, 409);
+      await call("dispatcher", "/incidents/" + original + "/verify", {});
+      const slots = (await dash("dispatcher")).incidents
+        .filter((i) => i.root === original)
+        .sort((a, b) => a.slot - b.slot);
+      assert.equal(slots.length, 2);
+      assert.equal(slots[0].outstanding, 2);
+      const track = () => call(null, "/guest/track", { key });
+      assert.deepEqual(await track(), { id: witness, status: "Verified" });
+      const people = [
+        ["driver", "paramedic", "RG-01"],
+        ["second", "medic2", "RG-20"],
+      ];
+      await Promise.all(
+        people.map(async ([driver, , vehicle], n) => {
+          await call(driver, "/shift/start", {
+            point: [73.11 + n * 0.01, 31.407],
+          });
+          await call("dispatcher", "/incidents/" + slots[n].id + "/assign", {
+            vehicle,
+            reason: "Two crews required",
+          });
+          await call(driver, "/incidents/" + slots[n].id + "/acknowledge", {});
+        }),
+      );
+      await call("driver", "/missions/" + slots[1].id + "/depart", {}, 403);
+      for (const [n, [driver, medic]] of people.entries()) {
+        const path = "/missions/" + slots[n].id + "/";
+        await call(driver, path + "depart", {});
+        await call(driver, path + "scene", {});
+        await call(medic, path + "noTransport", { reason: "Exercise only" });
+        await call(driver, path + "ready", {});
+        assert.equal(
+          (await track()).status,
+          n ? "Closed" : "Response in progress",
+        );
+        await call(driver, "/shift/end", {});
+      }
+      assert.equal(
+        (await dash("citizen")).incidents.find((i) => i.id === original)
+          .finished,
+        2,
+      );
+    },
+  );
+  await t.test(
+    "Reproducible isolated playback and disruption branches",
+    { skip: !process.env.TEST_ROADS },
+    async () => {
+      const before = (await dash("dispatcher")).incidents.length;
+      const config = {
+        seed: 42,
+        count: 500,
+        fleet: 4,
+        disruption: "none",
+        start: 0,
+        length: 500,
+      };
+      await call("citizen", "/exercises", config, 403);
+      const run = await call("admin", "/exercises", config);
+      const copy = await call("dispatcher", "/exercises", config);
+      assert.deepEqual(copy.replay.frames, run.replay.frames);
+      assert.equal(run.replay.frames.length, 500);
+
+      for (const disruption of ["outage", "delay", "closure"]) {
+        const branch = await call("admin", "/exercises", {
+          ...config,
+          disruption,
+          start: 4,
+          source: run.id,
+        });
+        assert.deepEqual(
+          branch.replay.frames.slice(0, 4),
+          run.replay.frames.slice(0, 4),
+        );
+        assert.notDeepEqual(branch.replay.frames, run.replay.frames);
+      }
+      assert.deepEqual(
+        (await call("dispatcher", "/exercises/" + run.id)).replay,
+        run.replay,
+      );
+      assert.equal((await dash("dispatcher")).incidents.length, before);
+    },
+  );
+  await t.test(
     "Concurrent approvals cannot consume the same remaining slot",
     async () => {
       const manager = (await dash("hospital")).hospitals[0];
@@ -444,4 +579,22 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
       assert.ok(options.slice(1).every((h) => h.blocked.length));
     },
   );
+});
+
+test("Nearer unit can have a slower road route", async () => {
+  const { replay, zones } = await import("../services/simulation/replay.js");
+  const calls = [{ minute: 0, service: 10, landmark: zones[0], casualties: 1 }];
+  const roads = [
+    [{ straight: 100, meters: 900, seconds: 90, back: 100 }],
+    [{ straight: 200, meters: 400, seconds: 40, back: 50 }],
+  ];
+  const [frame] = replay(calls, roads, {
+    fleet: 2,
+    start: 0,
+    length: 1,
+    disruption: "none",
+  });
+  assert.deepEqual(frame.A.units, [1]);
+  assert.deepEqual(frame.B.units, [2]);
+  assert.equal(frame.B.response, 40);
 });

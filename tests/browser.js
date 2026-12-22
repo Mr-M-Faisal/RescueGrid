@@ -62,6 +62,27 @@ try {
     return tab;
   }
   if (!process.argv.includes("--public")) {
+    if (process.env.TEST_ROADS) {
+      const lab = await login("admin");
+      await lab.getByText(/Simulation lab/).click();
+      await lab.getByText("Generate scenario").click();
+      await lab.getByText("Step", { exact: true }).click();
+      await lab.getByText(/Call 2 of 30/).waitFor();
+      await lab.getByText("Play", { exact: true }).click();
+      await lab.getByText(/Call 3 of 30/).waitFor();
+      await lab.getByText("Pause", { exact: true }).click();
+      await lab.getByLabel("Branch from this call").selectOption("outage");
+      await lab
+        .locator(".playback p")
+        .filter({ hasText: "Unit 1 unavailable" })
+        .waitFor();
+      await lab.getByText("Show final results").click();
+      await lab.getByText(/Call 30 of 30/).waitFor();
+      await lab.setViewportSize({ width: 1150, height: 900 });
+      await lab.locator(".lab").screenshot({ path: dir + "simulation.png" });
+      await lab.close();
+      console.log("Playback and outage comparison passed");
+    }
     const hospital = await login("hospital"),
       medic = await login("paramedic");
     await hospital.locator("[name=beds]").fill("4");
@@ -94,7 +115,10 @@ try {
       .context()
       .setGeolocation({ latitude: 31.427, longitude: 73.112, accuracy: 8 });
     await driver.getByText("Share live GPS").click();
-    await dispatcher.getByText(/GPS .*8 m/).waitFor();
+    await dispatcher
+      .locator(".control p")
+      .filter({ hasText: /GPS .*8 m/ })
+      .waitFor();
     const marker = dispatcher.locator(".geoMark.vehicle");
     await marker.waitFor();
     await dispatcher.waitForTimeout(800);
@@ -102,7 +126,10 @@ try {
     await driver
       .context()
       .setGeolocation({ latitude: 31.419, longitude: 73.096, accuracy: 6 });
-    await dispatcher.getByText(/GPS .*6 m/).waitFor();
+    await dispatcher
+      .locator(".control p")
+      .filter({ hasText: /GPS .*6 m/ })
+      .waitFor();
     await dispatcher.waitForTimeout(1000);
     assert.ok(Math.abs((await marker.boundingBox()).x - start) > 10);
     await driver.getByText("Stop sharing").click();
@@ -131,6 +158,28 @@ try {
       const receipt = reporter.getByText(/Test report #/);
       await receipt.waitFor();
       const ref = (await receipt.textContent()).match(/#\d+/)[0] + " ";
+      if (!guest && backup) {
+        const second = reporter.waitForResponse(
+          (r) =>
+            r.url().endsWith("/reports") && r.request().method() === "POST",
+        );
+        await reporter.getByText("Submit test report").click();
+        const witness = (await (await second).json()).id;
+        await dispatcher.getByText(/Duplicate review/).click();
+        const merge = dispatcher.getByText(
+          "Merge #" + witness + " into " + ref.trim(),
+          { exact: true },
+        );
+        await merge.click();
+        await dispatcher
+          .getByText("Undo merge #" + witness, { exact: true })
+          .click();
+        await merge.click();
+        await dispatcher
+          .getByText("Undo merge #" + witness, { exact: true })
+          .waitFor();
+        await dispatcher.getByText(/Duplicate review/).click();
+      }
       if (guest) await reporter.getByText("Track incident").click();
       const row = (tab) => tab.locator("article").filter({ hasText: ref });
       await dispatcher
@@ -139,6 +188,8 @@ try {
         .click();
       if (!guest && backup) await backup.getByText("Update position").click();
       if (guest) await dispatcher.getByLabel("monitor").check();
+      if (backup && !guest)
+        await dispatcher.getByLabel("Confirmed casualties").fill("2");
       await dispatcher.getByText("Verify report").click();
       await driver.getByText("Update position").click();
       if (backup && !guest) {
@@ -172,9 +223,43 @@ try {
         });
         await button.click();
       }
+      if (!guest && backup) {
+        await dispatcher
+          .getByText("1 awaiting a unit", { exact: true })
+          .waitFor();
+        await dispatcher
+          .locator(".slots button")
+          .filter({ hasText: "Casualty 2" })
+          .click();
+        await backup.getByText("Update position").click();
+        await dispatcher.getByText("Assign RG-20").click();
+        await dispatcher.getByText(/2 requested .*2 active/).waitFor();
+        await dispatcher
+          .locator(".control")
+          .screenshot({ path: dir + "coordination.png" });
+        for (const label of [
+          "Acknowledge mission",
+          "Depart for scene",
+          "Arrived at scene",
+        ])
+          await backup.getByText(label, { exact: true }).click();
+        const med2 = await login(
+          "paramedic",
+          "paramedic-rg-20@rescuegrid.test",
+        );
+        await med2.getByText("Close without transport").click();
+        await med2
+          .getByLabel("Exercise reason")
+          .fill("Second simulated mission ended");
+        await med2.getByText("Record no transport").click();
+        await backup.getByText("Confirm readiness").click();
+        await med2.close();
+        await dispatcher.getByText(/2 requested .*1 closed/).waitFor();
+        console.log("Reviewed, reversed, merged and released second crew");
+      }
       await row(driver).getByText("Acknowledge mission").click();
       await (guest ? reporter : row(reporter).locator(".eyebrow"))
-        .getByText(/Acknowledged/)
+        .getByText(!guest && backup ? /Response in progress/ : /Acknowledged/)
         .waitFor();
       if (!guest)
         await reporter.screenshot({
