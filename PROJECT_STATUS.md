@@ -2,6 +2,21 @@
 
 ## Current milestone
 
+Milestone 7 builds on 46f8d96. Migration 007 adds the standby registry, review decisions, shift-linked driver orders and matched studies. M08 covers forecast-weighted repositioning, site management, geographic coverage maps, gap warnings, joint assignment recommendations, dispatcher review and a four-policy comparison. The six dashboards and the earlier A/B exercise lab remain available.
+
+### Verification
+
+- Applied migration 007 and repeated setup. The first lint run flagged the policy timer. Importing the Node performance API fixed it. With TEST_FORECAST and TEST_ROADS enabled, npm.cmd run check passed lint, all 17 Node results and the production build. Both Python forecasting tests passed.
+- The API suite covered a changed position, duplicate approval, rejected plan, inaccessible orders, simulated arrival, decline, capability constraints and assignment preemption. A late driver arrival after emergency dispatch returned 409. The optimizer retained positions when no feasible solution existed.
+- Edge completed all six roles. Study 1 used forecast 3, seed 42. A dispatcher rejected a proposal, pinned Central station and approved RG-01. The driver confirmed arrival. The browser checked both joint suggestions, multi-crew dispatch, hospital handover and separate guest retry. Desktop previews are in .local/previews/coverage.png and policies.png. Narrow dark mode was checked in Edge.
+- The [study report](docs/research/README.md) compares 20 matched runs of 500 synthetic calls each. D improved six-minute coverage by 3.58 percentage points over C at an extra 55.08 empty km per run. The p90 difference was +2.25 seconds with an interval from -18.95 to +23.25 seconds. Coverage fell in several zones.
+
+### Limits and next task
+
+The bounded exact planner accepts up to four available units, eight enabled sites and the first twelve verified slots. It uses a six-minute default, twelve-minute minimum service radius in travel time and two moves per shift. The experiment is synthetic with a frozen forecast profile, an overloaded fleet and no live traffic. Physical devices and A-D disruption sensitivity remain unverified. Next implement M11 reporting and exports, followed by Urdu RTL and device checks.
+
+## Milestone 6
+
 Milestone 6 builds on b7d1dd3. M07 adds seeded synthetic histories, hourly aggregation by zone, a weekday-hour baseline, gradient boosting, selection by validation MAE, an interactive past and forecast map and saved forecast error reports. The ten simulation sites and 11 weeks of hourly counts produce 18,480 observations. Training uses eight weeks, validation two and testing one. No operational incident is used. A short-lived local Python worker runs through Express. No persistent AI port is needed.
 
 ### Verification

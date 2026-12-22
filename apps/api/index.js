@@ -1,3 +1,4 @@
+import { standby } from "./standby.js";
 import { demand } from "./demand.js";
 import { exercises } from "./exercises.js";
 import { reviews, reviewQueue, split } from "./cases.js";
@@ -121,6 +122,7 @@ app.use(async (req, res, next) => {
   req.user = await authenticate(req.token);
   next();
 });
+standby(app, { io, fail });
 demand(app, { io, fail });
 exercises(app, { io, fail });
 reviews(app, { fail, io });

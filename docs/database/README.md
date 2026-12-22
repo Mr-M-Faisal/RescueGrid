@@ -107,3 +107,19 @@ erDiagram
 ```
 
 Use immutable capacity snapshots, expiring reservations and transactional inventory checks. Persist policy, random seed, model version and scenario inputs per run. Add an outbox and replay cursor before relying on guaranteed delivery.
+
+### Migration 007
+
+standby_sites stores fictional site coordinates, names and enabled state. coverage_decisions stores the dispatcher, time, forecast, decision and reviewed snapshot under a request UUID. standby_orders links a request to a shift and vehicle. A partial unique index enforces one pending request per vehicle. Arrival, decline, assignment or shift end records an outcome and end time. policy_studies persists forecast profiles, sites, road matrices, rules, seeds and results with a unique owner and UUID pair.
+
+```mermaid
+erDiagram
+  USERS ||--o{ COVERAGE_DECISIONS : reviews
+  DEMAND_RUNS ||--o{ COVERAGE_DECISIONS : informs
+  COVERAGE_DECISIONS ||--o{ STANDBY_ORDERS : authorizes
+  STANDBY_SITES ||--o{ STANDBY_ORDERS : receives
+  SHIFTS ||--o{ STANDBY_ORDERS : limits
+  VEHICLES ||--o{ STANDBY_ORDERS : follows
+  DEMAND_RUNS ||--o{ POLICY_STUDIES : weights
+  USERS ||--o{ POLICY_STUDIES : initiates
+```

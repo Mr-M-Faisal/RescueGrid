@@ -102,7 +102,7 @@ try {
       await viewer.getByText(/Forecast error report/).click();
       assert.equal(await viewer.locator(".errorsTable tbody tr").count(), 10);
       await viewer
-        .locator(".demand")
+        .locator(".demand:not(.standby)")
         .screenshot({ path: dir + "forecast.png" });
       await trainer.getByText(/Forecast error report/).click();
       await trainer.getByTitle("Switch theme").click();
@@ -112,8 +112,74 @@ try {
         ),
       );
       await trainer
-        .locator(".demand")
+        .locator(".demand:not(.standby)")
         .screenshot({ path: dir + "forecast-mobile.png" });
+      if (process.env.TEST_ROADS) {
+        for (const tab of [trainer, viewer]) {
+          await tab.getByText(/Demand forecasts/).click();
+          await tab.getByText("Coverage and standby planning").click();
+          await tab.getByLabel("Planning forecast").selectOption(id);
+        }
+        await trainer.getByText("Manage standby sites").click();
+        await trainer
+          .getByText("Disable Market post", { exact: true })
+          .waitFor();
+        await trainer.getByText("Manage standby sites").click();
+        await trainer.getByText("Compare four policies").click();
+        await trainer
+          .getByText("Four dispatch policies", { exact: true })
+          .waitFor();
+        assert(
+          await trainer.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        );
+        const study = await trainer
+          .getByLabel("Saved comparisons")
+          .inputValue();
+        await viewer.getByText("Coverage and standby planning").click();
+        await viewer.getByText("Coverage and standby planning").click();
+        await viewer.getByLabel("Saved comparisons").selectOption(study);
+        await viewer.getByText("Six-minute coverage by zone").click();
+        assert.equal(
+          await viewer.locator(".standby .errorsTable tbody tr").count(),
+          19,
+        );
+        await viewer
+          .locator(".standby .study")
+          .screenshot({ path: dir + "policies.png" });
+        const driver = await login("driver");
+        await driver.locator(".duty").waitFor();
+        if (await driver.getByText("Start shift").count())
+          await driver.getByText("Start shift").click();
+        await driver.getByText("Update position").click();
+        await viewer.getByText("Analyze coverage").click();
+        await viewer.getByText("Reject plan").click();
+        await viewer.getByText(/Plan rejected/).waitFor();
+        await viewer.getByText("Analyze coverage").click();
+        await viewer
+          .getByLabel("Destination for RG-01")
+          .selectOption({ label: "Central station" });
+        await viewer
+          .locator(".standby .candidate strong")
+          .filter({ hasText: "Central station" })
+          .waitFor();
+        await viewer
+          .locator(".standby .study")
+          .first()
+          .screenshot({ path: dir + "coverage.png" });
+        await viewer.getByText("Approve moves").click();
+        await driver.getByText("Confirm simulated arrival").click();
+        await driver
+          .getByText("Confirm simulated arrival")
+          .waitFor({ state: "detached" });
+        await driver.getByText("End shift").click();
+        await driver.getByText("Start shift").waitFor();
+        await driver.close();
+        console.log(
+          "Standby review, modification, approval, arrival and four policy study passed",
+        );
+      }
       await trainer.close();
       await viewer.close();
       console.log(
@@ -251,6 +317,19 @@ try {
       await dispatcher.getByText("Verify report").click();
       await driver.getByText("Update position").click();
       if (backup && !guest) {
+        if (process.env.TEST_FORECAST) {
+          await dispatcher.getByText("Coverage and standby planning").click();
+          await dispatcher.getByText("Analyze coverage").click();
+          await dispatcher.getByText("Joint dispatch review").waitFor();
+          assert.equal(
+            await dispatcher
+              .locator(".standby button")
+              .filter({ hasText: /Confirm #/ })
+              .count(),
+            2,
+          );
+          await dispatcher.getByText("Coverage and standby planning").click();
+        }
         await dispatcher.getByText("Assign RG-20").waitFor();
         await dispatcher
           .getByText("OSRM driving route", { exact: false })

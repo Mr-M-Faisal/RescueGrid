@@ -848,3 +848,29 @@ article h3 {
     gap: 1px;
   }
 }
+
+.study {
+  border-top: 1px solid var(--line);
+  margin-top: 24px;
+  padding-top: 24px;
+}
+.study h3,
+.study details {
+  margin-top: 18px;
+}
+.study .comparison {
+  table-layout: auto;
+}
+.study td,
+.study th {
+  white-space: nowrap;
+}
+.study .comparison tr:nth-child(even) {
+  background: var(--map);
+}
+.study .candidate {
+  padding-block: 12px;
+}
+.demand .errorsTable {
+  max-width: 100%;
+}

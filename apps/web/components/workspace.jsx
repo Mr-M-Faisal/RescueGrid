@@ -1,5 +1,6 @@
 "use client";
 import { Registry, Eta } from "./allocation";
+import { Standby } from "./standby";
 import { Demand } from "./demand";
 import { Exercises } from "./exercises";
 import { Mission, Capacity, Inventory, Audit, Timeline } from "./mission";
@@ -166,7 +167,17 @@ export default function Workspace({ role }) {
         <>
           <h2>{roles[role]} dashboard</h2>
           {["dispatcher", "admin"].includes(role) && (
-            <Demand role={role} live={live} latest={latest} />
+            <>
+              <Demand role={role} live={live} latest={latest} />
+              <Standby
+                role={role}
+                live={live}
+                latest={latest}
+                act={act}
+                busy={busy}
+                data={data}
+              />
+            </>
           )}
           {["dispatcher", "admin"].includes(role) && <Exercises />}
           {role === "citizen" && <Report refresh={() => refresh.current()} />}

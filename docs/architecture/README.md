@@ -13,7 +13,12 @@ flowchart LR
   E -->|Saved replay via API| DB
   A -->|Seed and zone count| W[Local Python forecasting worker]
   W -->|Validated hourly series and scores| A
-  A -. future optimization .-> F[FastAPI and OR-Tools]
+  A -->|Approved sites and zone times| K[Exact standby search and joint matching]
+  K -->|Preview and gaps| A
+  A -->|Confirmed requests| V[Driver dashboard]
+  V -->|Decline or simulated arrival| A
+  K --> H[Isolated four-policy study]
+  H -->|Frozen inputs and paired results| DB
   A -->|local driving time| O[OSRM]
   P -->|optional street tiles| M[MapLibre and OpenStreetMap]
   A -. outbox .-> Q[BullMQ and test inbox]
@@ -28,11 +33,11 @@ Solid lines are implemented. One browser application uses two local ports. Futur
 |---|---|---|---|
 | /citizen | Own reports | Submit and track | Citizen-only registration |
 | /report and /track | One guest link | Submit, status and approximate travel time | Private notifications |
-| /dispatcher | Single demo area | Review duplicates, verify, assign each casualty, replay exercises, inspect forecasts | Escalate |
-| /driver | Own vehicle missions | Shift, foreground GPS, simulation, mission transitions and release | Breakdown escalation |
+| /dispatcher | Single demo area | Review duplicates, verify, assign each casualty, replay exercises, inspect forecasts, review coverage and confirm moves | Escalate |
+| /driver | Own vehicle missions | Shift, foreground GPS, simulation, mission transitions, standby decisions and release | Breakdown escalation |
 | /paramedic | Linked ambulance | Referrals, no transport and simulated handover | Multiple crews |
 | /hospital | Managed facility | Publish capacity, decide referrals, confirm receipt | Multiple facilities |
-| /admin | Operational history | Register units and hospitals, read audit, replay exercises, train demand models | Organizations |
+| /admin | Operational history | Register units and hospitals, read audit, replay exercises, train demand models, manage sites and run policy studies | Organizations |
 
 API sessions authorize one role. The URL selects a view only. Add organization and area checks before adding another organization. Staff provisioning will be administrative.
 
@@ -92,3 +97,19 @@ The dispatcher specifies exercise requirements at verification. Exclude unavaila
 The API locks the fleet in code order during confirmation and recomputes the comparison. Choosing a different unit or proceeding without a road estimate requires a reason. A reason cannot bypass exclusions. This small-fleet lock strategy trades throughput for consistency and should be revisited before load testing.
 
 Paramedics compare scene-to-facility routes for the requested resource. Only facilities with positive, fresh capacity qualify. The hospital makes the final reservation decision. Live ETAs use the most recent fresh unit position and switch to the accepted hospital during transport.
+
+### Movement decisions
+
+The online planner uses the last unobserved hour of a saved M07 forecast. Fresh, staffed, available units without pending moves enter the search. Express locks the fleet and site registry, rebuilds the proposal and compares its fingerprint. Assignment and shift end close pending orders transactionally. Map polygons illustrate nearest-site zones. Directed OSRM times to the representative points determine coverage.
+
+```mermaid
+stateDiagram-v2
+ [*] --> Preview
+ Preview --> Preview: pin or release a destination
+ Preview --> Hold: infeasible or rejected
+ Preview --> ReviewAgain: fleet or sites changed
+ Preview --> Pending: approved after recheck
+ Pending --> Arrived: driver confirms simulated arrival
+ Pending --> Declined: driver declines
+ Pending --> Superseded: assigned or shift ended
+```

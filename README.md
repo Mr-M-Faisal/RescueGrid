@@ -43,6 +43,17 @@ Run `npm.cmd run forecast:setup` once on Windows with Python 3.14 on PATH. This 
 3. Move the forecast origin back into the held-out week. Toggle **Past calls** and **Forecast** to compare the previous completed hour with the next hour. The replay also shows the observed outcome for the forecast hour when available.
 4. Open **Forecast error report and training period** to inspect model selection, dates and held-out errors. The synthetic clock uses Pakistan time. Geography and counts are illustrative. Forecasting cannot assign or move a vehicle.
 
+## Review fleet coverage and repositioning
+
+Run local routing and train a saved forecast first. Open **Coverage and standby planning** on the admin or dispatcher dashboard. Everything runs against fictional simulation resources.
+
+1. As admin, open **Manage standby sites**. Six sites are seeded. Register a point inside the local road extract or enable and disable existing sites. Up to eight can be active.
+2. Start a driver shift at Clock Tower. Refresh the simulated position before planning. The location expires after 30 seconds for new decisions.
+3. As dispatcher, select a planning forecast and travel target. Choose **Analyze coverage**. Switch between current and proposed maps and inspect each zone. Check lost coverage and move distances. A red cell indicates that the minimum coverage requirement fails.
+4. Pin a destination such as Central station or choose to stay. The planner recalculates the other moves. Approve the proposal or reject it. An infeasible plan retains current positions.
+5. As driver, decline the request or confirm simulated arrival. Emergency assignment takes priority. With multiple verified missions the dispatcher can also preview a joint match and confirm each assignment. Refresh after each decision.
+6. As admin, choose **Compare four policies**. Allow four or more enabled sites. Both roles can open saved studies, inspect paired results and compare six-minute coverage by zone. The [study protocol and results](docs/research/README.md) describe the trade-offs.
+
 ## Try an incident
 
 Use separate tabs for each role. Select the role at sign-in and enter only the value after DEMO_PASSWORD=. The sign-in form supplies the address automatically. The six addresses use citizen, dispatcher, driver, paramedic, hospital or admin followed by @rescuegrid.test. Do not publish this file or share the password. Seed reruns leave existing hashes untouched.
@@ -105,7 +116,7 @@ RescueGrid/
   scripts/                Windows supervisor, setup and icon generation
   services/
     ai/                   demand worker, evaluation tests and optional FastAPI entry point
-    simulation/           deterministic fictional calls
+    simulation/           fictional calls, coverage optimizer and policy studies
   tests/                  integration and Edge browser checks
   compose.yaml            PostGIS and Redis
   package.json            root commands and dependencies

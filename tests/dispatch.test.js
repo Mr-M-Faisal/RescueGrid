@@ -183,6 +183,106 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       assert.equal((await dash("dispatcher")).incidents.length, before);
     },
   );
+  await t.test("Standby registry and planning role boundaries", async () => {
+    await call("citizen", "/standby", null, 403);
+    await call("admin", "/standby/preview", {}, 403);
+    await call("dispatcher", "/standby/study", {}, 403);
+    await call("dispatcher", "/standby/site", {}, 403);
+    await call(
+      "admin",
+      "/standby/site",
+      { name: "Outside", lng: 74, lat: 31.42 },
+      400,
+    );
+    const site = await call("admin", "/standby/site", {
+      name: "Test post",
+      lng: 73.091,
+      lat: 31.411,
+    });
+    await call("admin", "/standby/site", { id: site.id, enabled: false });
+    assert.equal(
+      (await call("dispatcher", "/standby")).sites.at(-1).enabled,
+      false,
+    );
+  });
+  await t.test(
+    "Coverage, stale plans, driver control and matched policy study",
+    { skip: !(process.env.TEST_ROADS && process.env.TEST_FORECAST) },
+    async () => {
+      const forecast = 1;
+      const input = { forecast, target: 6, fixed: { "RG-01": 2 } };
+      const request = (input) => call("dispatcher", "/standby/preview", input);
+      const decide = (input, plan, action = "approve") => ({
+        requestId: crypto.randomUUID(),
+        input,
+        action,
+        token: plan.token,
+      });
+      const submit = (b, status) =>
+        call("dispatcher", "/standby/decision", b, status);
+      const none = await request({ forecast, target: 6 });
+      assert.equal(none.feasible, false);
+      assert.equal(none.before.gaps.length, 10);
+      await submit(decide({ forecast, target: 6 }, none), 409);
+      await call("driver", "/shift/start", { point: [73.079, 31.418] });
+      const p = await request(input);
+      assert.equal(p.moves[0].site, 2);
+      await submit(decide(input, p, "reject"));
+      assert.equal((await dash("driver")).fleet[0].standby, null);
+      await call("driver", "/shift/move", { point: [73.11, 31.407] });
+      await submit(decide(input, p), 409);
+      const next = await request(input);
+      const body = decide(input, next);
+      await submit(body);
+      await submit(body);
+      const unit = (await dash("driver")).fleet[0];
+      assert.equal(unit.lng, 73.11);
+      assert.equal(unit.standby, "Central station");
+      await call("admin", "/standby/site", { id: 2, enabled: false }, 409);
+      const arrival = { order: unit.standby_id, outcome: "arrived" };
+      await call("otherdriver", "/relocation", arrival, 404);
+      await call("driver", "/relocation", arrival);
+      await call("driver", "/relocation", arrival);
+      assert.equal((await dash("driver")).fleet[0].lng, 73.108);
+      const again = { forecast, target: 6, fixed: { "RG-01": 3 } };
+      await submit(decide(again, await request(again)));
+      await call("driver", "/relocation", {
+        order: (await dash("driver")).fleet[0].standby_id,
+        outcome: "declined",
+      });
+      await call("driver", "/shift/end", {});
+      const studyInput = { forecast, requestId: crypto.randomUUID() };
+      const result = await call("admin", "/standby/study", studyInput);
+      assert.equal(
+        (await call("admin", "/standby/study", studyInput)).id,
+        result.id,
+      );
+      assert.deepEqual(
+        await call("dispatcher", "/standby/study/" + result.id),
+        result,
+      );
+      assert.equal(result.results.runs.length, 20);
+      for (const r of result.results.runs) {
+        for (const k of ["A", "B", "C", "D"])
+          assert.equal(
+            r[k].byZone.reduce((n, z) => n + z.total, 0),
+            500,
+          );
+        assert.equal(r.C.moves.length, 0);
+        for (const u of [1, 2, 3, 4])
+          assert.ok(r.D.moves.filter((m) => m.unit === u).length <= 2);
+        assert.ok(r.D.moves.every((m) => m.minute % 30 === 0));
+      }
+      assert.ok(
+        result.results.metrics.every(
+          (m) =>
+            m.low <= m.high &&
+            Math.abs(m.values[3] - m.values[2] - m.difference) < 1e-8,
+        ),
+      );
+      assert.equal((await dash("dispatcher")).incidents.length, 0);
+    },
+  );
   const update = (i) =>
     once(sockets[i], "refresh", { signal: AbortSignal.timeout(4000) });
   const body = {
@@ -433,15 +533,36 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
         ["driver", "paramedic", "RG-01"],
         ["second", "medic2", "RG-20"],
       ];
+      await call("driver", "/shift/start", { point: [73.11, 31.407] });
+      let order;
+      if (process.env.TEST_FORECAST && process.env.TEST_ROADS) {
+        const input = { forecast: 1, target: 6, fixed: { "RG-01": 2 } };
+        const plan = await call("dispatcher", "/standby/preview", input);
+        await call("dispatcher", "/standby/decision", {
+          requestId: crypto.randomUUID(),
+          input,
+          action: "approve",
+          token: plan.token,
+        });
+        order = (await dash("driver")).fleet[0].standby_id;
+        assert.ok(order);
+      }
+      await call("second", "/shift/start", { point: [73.12, 31.407] });
       await Promise.all(
         people.map(async ([driver, , vehicle], n) => {
-          await call(driver, "/shift/start", {
-            point: [73.11 + n * 0.01, 31.407],
-          });
           await call("dispatcher", "/incidents/" + slots[n].id + "/assign", {
             vehicle,
             reason: "Two crews required",
           });
+          if (order && n === 0) {
+            assert.equal((await dash(driver)).fleet[0].standby, null);
+            await call(
+              driver,
+              "/relocation",
+              { order, outcome: "arrived" },
+              409,
+            );
+          }
           await call(driver, "/incidents/" + slots[n].id + "/acknowledge", {});
         }),
       );
@@ -621,6 +742,18 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
         409,
       );
       const ref = await report(["rescue", "extrication"]);
+      if (process.env.TEST_FORECAST && process.env.TEST_ROADS) {
+        const plan = await call("dispatcher", "/standby/preview", {
+          forecast: 1,
+          target: 6,
+        });
+        assert.ok(!plan.dispatch.some((d) => d.incident === restricted));
+        assert.equal(
+          new Set(plan.dispatch.map((d) => d.name)).size,
+          plan.dispatch.length,
+        );
+        assert.ok(plan.dispatch.length > 0);
+      }
       const plan = await call("dispatcher", "/plans/" + ref);
       assert.equal(plan.filter((v) => !v.blocked.length).length, 2);
       if (process.env.TEST_ROADS) {

@@ -48,6 +48,28 @@ export function Driver({ fleet, act, busy }) {
           End shift
         </Button>
       )}
+      {unit.standby && (
+        <section className="candidate">
+          <strong>Standby request / {unit.standby}</strong>
+          <p>
+            Simulation only. An emergency assignment takes priority. Stop
+            sharing GPS and publish a simulated position before arrival.
+          </p>
+          {["arrived", "declined"].map((outcome) => (
+            <Button
+              key={outcome}
+              disabled={busy || (outcome === "arrived" && unit.gps)}
+              onClick={() =>
+                act("/relocation", { order: unit.standby_id, outcome })
+              }
+            >
+              {outcome === "arrived"
+                ? "Confirm simulated arrival"
+                : "Decline move"}
+            </Button>
+          ))}
+        </section>
+      )}
       {unit.on_duty && <Tracker key={unit.shift} unit={unit} />}
     </section>
   );
@@ -121,6 +143,7 @@ export function Control({ data, act, busy }) {
                 <strong>
                   {v.code} · {v.state}
                 </strong>{" "}
+                {v.standby && " / Standby requested at " + v.standby}
                 {v.located_at
                   ? (v.gps
                       ? " GPS (" + Math.round(v.accuracy) + " m) at "

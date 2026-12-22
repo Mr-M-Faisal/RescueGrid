@@ -56,3 +56,17 @@ POST /shift/move accepts a simulated point, or point plus sampledAt (Unix millis
 - Admins and dispatchers can GET /demand for the latest 50 summaries or GET /demand/:id for a saved run. The response includes id, seed, created_at and snapshot. History and forecasts never enter the dashboard payload.
 - snapshot.periods contains four PKT instants marking training, validation, test and history end. Each zone has counts, point, name, winner, validation, test and estimates. Both average and boost estimates use index 0 for the first test hour and 168 for the forecast following the last observed hour.
 - The forecast socket event carries a committed run ID to dispatch and audit rooms. The dashboard refreshes its list while preserving the selected run. A reconnect reloads the list.
+
+## M08 standby and studies
+
+Admin and dispatcher can GET /standby for the registry and 50 most recent study summaries. GET /standby/study/:id retrieves saved inputs and results. Express checks sessions for every request.
+
+| POST endpoint | Caller | JSON body and effect |
+|---|---|---|
+| /standby/site | Admin | name, lng and lat register a bounded fictional site. id and enabled toggle a site. A pending destination cannot be disabled. |
+| /standby/preview | Dispatcher | forecast ID, integer target in minutes from 3 through 12, optional fixed object mapping unit codes to site IDs or null for stay. Returns current and proposed coverage, moves, gaps, joint matches and a review token. |
+| /standby/decision | Dispatcher | requestId UUID, original input, token and action approve or reject. A changed plan or infeasible approval returns 409. Identical retries create no additional orders. |
+| /relocation | Linked driver | order ID and outcome arrived or declined. Superseded orders return 409. Simulated arrival requires a simulated last position. |
+| /standby/study | Admin | forecast ID and requestId UUID. Requires at least four active sites. Saves the comparison and an audit record. |
+
+Joint matches use the existing incident assignment endpoint. Confirmation repeats duty, freshness, capability and availability checks. A coverage-based selection records the forecast reference in the reason. Missing travel matrices return 503. The driver and dispatcher fleet views include standby_id and standby. Socket invalidations follow commit.

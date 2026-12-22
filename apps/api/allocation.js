@@ -121,6 +121,10 @@ export async function assign(db, id, user, body, fail) {
     [id, user.id, vehicle, decision],
   );
   if (!result.rowCount) fail(409, "Refresh the vehicle position");
+  await db.query(
+    "UPDATE standby_orders SET outcome='assigned',ended_at=now() WHERE vehicle=$1 AND outcome IS NULL",
+    [vehicle],
+  );
   return [
     vehicle,
     chosen.trip

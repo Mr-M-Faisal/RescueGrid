@@ -42,7 +42,7 @@ function cell([x, y], sites) {
   }
   return vertices.map((p) => p.join(",")).join(" ");
 }
-function Heatmap({ rows, selected, choose }) {
+export function Heatmap({ rows, selected, choose, target }) {
   const sites = rows.map((r) => project(r.point));
   return (
     <div>
@@ -61,13 +61,24 @@ function Heatmap({ rows, selected, choose }) {
                 "D Ground": [422, 401],
                 "Sector 1": [204, 128],
               }[r.name] || sites[i],
-            level = band(r.value);
+            level = target
+              ? r.value == null || r.value > 720
+                ? 3
+                : r.value > target
+                  ? 2
+                  : 0
+              : band(r.value);
+          const label = target
+            ? r.value == null
+              ? "Gap"
+              : Math.ceil(r.value / 60) + " min"
+            : display(r.value) + " calls";
           return (
             <g
               key={r.name}
               tabIndex="0"
               role="button"
-              aria-label={r.name + ", " + display(r.value) + " calls"}
+              aria-label={r.name + ", " + label}
               aria-pressed={selected === i}
               onClick={() => choose(i)}
               onKeyDown={(e) => {
@@ -77,7 +88,14 @@ function Heatmap({ rows, selected, choose }) {
                 }
               }}
             >
-              <polygon points={cell(sites[i], sites)} fill={colors[level]} />
+              <polygon
+                points={cell(sites[i], sites)}
+                fill={
+                  target
+                    ? ["#91d5c9", null, "#995100", "#943741"][level]
+                    : colors[level]
+                }
+              />
               <text x={x} y={y - 4} fill={level > 1 ? "white" : "#123b38"}>
                 {r.name === "University Road" ? "Univ. Road" : r.name}
               </text>
@@ -87,22 +105,30 @@ function Heatmap({ rows, selected, choose }) {
                 fill={level > 1 ? "white" : "#123b38"}
                 fontSize="22"
               >
-                {display(r.value)}
+                {target ? label : display(r.value)}
               </text>
             </g>
           );
         })}
       </svg>
-      <div className="bands">
-        {["Under 1", "1 to <2", "2 to <4", "4+"].map((v, i) => (
-          <span key={v}>
-            <i style={{ background: colors[i] }} />
-            {v}
-          </span>
-        ))}
-      </div>
+      {target ? (
+        <p>
+          Teal within target / Amber outside target / Red beyond 12 min or no
+          unit
+        </p>
+      ) : (
+        <div className="bands">
+          {["Under 1", "1 to <2", "2 to <4", "4+"].map((v, i) => (
+            <span key={v}>
+              <i style={{ background: colors[i] }} />
+              {v}
+            </span>
+          ))}
+        </div>
+      )}
       <p>
-        Calls per hour · North up · Illustrative zones around fictional sites
+        {target ? "Road time" : "Calls per hour"} · North up · Illustrative
+        zones around fictional sites
       </p>
     </div>
   );

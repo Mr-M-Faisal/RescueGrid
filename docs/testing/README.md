@@ -40,3 +40,9 @@ npm.cmd run dev
 In another terminal set both flags and run node tests/browser.js. An admin training run is saved in the demo database. An already signed-in dispatcher must receive the new option, replay the first held-out hour, toggle the past layer, navigate by keyboard and inspect ten error rows. Edge also checks the narrow dark layout. Screenshots stay under .local/previews.
 
 The Python tests perturb future outcomes and check a zero-count tie. The isolated API suite denies unauthorized requests and invalid seeds. TEST_FORECAST enables training, concurrent and repeated retries, saved-run equality, independent test MAE recalculation, deterministic generation, notification and incident count checks. TEST_ROADS controls the separate OSRM regression suite.
+
+## Milestone 7
+
+Use the Milestone 6 commands with both flags set and six default sites enabled. API tests cover access, invalid coordinates, site creation and deactivation, no available unit, changed locations, rejection, approval retry, driver ownership, arrival, decline and emergency preemption. The optimizer tests exercise capability scarcity, travel penalties, hard coverage, move limits and infeasible fallback. Check all four policies receive 500 calls per seed and D moves start on 30-minute boundaries.
+
+Edge saves a comparison, opens the zone report, rejects an initial plan, pins Central station, approves it and confirms arrival as RG-01. It checks two joint suggestions before completing the dispatch and hospital workflow. Local previews include coverage.png and policies.png. Runs leave synthetic studies, orders and closed mission history in the local demo database.

@@ -91,11 +91,12 @@ export async function fleet(user) {
   if (!["dispatcher", "driver"].includes(user.role)) return [];
   return (
     await pool.query(
-      `SELECT v.code,v.on_duty,v.located_at,s.started_at,v.gps,v.accuracy,s.id AS shift,
+      `SELECT o.id standby_id,t.name standby,v.code,v.on_duty,v.located_at,s.started_at,v.gps,v.accuracy,s.id AS shift,
  (v.on_duty AND (v.located_at IS NULL OR v.located_at<=now()-interval '30 seconds')) stale,
  ST_X(v.position::geometry) lng, ST_Y(v.position::geometry) lat,
  CASE WHEN NOT v.on_duty THEN 'Off duty' WHEN a.id IS NOT NULL THEN 'Busy' WHEN v.located_at IS NULL OR v.located_at<=now()-interval '30 seconds' THEN 'Stale' ELSE 'Available' END AS state
  FROM vehicles v LEFT JOIN shifts s ON s.vehicle=v.code AND s.ended_at IS NULL
+ LEFT JOIN standby_orders o ON o.vehicle=v.code AND o.outcome IS NULL LEFT JOIN standby_sites t ON t.id=o.site
  LEFT JOIN assignments a ON a.vehicle=v.code AND a.released_at IS NULL
  WHERE $1='dispatcher' OR v.driver=$2 ORDER BY v.code`,
       [user.role, user.id],
@@ -125,6 +126,10 @@ export function shifts(app, { fail, io }) {
           ).rowCount
         )
           fail(409, "Finish the mission before ending duty");
+        await db.query(
+          "UPDATE standby_orders SET outcome='ended',ended_at=now() WHERE vehicle=$1 AND outcome IS NULL",
+          [v.code],
+        );
         await db.query(
           "UPDATE shifts SET ended_at=now() WHERE vehicle=$1 AND ended_at IS NULL",
           [v.code],

@@ -8,7 +8,7 @@
 | 7–8 | Milestone 4 delivered local M06 routing, capability checks, decision records and destination ranking. Validate on physical devices. |
 | 9–11 | Milestone 5 delivered M09 reversible duplicate review, M10 multi-unit exercises and saved A/B replay. Validate duplicate precision and recall on labelled cases. |
 | 12–13 | Milestone 6 delivered M07 isolated histories, per-zone model selection, held-out errors and an interactive demand map. Freeze the forecast inputs for M08. |
-| 14–16 | M08 joint assignment and standby optimization. Run held-out A–D comparisons at 85%. |
+| 14–16 | Milestone 7 delivered M08 joint matching, standby optimization and 20 matched A-D runs. Test disruption sensitivity before generalizing. |
 | 17–18 | M11 analytics, PDF and Excel, Urdu RTL, installation, lost connections and load tests. |
 | 19–20 | Repeat experiments, document limits and deliver code, generator, report and demonstration. |
 
