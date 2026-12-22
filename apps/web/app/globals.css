@@ -1,3 +1,4 @@
+@import "maplibre-gl/dist/maplibre-gl.css";
 @import "tailwindcss";
 @source "../components";
 :root {
@@ -386,5 +387,169 @@ article h3 {
   }
   .alert small {
     top: -41px;
+  }
+}
+.split,
+.control,
+.stats {
+  display: grid;
+  gap: 20px;
+  margin-top: 20px;
+  align-items: start;
+  grid-template-columns: 1.4fr 1fr;
+}
+.split fieldset,
+.split > div,
+.control > div {
+  min-width: 0;
+}
+.split label:first-child {
+  margin-top: 0;
+}
+.atlas {
+  position: relative;
+  background: var(--map);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+}
+.geo,
+.flat {
+  height: 345px;
+  width: 100%;
+}
+.flat {
+  position: absolute;
+  top: 0;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--map) 0 24px,
+    var(--line) 24px 26px
+  );
+}
+.flat button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.mapFoot,
+.duty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.mapFoot {
+  padding: 8px 12px;
+  font-size: 13px;
+  background: var(--paper);
+}
+.mapFoot button,
+.queue button {
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: var(--map);
+  font-weight: 600;
+}
+.geoMark {
+  font: 700 13px Arial;
+  background: #007969;
+  color: white;
+  border-radius: 9px;
+  border: 2px solid white;
+  padding: 7px 10px;
+  white-space: nowrap;
+  box-shadow: 0 3px 9px #1235;
+}
+.geoMark.incident {
+  background: #bd412c;
+}
+.geoMark.vehicle {
+  margin-top: -34px;
+}
+.geoMark.place {
+  pointer-events: none;
+  background: transparent;
+  box-shadow: none;
+  color: #334b49;
+  text-shadow: 0 1px white;
+  border: none;
+  margin-top: 24px;
+}
+.maplibregl-ctrl button {
+  padding: 0;
+}
+.maplibregl-canvas {
+  cursor: crosshair;
+}
+.stats {
+  grid-template-columns: repeat(3, 1fr);
+}
+.stats div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  background: var(--map);
+  border-radius: 14px;
+  height: 100%;
+}
+.stats strong {
+  color: var(--accent);
+  font-size: 32px;
+}
+.queue {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-height: 160px;
+  overflow: auto;
+  margin: 20px 0;
+}
+.queue button[aria-pressed="true"] {
+  background: #007969;
+  color: white;
+}
+.duty h2 {
+  margin-bottom: 8px;
+}
+.receipt {
+  margin-top: 24px;
+}
+.receipt input,
+.control p,
+.split p {
+  margin-bottom: 14px;
+}
+.work h3,
+.work p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .split,
+  .control {
+    grid-template-columns: 1fr;
+  }
+  .stats {
+    gap: 5px;
+  }
+  .stats div {
+    display: block;
+    padding: 9px;
+    font-size: 12px;
+  }
+  .stats strong {
+    display: block;
+  }
+  .geo,
+  .flat {
+    height: 280px;
+  }
+  .duty label {
+    width: 100%;
+  }
+  .work {
+    padding-top: 20px;
   }
 }

@@ -1,0 +1,143 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { pool, transaction } from "./db.js";
+import { areas, categories, bounds } from "../../packages/contracts/index.js";
+
+const point = z.tuple([
+  z.number().min(bounds[0]).max(bounds[2]),
+  z.number().min(bounds[1]).max(bounds[3]),
+]);
+const report = z.object({
+  requestId: z.uuid(),
+  category: z.enum(categories),
+  landmark: z.string().trim().min(1).max(80),
+  casualties: z.number().int().min(1).max(99),
+  point: point.optional(),
+});
+const digest = (key) =>
+  createHash("sha256")
+    .update(
+      z
+        .string()
+        .regex(/^[a-f0-9]{64}$/)
+        .parse(key),
+    )
+    .digest("hex");
+
+export function publicRoutes(app, { fail, change, redis }) {
+  app.post("/guest/reports", async (req, res) => {
+    const key = "guest:" + process.env.POSTGRES_DB + ":" + req.ip;
+    const n = await redis.incr(key);
+    if (n === 1) await redis.expire(key, 60);
+    if (n > 20) fail(429, "Try again in a minute");
+    await submit(
+      req.body,
+      { id: null },
+      digest(req.body?.key),
+      res,
+      change,
+      fail,
+    );
+  });
+  app.post("/guest/track", async (req, res) => {
+    const {
+      rows: [row],
+    } = await pool.query(
+      "SELECT i.id,i.status FROM reports r JOIN incidents i ON i.id=r.incident WHERE tracking_hash=$1 AND expires_at>now()",
+      [digest(req.body?.key)],
+    );
+    if (!row) fail(404, "Invalid or expired tracking link");
+    res.json(row);
+  });
+}
+
+export async function submit(body, user, key, res, change, fail) {
+  const data = report.parse(body);
+  const { requestId, category, landmark, casualties } = data;
+  const coords = point.parse(data.point ?? areas[landmark]);
+  await change(res, user, async (db) => {
+    await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [requestId]);
+    const {
+      rows: [prev],
+    } = await db.query(
+      "SELECT incident,citizen,tracking_hash FROM reports WHERE id=$1",
+      [requestId],
+    );
+    if (prev) {
+      if (prev.citizen !== user.id || prev.tracking_hash !== key)
+        fail(409, "Request already used");
+      return { id: prev.incident, existing: true };
+    }
+    const {
+      rows: [{ id }],
+    } = await db.query("INSERT INTO incidents DEFAULT VALUES RETURNING id");
+    await db.query(
+      `INSERT INTO reports(id,citizen,incident,category,landmark,location,casualties,tracking_hash,expires_at)
+ VALUES($1,$2,$3,$4,$5,ST_SetSRID(ST_MakePoint($6,$7),4326),$8,$9,CASE WHEN $9::text IS NOT NULL THEN now()+interval '24 hours' END)`,
+      [requestId, user.id, id, category, landmark, ...coords, casualties, key],
+    );
+    return { id };
+  });
+}
+export async function fleet(user) {
+  if (!["dispatcher", "driver"].includes(user.role)) return [];
+  return (
+    await pool.query(
+      `SELECT v.code,v.on_duty,v.located_at,s.started_at,
+ ST_X(v.position::geometry) lng, ST_Y(v.position::geometry) lat,
+ CASE WHEN NOT v.on_duty THEN 'Off duty' WHEN a.id IS NOT NULL THEN 'Busy' ELSE 'Available' END AS state
+ FROM vehicles v LEFT JOIN shifts s ON s.vehicle=v.code AND s.ended_at IS NULL
+ LEFT JOIN assignments a ON a.vehicle=v.code AND a.released_at IS NULL
+ WHERE $1='dispatcher' OR v.driver=$2 ORDER BY v.code`,
+      [user.role, user.id],
+    )
+  ).rows;
+}
+
+export function shifts(app, { fail, io }) {
+  app.post("/shift/:action", async ({ user, body, params }, res) => {
+    if (user.role !== "driver") fail(403, "Driver access required");
+    const action = z.enum(["start", "move", "end"]).parse(params.action);
+    await transaction(async (db) => {
+      const {
+        rows: [v],
+      } = await db.query("SELECT * FROM vehicles WHERE driver=$1 FOR UPDATE", [
+        user.id,
+      ]);
+      if (!v || v.on_duty === (action === "start"))
+        fail(409, "Check vehicle and shift status");
+      if (action === "end") {
+        if (
+          (
+            await db.query(
+              "SELECT FROM assignments WHERE vehicle=$1 AND released_at IS NULL",
+              [v.code],
+            )
+          ).rowCount
+        )
+          fail(409, "Finish the mission before ending duty");
+        await db.query(
+          "UPDATE shifts SET ended_at=now() WHERE vehicle=$1 AND ended_at IS NULL",
+          [v.code],
+        );
+        await db.query(
+          "UPDATE vehicles SET on_duty=false,position=null,located_at=null WHERE code=$1",
+          [v.code],
+        );
+      } else {
+        const coords = point.parse(body?.point);
+        if (action === "start")
+          await db.query("INSERT INTO shifts(vehicle,driver) VALUES($1,$2)", [
+            v.code,
+            user.id,
+          ]);
+        await db.query(
+          "UPDATE vehicles SET on_duty=true,position=ST_SetSRID(ST_MakePoint($2,$3),4326),located_at=now() WHERE code=$1",
+          [v.code, ...coords],
+        );
+      }
+    });
+    io.to(["dispatch", "user:" + user.id]).emit("refresh");
+    res.json({ fleet: await fleet(user) });
+  });
+}

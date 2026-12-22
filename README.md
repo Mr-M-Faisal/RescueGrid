@@ -19,10 +19,12 @@ Open [RescueGrid](http://127.0.0.1:3000) using the exact host shown. The [readin
 
 Use three independent tabs. Select the role at sign-in and enter only the value after DEMO_PASSWORD=. The sign-in form supplies the address automatically. The six addresses use citizen, dispatcher, driver, paramedic, hospital or admin followed by @rescuegrid.test. Do not publish this file or share the password. Seed reruns leave existing hashes untouched.
 
-1. Open [/citizen](http://127.0.0.1:3000/citizen) and submit a fictional incident near Canal Road.
-2. In [/dispatcher](http://127.0.0.1:3000/dispatcher), find its reference and assign RG-01.
-3. In [/driver](http://127.0.0.1:3000/driver), acknowledge the assignment. Observe the updated status in the citizen tab.
-4. End the exercise from the dispatcher tab to free RG-01. History remains in PostgreSQL. If a prior exercise is active, finish it first.
+1. Open [/driver](http://127.0.0.1:3000/driver), choose a simulated standby position for RG-01 and start a shift. Update its position during the shift to see the dispatcher marker move.
+2. Open [/citizen](http://127.0.0.1:3000/citizen) or [guest reporting](http://127.0.0.1:3000/report). Choose a test location, tap a map pin or allow a one-time GPS reading. Confirm the marker, landmark and count before submitting. Guests should save the private link and open Track incident. Anyone with the link can read that case's status for 24 hours.
+3. In [/dispatcher](http://127.0.0.1:3000/dispatcher), choose the reference in the queue or click its map marker. Check the details, verify the report and assign RG-01. The shift must be active and the unit free.
+4. In the driver tab acknowledge the mission. Check the status in the reporting tab. End the simulation from dispatch and end the shift as driver. History remains in PostgreSQL.
+
+**Location privacy** — Use synthetic points for demonstrations. A submitted GPS point persists locally. The MapLibre map uses a simulated grid by default. Load OSM streets sends requests for the visible area to OpenStreetMap. Avoid this option for sensitive locations. Driver positions are manually simulated. No driver device tracking runs. If WebGL is unavailable the app offers a basic coordinate grid.
 
 Only the first three roles have operational controls. The other dashboards demonstrate access control. To install, use the download button when offered or your browser's install menu. Offline navigation shows a fallback. Reconnect before retrying a submission in the same open form.
 
@@ -51,7 +53,7 @@ Use Ctrl+C to end foreground development. Run infra:down separately to conserve 
 ```text
 RescueGrid/
   apps/
-    api/                  Express, Socket.IO and PostgreSQL helpers
+    api/                  Express, Socket.IO, guest reports, shifts and storage
     web/
       app/                App Router, theme, manifest and [role] routes
       components/ui/      JavaScript shadcn button

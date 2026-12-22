@@ -11,20 +11,21 @@ flowchart LR
   S[Python simulator] -. scenarios .-> A
   A -. forecasts and OR-Tools .-> F[FastAPI]
   A -. road time .-> O[OSRM]
-  P -. attributed tiles .-> M[MapLibre and OpenStreetMap]
+  P -->|optional street tiles| M[MapLibre and OpenStreetMap]
   A -. outbox .-> Q[BullMQ and test inbox]
   A -. sample media .-> B[MinIO or S3]
 ```
 
-Solid lines are implemented. One browser application uses two local ports. Future HTTPS deployment will proxy both services on one origin. The schematic uses original SVG geometry. No route engine or external map is called. Tailwind, JavaScript shadcn conventions, Lucide and Motion share the same theme variables.
+Solid lines are implemented. One browser application uses two local ports. Future HTTPS deployment will proxy both services on one origin. The public hero uses original SVG geometry. Operational maps use a local simulated MapLibre grid with optional attributed OSM street tiles. Routing is deferred. Tailwind, JavaScript shadcn conventions, Lucide and Motion share the same theme variables.
 
 ### Permissions
 
 | Route | Read scope | Allowed now | Planned authority |
 |---|---|---|---|
-| /citizen | Own reports | Submit and track | Citizen-only registration, guest private links |
-| /dispatcher | Single demo area | Assign and end acknowledged exercise | Verify, override with reason, escalate and review duplicates |
-| /driver | Own vehicle missions | Acknowledge | Shift, foreground GPS, mission transitions |
+| /citizen | Own reports | Submit and track | Citizen-only registration |
+| /report and /track | One guest link | Submit and read status | Arrival estimate |
+| /dispatcher | Single demo area | Verify, assign and end acknowledged exercise | Override with reason, escalate and review duplicates |
+| /driver | Own vehicle missions | Start or end shift, update simulated position and acknowledge | Foreground GPS, mission transitions |
 | /paramedic | Empty | Sign in | Assigned crew referrals and fictional handovers |
 | /hospital | Empty | Sign in | Own facility capacity and referrals |
 | /admin | Empty | Sign in | Organizations, staff, roles, fleets and exercises with audit |
@@ -35,8 +36,9 @@ API sessions authorize one role. The URL selects a view only. Add organization a
 
 ```mermaid
 stateDiagram-v2
- [*] --> Reported: citizen submits once
- Reported --> Assigned: dispatcher reserves free unit
+ [*] --> Reported: citizen or guest submits once
+ Reported --> Verified: dispatcher reviews report and pin
+ Verified --> Assigned: dispatcher reserves on-duty free unit
  Assigned --> Acknowledged: assigned driver confirms
  Acknowledged --> Closed: dispatcher ends exercise and releases unit
 ```

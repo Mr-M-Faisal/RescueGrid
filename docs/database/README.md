@@ -2,6 +2,10 @@
 
 The first migration creates users, vehicles, incidents, reports, assignments and events. The runner owns migrations. PostGIS supplies spatial_ref_sys. Each report uses a client UUID and a WGS84 geography point from a fictional landmark. An advisory lock serializes retries. Assignment locks the case, checks duty and relies on a partial unique vehicle index until release. Events and state commit together. Redis sessions expire after eight hours.
 
+### Migration 002
+
+Reports accept a citizen ID or a unique SHA-256 digest of a guest key with an expiry. Guest events use a null actor. Incident verification records the reviewer and time. Coordinates are WGS84 longitude then latitude, bounded by the exercise area. Shifts record start and end. A partial unique index allows one open shift per unit. New vehicles start off duty. Migration preserves active assignments with an open shift and initializes their simulated marker at Clock Tower. End of shift clears the current position. Assignment and shift changes lock the vehicle row to serialize eligibility checks.
+
 ### Proposed full relationship model
 
 The diagram includes future entities. Consult database/migrations for the exact installed schema. Join entities represent memberships or decisions with timestamps. All scenario-specific data will be partitioned by scenario before replay.

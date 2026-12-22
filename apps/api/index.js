@@ -6,7 +6,7 @@ import { createClient } from "redis";
 import { z } from "zod";
 import pino from "pino";
 import { pool, transaction, hash, random, sessionKey } from "./db.js";
-import { areas, categories } from "../../packages/contracts/index.js";
+import { publicRoutes, submit, fleet, shifts } from "./operations.js";
 const log = pino(),
   app = express(),
   server = createServer(app);
@@ -108,11 +108,13 @@ io.on("connection", (socket) => {
   }, 30000);
   socket.on("disconnect", () => clearInterval(timer));
 });
+publicRoutes(app, { fail, change, redis });
 app.use(async (req, res, next) => {
   req.token = req.headers.authorization?.replace(/^Bearer /, "");
   req.user = await authenticate(req.token);
   next();
 });
+shifts(app, { fail, io });
 app.post("/logout", async (req, res) => {
   const key = sessionKey(req.token);
   await redis.del(key);
@@ -123,21 +125,13 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
   if (user.role !== params.role)
     fail(403, "This dashboard belongs to another role");
   const { rows } = await pool.query(
-    `SELECT i.id,i.status,i.created_at,r.category,r.landmark,r.casualties,a.vehicle
+    `SELECT i.id,i.status,i.created_at,r.category,r.landmark,r.casualties,a.vehicle,ST_X(r.location::geometry) lng,ST_Y(r.location::geometry) lat,i.verified_at,r.citizen IS NULL AS guest
  FROM incidents i JOIN reports r ON r.incident=i.id LEFT JOIN assignments a ON a.incident=i.id LEFT JOIN vehicles v ON v.code=a.vehicle
  WHERE $1='dispatcher' OR ($1='citizen' AND r.citizen=$2) OR ($1='driver' AND v.driver=$2)
  ORDER BY i.id DESC`,
     [user.role, user.id],
   );
-  const fleet =
-    user.role === "dispatcher"
-      ? (
-          await pool.query(
-            "SELECT code FROM vehicles WHERE on_duty AND NOT EXISTS (SELECT FROM assignments WHERE vehicle=code AND released_at IS NULL)",
-          )
-        ).rows
-      : [];
-  res.json({ incidents: rows, fleet });
+  res.json({ incidents: rows, fleet: await fleet(user) });
 });
 async function change(res, user, fn) {
   const result = await transaction(async (db) => {
@@ -161,40 +155,7 @@ async function change(res, user, fn) {
 }
 app.post("/reports", async ({ user, body }, res) => {
   if (user.role !== "citizen") fail(403, "Citizen access required");
-  const { requestId, category, landmark, casualties } = z
-    .object({
-      requestId: z.uuid(),
-      category: z.enum(categories),
-      landmark: z.enum(Object.keys(areas)),
-      casualties: z.number().int().min(1).max(99),
-    })
-    .parse(body);
-  await change(res, user, async (db) => {
-    await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [requestId]);
-    const prev = (
-      await db.query(
-        "SELECT incident FROM reports WHERE id=$1 AND citizen=$2",
-        [requestId, user.id],
-      )
-    ).rows[0];
-    if (prev) return { id: prev.incident, existing: true };
-    const { id } = (
-      await db.query("INSERT INTO incidents DEFAULT VALUES RETURNING id")
-    ).rows[0];
-    await db.query(
-      "INSERT INTO reports VALUES($1,$2,$3,$4,$5,ST_SetSRID(ST_MakePoint($6,$7),4326),$8)",
-      [
-        requestId,
-        user.id,
-        id,
-        category,
-        landmark,
-        ...areas[landmark],
-        casualties,
-      ],
-    );
-    return { id };
-  });
+  await submit(body, user, null, res, change, fail);
 });
 app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
   const id = z.coerce
@@ -204,7 +165,7 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
     .max(2147483647)
     .parse(params.id);
   const action = z
-    .enum(["assign", "acknowledge", "close"])
+    .enum(["verify", "assign", "acknowledge", "close"])
     .parse(params.action);
   if (user.role !== (action === "acknowledge" ? "driver" : "dispatcher"))
     fail(403, "Permission denied");
@@ -217,12 +178,20 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
     if (
       !current ||
       current.status !==
-        { assign: "Reported", acknowledge: "Assigned", close: "Acknowledged" }[
-          action
-        ]
+        {
+          verify: "Reported",
+          assign: "Verified",
+          acknowledge: "Assigned",
+          close: "Acknowledged",
+        }[action]
     )
       fail(409, "Case changed. Check the queue.");
-    if (action === "assign") {
+    if (action === "verify") {
+      await db.query(
+        "UPDATE incidents SET verified_by=$2,verified_at=now() WHERE id=$1",
+        [id, user.id],
+      );
+    } else if (action === "assign") {
       const { vehicle } = z.object({ vehicle: z.string().max(32) }).parse(body);
       const a = await db.query(
         "INSERT INTO assignments(incident,vehicle,dispatcher) SELECT $1,code,$2 FROM vehicles WHERE code=$3 AND on_duty FOR UPDATE",
@@ -242,9 +211,12 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
       );
     await db.query("UPDATE incidents SET status=$2 WHERE id=$1", [
       id,
-      { assign: "Assigned", acknowledge: "Acknowledged", close: "Closed" }[
-        action
-      ],
+      {
+        verify: "Verified",
+        assign: "Assigned",
+        acknowledge: "Acknowledged",
+        close: "Closed",
+      }[action],
     ]);
     return { id };
   });
@@ -257,12 +229,10 @@ app.use((err, req, res, _next) => {
   if (err instanceof z.ZodError || err.type === "entity.parse.failed")
     return res.status(400).json({ error: "Invalid fields" });
   log.warn({ code: err.code, status: err.status });
-  res
-    .status(err.status || 503)
-    .json({
-      error:
-        err.status && err.status !== 413 ? err.message : "Service unavailable",
-    });
+  res.status(err.status || 503).json({
+    error:
+      err.status && err.status !== 413 ? err.message : "Service unavailable",
+  });
 });
 server.listen(Number(process.env.API_PORT || 4000), "127.0.0.1", () => {
   log.info("API ready");

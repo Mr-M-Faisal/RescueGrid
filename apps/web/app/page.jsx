@@ -33,8 +33,8 @@ export default function Home() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild>
-              <a href="/login?role=citizen">
-                Report a test incident <ArrowRight size={18} />
+              <a href="/report">
+                Report as guest <ArrowRight size={18} />
               </a>
             </Button>
             <Button asChild variant="outline">
@@ -83,10 +83,10 @@ export default function Home() {
         <div className="eyebrow">How it works</div>
         <h2>Try a dispatch in three tabs</h2>
         <p>
-          Sign in as a citizen and submit a fictional collision. In another tab,
-          sign in as dispatcher to select RG-01. Open the driver dashboard in a
-          third tab to acknowledge the mission. Watch the status change in the
-          first tab.
+          Start a driver shift in one tab. Submit a test incident as a citizen
+          or guest in another. In the dispatcher tab, verify the pin and assign
+          RG-01. Acknowledge as driver and follow the status in the reporting
+          tab.
         </p>
       </section>
     </main>

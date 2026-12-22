@@ -2,7 +2,11 @@ import "dotenv/config";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({
+  channel: "msedge",
+  headless: true,
+  args: ["--enable-unsafe-swiftshader"],
+});
 const base = "http://127.0.0.1:3000";
 const dir = ".local/previews/";
 fs.mkdirSync(dir, { recursive: true });
@@ -60,23 +64,95 @@ try {
     const citizen = await login("citizen"),
       dispatcher = await login("dispatcher"),
       driver = await login("driver");
-    await citizen.getByText("Submit test report").click();
-    const receipt = citizen.getByText(/Test report #/);
-    await receipt.waitFor();
-    const ref = (await receipt.textContent()).match(/#\d+/)[0] + " ";
-    const row = (tab) => tab.locator("article").filter({ hasText: ref });
-    await row(dispatcher).getByText("Assign RG-01").click();
-    await row(driver).getByText("Acknowledge mission").click();
-    await row(citizen)
-      .getByText(/Acknowledged/)
+
+    if (await driver.getByText("Start shift").count())
+      await driver.getByText("Start shift").click();
+    await driver.getByText("Update position").waitFor();
+    await driver.locator("select").selectOption("D Ground");
+    await driver.getByText("Update position").click();
+    await dispatcher
+      .getByText("RG-01 · Available", { exact: true })
+      .first()
       .waitFor();
-    await citizen.screenshot({ path: dir + "citizen.png", fullPage: true });
-    await row(dispatcher)
-      .getByText(/End simulation/)
-      .click();
-    await row(citizen)
-      .getByText(/Closed/)
-      .waitFor();
+    await citizen.context().grantPermissions(["geolocation"], { origin: base });
+    await citizen
+      .context()
+      .setGeolocation({ latitude: 31.42, longitude: 73.08 });
+    await citizen.getByText("Use my GPS").click();
+    await citizen.getByText(/31.42000, 73.08000/).waitFor();
+    async function dispatch(reporter, guest) {
+      if (guest) {
+        await reporter.route(
+          "**/guest/reports",
+          async (route) => {
+            await route.fetch();
+            await route.abort();
+          },
+          { times: 1 },
+        );
+      }
+      await reporter.getByText("Submit test report").click();
+      if (guest) await reporter.getByText("Retry report").click();
+      const receipt = reporter.getByText(/Test report #/);
+      await receipt.waitFor();
+      const ref = (await receipt.textContent()).match(/#\d+/)[0] + " ";
+      if (guest) await reporter.getByText("Track incident").click();
+      const row = (tab) => tab.locator("article").filter({ hasText: ref });
+      await dispatcher
+        .locator(".queue button")
+        .filter({ hasText: ref })
+        .click();
+      await dispatcher.getByText("Verify report").click();
+      await dispatcher.getByText("Assign RG-01").waitFor();
+      await dispatcher.screenshot({ path: dir + "control.png" });
+      await dispatcher.getByText("Assign RG-01").click();
+      await row(driver).getByText("Acknowledge mission").click();
+      await (guest ? reporter : row(reporter))
+        .getByText(/Acknowledged/)
+        .waitFor();
+      if (!guest)
+        await reporter.screenshot({
+          path: dir + "citizen.png",
+          fullPage: true,
+        });
+      await dispatcher.getByText(/End simulation/).click();
+      await (guest ? reporter : row(reporter)).getByText(/Closed/).waitFor();
+    }
+    await dispatch(citizen, false);
+    await citizen.close();
+    await page.goto(base + "/report");
+    await page.locator(".maplibregl-canvas").waitFor();
+    await page.getByText("Load OSM streets").waitFor();
+    await page.context().grantPermissions([], { origin: base });
+    await page.getByText("Use my GPS").click();
+    await page.getByText(/Location unavailable|GPS unavailable/).waitFor();
+    if (process.argv.includes("--streets")) {
+      const tiles = page
+        .waitForResponse(
+          (r) =>
+            r.url().startsWith("https://tile.openstreetmap.org/") && r.ok(),
+          { timeout: 15000 },
+        )
+        .catch(() => null);
+      await page.getByText("Load OSM streets").click();
+      console.log("OSM tile fetched:", Boolean(await tiles));
+      if (await page.getByText("Local grid").count())
+        await page.getByText("Local grid").click();
+    }
+    await page
+      .locator(".maplibregl-canvas")
+      .click({ position: { x: 75, y: 130 } });
+
+    await page.locator('input[value="Manual pin"]').waitFor();
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    );
+    await page.screenshot({ path: dir + "guest.png", fullPage: true });
+    await dispatch(page, true);
+    await driver.getByText("End shift").click();
+    await dispatcher.getByText("RG-01 · Off duty").waitFor();
     await driver.goto(base + "/admin");
     await driver.getByText(/belongs to another role/).waitFor();
     assert.deepEqual(errors, []);

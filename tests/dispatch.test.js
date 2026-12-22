@@ -137,6 +137,44 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
     body.requestId = crypto.randomUUID();
     other = (await submit()).id;
   });
+  await t.test("Guest link privacy, verification and shift gates", async () => {
+    const key = crypto.randomUUID().replaceAll("-", "").repeat(2);
+    const guest = {
+      ...body,
+      key,
+      requestId: crypto.randomUUID(),
+      point: [73.1, 31.41],
+    };
+    await call(null, "/guest/reports", { ...guest, point: [0, 0] }, 400);
+    const receipt = await call(null, "/guest/reports", guest);
+    assert.deepEqual(await call(null, "/guest/reports", guest), receipt);
+    assert.deepEqual(await call(null, "/guest/track", { key }), receipt);
+    await call(null, "/guest/track", { key: "a".repeat(64) }, 404);
+    await call(null, "/guest/reports", { ...guest, key: "a".repeat(64) }, 409);
+    assert.equal((await dash("citizen")).incidents.length, 2);
+    await call("citizen", "/incidents/" + id + "/verify", {}, 403);
+    const reserve = () =>
+      call(
+        "dispatcher",
+        "/incidents/" + id + "/assign",
+        { vehicle: "RG-01" },
+        409,
+      );
+    await reserve();
+    for (const ref of [id, other, receipt.id])
+      await call("dispatcher", "/incidents/" + ref + "/verify", {});
+    assert.equal(
+      (await call(null, "/guest/track", { key })).status,
+      "Verified",
+    );
+    await reserve();
+    const pos = { point: [73.07, 31.42] };
+    await call("citizen", "/shift/start", pos, 403);
+    await call("driver", "/shift/start", pos);
+    await call("driver", "/shift/start", pos, 409);
+    await call("driver", "/shift/move", { point: [73.08, 31.43] });
+    assert.equal((await dash("dispatcher")).fleet[0].lng, 73.08);
+  });
   await t.test(
     "Two competing reservations and scoped acknowledgement",
     async () => {
@@ -153,6 +191,7 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
       const responses = await Promise.all([assign(id), assign(other)]);
       assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
       await pending;
+      await call("driver", "/shift/end", {}, 409);
       const missions = (await dash("driver")).incidents;
       assert.equal(missions.length, 1);
       id = missions[0].id;
@@ -179,6 +218,8 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
       assert.equal((await dash("driver")).incidents[0].status, "Acknowledged");
       await call("dispatcher", "/incidents/" + id + "/close", {});
       assert.equal((await dash("dispatcher")).fleet.length, 1);
+      await call("driver", "/shift/end", {});
+      assert.equal((await dash("dispatcher")).fleet[0].lng, null);
       await call("driver", "/logout", {}, 204);
       await call("driver", "/dashboard/driver", null, 401);
     },

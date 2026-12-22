@@ -48,7 +48,7 @@ async function database(seed) {
         );
         if (role === "driver" && result.rowCount)
           await db.query(
-            "INSERT INTO vehicles VALUES ('RG-01',$1,true) ON CONFLICT DO NOTHING",
+            "INSERT INTO vehicles VALUES ('RG-01',$1,false) ON CONFLICT DO NOTHING",
             [result.rows[0].id],
           );
       }
