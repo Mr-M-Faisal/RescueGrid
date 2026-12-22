@@ -1,4 +1,5 @@
 "use client";
+import { Registry, Eta } from "./allocation";
 import { Mission, Capacity, Inventory, Audit, Timeline } from "./mission";
 
 import { useState, useEffect, useRef } from "react";
@@ -50,9 +51,13 @@ export default function Workspace({ role }) {
     });
     socket.on("disconnect", () => connect(false));
     socket.on("refresh", load);
-    const interval = ["dispatcher", "driver", "hospital", "paramedic"].includes(
-      role,
-    )
+    const interval = [
+      "dispatcher",
+      "driver",
+      "hospital",
+      "paramedic",
+      "citizen",
+    ].includes(role)
       ? setInterval(load, 5000)
       : null;
     load();
@@ -100,7 +105,10 @@ export default function Workspace({ role }) {
           onSubmit={(e) => {
             e.preventDefault();
             act("/login", {
-              email: selected + "@rescuegrid.test",
+              email:
+                selected === "registered"
+                  ? e.currentTarget.account.value.trim().toLowerCase()
+                  : selected + "@rescuegrid.test",
               password: e.currentTarget.password.value,
             });
           }}
@@ -110,6 +118,7 @@ export default function Workspace({ role }) {
           <label>
             Demo account
             <select value={selected} onChange={(e) => select(e.target.value)}>
+              <option value="registered">Registered staff account</option>
               {Object.entries(roles).map(([k, v]) => (
                 <option value={k} key={k}>
                   {v}
@@ -117,6 +126,12 @@ export default function Workspace({ role }) {
               ))}
             </select>
           </label>
+          {selected === "registered" && (
+            <label>
+              Demo address
+              <input name="account" type="email" required />
+            </label>
+          )}
           <label>
             Demo password
             <input
@@ -160,7 +175,10 @@ export default function Workspace({ role }) {
             <Inventory hospitals={data.hospitals} />
           )}
           {role === "admin" ? (
-            <Audit entries={data.audit} />
+            <>
+              <Registry rows={data.registry} act={act} busy={busy} />
+              <Audit entries={data.audit} />
+            </>
           ) : (
             <>
               <h3 className="mt-8">Mission records</h3>
@@ -181,6 +199,7 @@ export default function Workspace({ role }) {
                         {new Date(i.created_at).toLocaleString()} · People
                         affected {i.casualties}
                       </p>
+                      <Eta item={i} />
                       <Timeline item={i} />
                     </div>
                     {["driver", "paramedic", "hospital"].includes(role) &&

@@ -1,0 +1,200 @@
+import { z } from "zod";
+import { pool, transaction, hash } from "./db.js";
+import { rank, summary, route } from "./routing.js";
+import { capabilities, areas } from "../../packages/contracts/index.js";
+const skills = z.array(z.enum(capabilities.skills)).min(1);
+const equipment = z.array(z.enum(capabilities.equipment));
+const base = z.enum(Object.keys(areas));
+const unit = z.object({
+  kind: z.literal("unit"),
+  code: z.string().regex(/^RG-[0-9]{2,5}$/),
+  skills,
+  equipment,
+});
+const facility = z.object({
+  kind: z.literal("hospital"),
+  name: z.string().trim().min(3).max(60),
+  base,
+});
+export const requirements = z
+  .array(z.enum([...capabilities.skills, ...capabilities.equipment]))
+  .max(6)
+  .default([]);
+export async function register(db, input) {
+  const data = z.discriminatedUnion("kind", [unit, facility]).parse(input);
+  const accounts = [];
+  async function account(role, tag) {
+    const email = role + "-" + tag + "@rescuegrid.test";
+    const {
+      rows: [user],
+    } = await db.query(
+      "INSERT INTO users(email,role,password_hash) VALUES($1,$2,$3) RETURNING id",
+      [email, role, await hash(process.env.DEMO_PASSWORD)],
+    );
+    accounts.push(email);
+    return user.id;
+  }
+  if (data.kind === "unit") {
+    const tag = data.code.toLowerCase();
+    await db.query(
+      "INSERT INTO vehicles(code,driver,paramedic,equipment,skills,on_duty) VALUES($1,$2,$3,$4,$5,false)",
+      [
+        data.code,
+        await account("driver", tag),
+        await account("paramedic", tag),
+        data.equipment,
+        data.skills,
+      ],
+    );
+  } else {
+    const {
+      rows: [h],
+    } = await db.query(
+      "INSERT INTO hospitals(name,location) VALUES($1,ST_SetSRID(ST_MakePoint($2,$3),4326)) RETURNING id",
+      [data.name, ...areas[data.base]],
+    );
+    await db.query("UPDATE hospitals SET manager=$2 WHERE id=$1", [
+      h.id,
+      await account("hospital", h.id),
+    ]);
+  }
+  return accounts;
+}
+export async function directory() {
+  return (
+    await pool.query(
+      `SELECT v.code name,d.email account,p.email crew,v.equipment,v.skills FROM vehicles v JOIN users d ON v.driver=d.id LEFT JOIN users p ON p.id=v.paramedic UNION ALL SELECT h.name,u.email,null,null,null FROM hospitals h JOIN users u ON h.manager=u.id ORDER BY name`,
+    )
+  ).rows;
+}
+async function scene(db, id) {
+  return (
+    await db.query(
+      `SELECT i.needs,ST_X(r.location::geometry) lng,ST_Y(r.location::geometry) lat FROM reports r JOIN incidents i ON r.incident=i.id WHERE i.id=$1`,
+      [id],
+    )
+  ).rows[0];
+}
+async function units(db, id) {
+  const incident = await scene(db, id);
+  if (!incident) return [];
+  const { rows } =
+    await db.query(`SELECT v.code name, EXISTS(SELECT FROM vehicles other WHERE other.code<>v.code AND other.on_duty AND other.located_at>clock_timestamp()-interval '30 seconds' AND ST_DWithin(v.position,other.position,2000) AND NOT EXISTS(SELECT FROM assignments WHERE vehicle=other.code AND released_at IS NULL)) nearby,v.skills,v.equipment,v.paramedic,v.on_duty,
+ ST_X(v.position::geometry) lng,ST_Y(v.position::geometry) lat,
+ v.located_at>clock_timestamp()-interval '30 seconds' fresh,
+ EXISTS(SELECT FROM assignments WHERE vehicle=v.code AND released_at IS NULL) busy FROM vehicles v ORDER BY v.code`);
+  return rank(
+    rows.map((v) => {
+      const blocked = [];
+      if (!v.on_duty) blocked.push("Off duty");
+      else if (!v.fresh) blocked.push("Stale location");
+      if (v.busy) blocked.push("Busy");
+      if (!v.paramedic) blocked.push("No paramedic");
+      for (const item of incident.needs)
+        if (![...v.skills, ...v.equipment].includes(item))
+          blocked.push("Missing " + item);
+      return { ...v, blocked };
+    }),
+    [incident.lng, incident.lat],
+    "unit",
+  );
+}
+export async function assign(db, id, user, body, fail) {
+  const { vehicle, reason } = z
+    .object({
+      vehicle: z.string(),
+      reason: z.string().trim().max(160).optional(),
+    })
+    .parse(body);
+  // Serialize fleet changes during the bounded local route comparison.
+  await db.query("SELECT code FROM vehicles ORDER BY code FOR UPDATE");
+  const rows = await units(db, id);
+  const chosen = rows.find((v) => v.name === vehicle);
+  if (!chosen || chosen.blocked.length)
+    fail(409, "Unit no longer eligible. Review the fleet.");
+  const best = rows[0]?.trip ? rows[0].name : null;
+  if (best !== vehicle && (!reason || reason.length < 4))
+    fail(409, "Explain the alternative or manual assignment.");
+  const decision = { best, reason: reason || null, candidates: summary(rows) };
+  const result = await db.query(
+    `INSERT INTO assignments(incident,vehicle,dispatcher,decision) SELECT $1,code,$2,$4 FROM vehicles WHERE code=$3 AND on_duty AND located_at>clock_timestamp()-interval '30 seconds'`,
+    [id, user.id, vehicle, decision],
+  );
+  if (!result.rowCount) fail(409, "Refresh the vehicle position");
+  return [
+    vehicle,
+    chosen.trip
+      ? Math.ceil(chosen.trip.seconds / 60) + " min by road"
+      : "ETA unavailable",
+    best ? "Fastest eligible " + best : "Manual dispatch",
+    reason,
+  ]
+    .filter(Boolean)
+    .join(" / ");
+}
+export async function destinations(db, id, resource) {
+  const origin = await scene(db, id);
+  const { rows } = await db.query(
+    `SELECT id,name,beds,icu,ventilators,updated_at>now()-interval '15 minutes' fresh,ST_X(location::geometry) lng,ST_Y(location::geometry) lat FROM hospitals`,
+  );
+  return rank(
+    rows.map((h) => ({
+      ...h,
+      blocked: !h.fresh
+        ? ["Confirm capacity"]
+        : !h[resource]
+          ? ["No capacity"]
+          : [],
+    })),
+    [origin.lng, origin.lat],
+    "hospital",
+  );
+}
+export async function arrival(id) {
+  const {
+    rows: [p],
+  } = await pool.query(
+    `SELECT ST_X(v.position::geometry) x,ST_Y(v.position::geometry) y,
+ ST_X((CASE WHEN i.status='Transporting' THEN h.location ELSE r.location END)::geometry) lng,
+ ST_Y((CASE WHEN i.status='Transporting' THEN h.location ELSE r.location END)::geometry) lat
+ FROM incidents i JOIN reports r ON r.incident=i.id JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle
+ LEFT JOIN referrals f ON f.incident=i.id AND f.status='Transporting' LEFT JOIN hospitals h ON h.id=f.hospital
+ WHERE i.id=$1 AND a.released_at IS NULL AND v.located_at>now()-interval '30 seconds'`,
+    [id],
+  );
+  return p ? route([p.x, p.y], [p.lng, p.lat]) : null;
+}
+export function allocation(app, { fail, io }) {
+  app.post("/registry", async ({ user, body }, res) => {
+    if (user.role !== "admin") fail(403, "Administrator required");
+    const accounts = await transaction(async (db) => {
+      const created = await register(db, body);
+      await db.query(
+        "INSERT INTO audit_log(actor,action,details) VALUES($1,'Registered simulation resource',$2)",
+        [user.id, { name: body.code || body.name }],
+      );
+      return created;
+    });
+    io.to(["audit", "dispatch", "coordination"]).emit("refresh");
+    res.json({ accounts });
+  });
+  app.get("/plans/:id", async ({ params, user, query }, res) => {
+    const id = z.coerce.number().int().positive().parse(params.id);
+    if (user.role === "dispatcher" && !query.resource)
+      return res.json(await units(pool, id));
+    if (!["dispatcher", "paramedic"].includes(user.role))
+      fail(403, "Access denied");
+    const allowed = await pool.query(
+      "SELECT FROM assignments a JOIN vehicles v ON a.vehicle=v.code WHERE a.incident=$1 AND a.released_at IS NULL AND ($2='dispatcher' OR v.paramedic=$3)",
+      [id, user.role, user.id],
+    );
+    if (!allowed.rowCount) fail(403, "Assigned crew only");
+    res.json(
+      await destinations(
+        pool,
+        id,
+        z.enum(["beds", "icu", "ventilators"]).parse(query.resource),
+      ),
+    );
+  });
+}

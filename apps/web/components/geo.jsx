@@ -117,7 +117,7 @@ const style = {
     },
   ],
 };
-export default function Geo({ pins = [], pick, focus }) {
+export default function Geo({ pins = [], pick, focus, line }) {
   const lastPositions = useRef(new Map());
   const root = useRef(null),
     click = useRef(null);
@@ -170,6 +170,32 @@ export default function Geo({ pins = [], pick, focus }) {
       map?.remove();
     };
   }, []);
+  useEffect(() => {
+    if (!view) return;
+    const map = view.map;
+    const data = {
+      type: "FeatureCollection",
+      features: line
+        ? [
+            {
+              type: "Feature",
+              properties: {},
+              geometry: { type: "LineString", coordinates: line },
+            },
+          ]
+        : [],
+    };
+    if (map.getSource("journey")) map.getSource("journey").setData(data);
+    else {
+      map.addSource("journey", { type: "geojson", data });
+      map.addLayer({
+        id: "journey",
+        type: "line",
+        source: "journey",
+        paint: { "line-color": "#365bce", "line-width": 5 },
+      });
+    }
+  }, [view, line]);
   useEffect(() => {
     if (view && x && y) view.map.easeTo({ center: [x, y], duration: 350 });
   }, [view, x, y]);
@@ -258,6 +284,14 @@ export default function Geo({ pins = [], pick, focus }) {
             </button>
           ))}
         </div>
+      )}
+      {line && (
+        <p>
+          OSRM driving route /{" "}
+          <a href="https://www.openstreetmap.org/copyright">
+            OpenStreetMap contributors (ODbL)
+          </a>
+        </p>
       )}
       <div className="mapFoot">
         <span>

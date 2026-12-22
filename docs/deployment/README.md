@@ -5,3 +5,11 @@ Start Docker Desktop with Linux containers. Compose maps loopback ports 5432 and
 Production builds compile the web app only. For later device tests, use a trusted HTTPS origin and proxy API and Socket.IO on it. Replace local demo sessions, restrict database grants, isolate scenarios and remove seed access before considering hosting. Plan GitHub Actions and CloudPulse monitoring later. No cloud resources or live messaging are required.
 
 Optional research work uses a workspace .venv and services/ai/requirements.txt when needed. No model or map downloads are part of setup.
+
+## Local routing
+
+Run npm.cmd run routing:setup with Linux containers and curl.exe. The ignored .local/routing directory holds city.osm, contracted graph files and the ready marker. The roads profile runs osrm/osrm-backend:v5.25.0 with the car profile, two processing threads, read-only graph mount and port 5050 on loopback. Container logging is disabled to keep coordinates out of access logs. The service is for trusted local exercises only.
+
+Road data copyright [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License. The fixed west, south, east and north bounds are 73.064, 31.401, 73.137 and 31.446. The setup script reuses this small extract. Larger deployments should obtain a regional provider extract. Do not use the map endpoint for bulk downloads.
+
+The [OSRM route API](https://project-osrm.org/docs/v5.24.0/api/) is queried locally with a 500 m snap limit and 1.5 second timeout. Snapped road distances omit off-road access. Disconnected roads, identical snapped points, stale samples and service failures can yield unavailable estimates. No hosted router fallback is configured. The optional street tile switch remains independent.

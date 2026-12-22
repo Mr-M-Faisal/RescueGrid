@@ -1,3 +1,4 @@
+import { allocation, arrival, assign, requirements } from "./allocation.js";
 import { coordinate, overview } from "./coordination.js";
 import express from "express";
 import { createServer } from "node:http";
@@ -117,6 +118,7 @@ app.use(async (req, res, next) => {
   req.user = await authenticate(req.token);
   next();
 });
+allocation(app, { fail, io });
 shifts(app, { fail, io });
 coordinate(app, { fail, io, change });
 app.post("/logout", async (req, res) => {
@@ -129,7 +131,7 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
   if (user.role !== params.role)
     fail(403, "This dashboard belongs to another role");
   const { rows } = await pool.query(
-    `SELECT i.id,i.status,i.created_at,r.category,
+    `SELECT i.id,i.status,i.needs,i.created_at,r.category,
  CASE WHEN $1!='hospital' THEN r.landmark END landmark,r.casualties,a.vehicle,
  CASE WHEN $1!='hospital' THEN ST_X(r.location::geometry) END lng,
  CASE WHEN $1!='hospital' THEN ST_Y(r.location::geometry) END lat,
@@ -150,6 +152,19 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
  OR ($1='paramedic' AND v.paramedic=$2) OR ($1='hospital' AND h.manager=$2 AND f.status NOT IN ('Declined','Expired'))
  ORDER BY i.id DESC`,
     [user.role, user.id],
+  );
+  await Promise.all(
+    rows.map(async (item) => {
+      if (
+        ["Assigned", "Acknowledged", "En route", "Transporting"].includes(
+          item.status,
+        )
+      ) {
+        const trip = await arrival(item.id);
+        item.eta = trip?.seconds ?? null;
+        if (["driver", "dispatcher"].includes(user.role)) item.route = trip;
+      }
+    }),
   );
   res.json({
     incidents: rows,
@@ -215,18 +230,14 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
         }[action]
     )
       fail(409, "Case changed. Check the queue.");
+    let detail = null;
     if (action === "verify") {
       await db.query(
-        "UPDATE incidents SET verified_by=$2,verified_at=now() WHERE id=$1",
-        [id, user.id],
+        "UPDATE incidents SET verified_by=$2,verified_at=now(),needs=$3 WHERE id=$1",
+        [id, user.id, requirements.parse(body?.needs)],
       );
     } else if (action === "assign") {
-      const { vehicle } = z.object({ vehicle: z.string().max(32) }).parse(body);
-      const a = await db.query(
-        "INSERT INTO assignments(incident,vehicle,dispatcher) SELECT $1,code,$2 FROM vehicles WHERE code=$3 AND on_duty AND located_at>clock_timestamp()-interval '30 seconds' FOR UPDATE",
-        [id, user.id, vehicle],
-      );
-      if (!a.rowCount) fail(409, "Unit unavailable");
+      detail = await assign(db, id, user, body, fail);
     } else if (action === "acknowledge") {
       const a = await db.query(
         "UPDATE assignments a SET acknowledged_at=now() FROM vehicles v WHERE a.incident=$1 AND a.vehicle=v.code AND v.driver=$2 AND a.released_at IS NULL",
@@ -242,14 +253,16 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
         acknowledge: "Acknowledged",
       }[action],
     ]);
-    return { id };
+    return { id, detail };
   });
 });
 app.use((err, req, res, _next) => {
   if (err.code === "23505")
     return res
       .status(409)
-      .json({ error: "Already reserved. Refresh the queue." });
+      .json({
+        error: "Resource already registered or reserved. Refresh and check.",
+      });
   if (err instanceof z.ZodError || err.type === "entity.parse.failed")
     return res.status(400).json({ error: "Invalid fields" });
   log.warn({ code: err.code, status: err.status });

@@ -17,6 +17,10 @@ Vehicles link to the demo paramedic and store only the latest shift location, so
 
 An accepted hold expires before transport if unused. During transport it remains reserved until receipt. After receipt the slot is occupied and staff explicitly update the free inventory when appropriate. Each referral covers one resource for one simulated transfer. Multi-casualty allocation remains planned.
 
+### Migration 004
+
+Vehicles carry equipment and skills. Hospital locations use PostGIS geography. Incidents store dispatcher requirements. Assignments store a JSON decision snapshot with selected alternative reason, recommendation and candidate times or exclusions. Referrals preserve the destination comparison. Neither snapshot includes route geometry or precise vehicle coordinates. Historical rows can lack snapshots.
+
 ### Proposed full relationship model
 
 The diagram includes future entities. Consult database/migrations for the exact installed schema. Join entities represent memberships or decisions with timestamps. All scenario-specific data will be partitioned by scenario before replay.

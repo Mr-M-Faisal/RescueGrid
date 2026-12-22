@@ -35,3 +35,11 @@ The old dispatcher close shortcut is removed. POST /missions/:id/:action advance
 POST /capacity takes free counts beds, icu and ventilators (0 to 999) and the current integer revision. Publishing replaces free counts. Exclude already held or occupied slots. Acceptance consumes one free resource and increments the revision. Counts need reconfirmation after 15 minutes. Pending referrals and pre-transport holds each expire after ten minutes. The API checks every five seconds, returning expired holds and reopening scene review. Receipt keeps the slot occupied until staff publish a new inventory.
 
 POST /shift/move accepts a simulated point, or point plus sampledAt (Unix milliseconds), accuracy (metres) and shift ID for a GPS update. The server rejects samples outside the active shift, older than 30 seconds, in the future or out of order. The current point is overwritten. Assignment always checks freshness in the database. Staff refresh on socket signals and every five seconds. Audit and incident history exclude driver coordinates. Citizen timelines omit staff notes and guest links expose status only.
+
+## Allocation
+
+- POST /registry is admin-only. Supply kind unit with code RG- plus 2 to 5 digits, skills and equipment arrays, or kind hospital with name and base landmark. The response lists generated demo addresses. See packages/contracts for allowed values.
+- POST /incidents/:id/verify accepts needs, an array of capability names. GET /plans/:id is dispatcher-only and returns ordered units with exclusions, capabilities, nearby backup indicator and optional trip in seconds, metres and longitude-latitude coordinates.
+- POST /incidents/:id/assign takes vehicle and optional reason (4 to 160 characters when overriding). A conflict requires review. No automatic assignment occurs.
+- GET /plans/:id?resource=icu lists destinations for dispatchers or the assigned paramedic. Other values are beds and ventilators. Referral creation checks capacity again.
+- Active dashboard and guest tracking responses include eta in seconds or null where unavailable. Citizen and guest responses omit route geometry. The admin dashboard includes registry entries.

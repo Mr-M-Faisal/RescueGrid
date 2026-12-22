@@ -9,11 +9,20 @@ Start Docker Desktop, wait for Linux containers to be ready and run the followin
 ```powershell
 Set-Location D:\Projects\RescueGrid
 npm.cmd run setup
+npm.cmd run routing:setup
 Get-Content .env | Select-String '^DEMO_PASSWORD='
 npm.cmd run dev
 ```
 
 Open [RescueGrid](http://127.0.0.1:3000) using the exact host shown. The [readiness endpoint](http://127.0.0.1:4000/health/ready) checks both stores. On subsequent runs just use npm.cmd run dev from this directory. Using npm.cmd also works when PowerShell blocks npm.ps1.
+
+## Routing and additional demo resources
+
+Run routing:setup once for local road times. It downloads a bounded central Faisalabad extract, prepares the OSRM driving graph on D and probes a route. Afterward dev starts the routing container automatically. Without a graph, dispatch requires a manual reason and routes remain unavailable. See [routing operations](docs/deployment/README.md).
+
+Sign in as admin to register ambulances with crew skills and equipment, or hospitals at simulated landmarks. Read the generated addresses in the registry. Choose **Registered staff account** at sign-in with that address and the local demo password. Each new ambulance gets a driver and paramedic. Each new facility gets its own manager.
+
+To compare units, start RG-01 at D Ground and RG-20 at Clock Tower using driver-rg-20@rescuegrid.test in a separate tab. Refresh both positions before assignment. Verify a report near Clock Tower with no requirements to compare times. Select monitor on another report to see RG-20 excluded. Use the reason field to choose a slower eligible unit. Publish free counts at both facilities to compare destinations. Travel times are fictional exercise estimates with no live traffic or response delay.
 
 ## Try an incident
 
@@ -36,13 +45,14 @@ All six roles have dedicated controls or read-only views. To install, use the do
 | npm.cmd run | Purpose |
 |---|---|
 | setup | Create missing .env, install locked local dependencies, wait for Compose, apply migrations and insert missing demo accounts |
+| routing:setup | Prepare the local road network and verify a positive OSRM route |
 | dev | Start or reuse infrastructure, migrate, seed and supervise the API and Next.js together |
 | dev:web | Next development server only on 3000 |
 | dev:api | Express only with watch on 4000. Requires running infrastructure and migrations |
 | infra:up | Create missing environment and wait for healthy PostgreSQL and Redis |
 | infra:down | Stop and remove this project's containers and network, retaining named volumes |
 | db:migrate | Apply only outstanding SQL files in name order |
-| db:seed | Migrate and insert demo identities and the initial driver unit without resetting saved cases |
+| db:seed | Migrate and insert demo identities and two units and hospitals without resetting saved cases |
 | test | Run isolated API integration tests against running Compose services |
 | lint | Check JavaScript and JSX with ESLint |
 | build | Compile production Next.js routes |

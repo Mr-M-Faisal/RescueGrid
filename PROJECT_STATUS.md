@@ -2,6 +2,14 @@
 
 ## Current milestone
 
+Milestone 4 adds local OSRM routing, road-time ranking and explanations, ETA updates, capability filtering, hospital recommendations, registration and audited overrides. Admin can provision additional simulation resources. Migration 004 adds requirements, capability lists, hospital points and decision snapshots. The local seed has two units and two fictional hospitals.
+
+The central Faisalabad OpenStreetMap extract has 31,420 nodes and 4,509 highway-tagged ways. Public Overpass attempts failed. A single bounded OSM map request succeeded. Route preparation and a repeated setup probe returned 508.9 seconds from Clock Tower to D Ground. Eight Node results passed with TEST_ROADS enabled. A fixture that assumed a single paramedic was corrected. Edge completed the two-unit exercise with hospital decline, acceptance, receipt and a separate no-transport case. Incident 14 preserved RG-20 as recommended, RG-01 as selected and the reason Retain central coverage. Incident 15 selected the recommended RG-01. Both closed.
+
+The road extract and graph stay in ignored local storage. Coverage is limited to the central demo area. No live traffic, full-city validation or physical phone test. The next milestone is duplicate review, multi-unit assignments and a repeatable scenario replay.
+
+## Previous milestone
+
 Milestone 3 implements live vehicle tracking and hospital coordination in the six-role simulation. The baseline is GitHub commit c703edc. The original PWA foundation is 5bdf2a4.
 
 ## Milestone 3
@@ -54,11 +62,11 @@ Local previews are under .local/previews and excluded from Git. The browser exer
 
 ## Limits and next work
 
-- Public reporting is simulated. Use synthetic coordinates. The default grid is illustrative. No live agencies, patient data, road routing, background dispatch or external notifications.
+- Public reporting is simulated. Use synthetic coordinates. The default grid is illustrative. No live agencies, patient data, background dispatch or external notifications.
 - A retry key survives in the open form only. Reconnection refreshes the current snapshot. Durable event replay, account provisioning, multi-organization permissions and session hardening remain open. Local credentials and plain HTTP loopback are for demonstration only.
 - Physical phone installation, HTTPS, Urdu, GPS interruptions, load tests and the research comparisons have not been verified. GPS tests use browser emulation. No background tracking is promised.
 - Limited RAM and C drive space make additional containers expensive. The npm cache is on D. Docker and Windows manage their own storage. ESLint 9.39.5 emitted an end-of-support warning. The current React lint plugin declares support through ESLint 9. Plan a compatible update.
-- Next milestone should add routing, vehicle capability checks, ETA estimates and field testing on two devices. The current system models one facility and one resource per transfer.
+- One transfer reserves one resource. Multi-unit incidents and field testing are pending.
 
 ## Project references
 

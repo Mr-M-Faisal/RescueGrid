@@ -15,3 +15,8 @@ export const areas = {
 export const categories = ["Road collision", "Medical emergency", "Injury"];
 
 export const bounds = [72.95, 31.3, 73.27, 31.56];
+
+export const capabilities = {
+  equipment: ["oxygen", "monitor", "extrication"],
+  skills: ["basic", "advanced", "rescue"],
+};

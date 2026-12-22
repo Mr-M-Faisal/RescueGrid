@@ -1,3 +1,5 @@
+import { directory, destinations } from "./allocation.js";
+import { summary } from "./routing.js";
 import { z } from "zod";
 import { pool, transaction } from "./db.js";
 
@@ -28,7 +30,7 @@ export async function overview(user) {
  FROM events e LEFT JOIN users u ON e.actor=u.id UNION ALL
  SELECT a.occurred_at,u.role,a.actor,a.action,a.details FROM audit_log a JOIN users u ON a.actor=u.id
  ) history ORDER BY occurred_at DESC LIMIT 100`);
-    return { audit: rows };
+    return { audit: rows, registry: await directory() };
   }
   if (!["dispatcher", "paramedic", "hospital"].includes(user.role)) return {};
   const { rows } = await pool.query(
@@ -93,13 +95,32 @@ export function coordinate(app, { io, fail, change }) {
             resource: resources,
           })
           .parse(body);
+        const choices = await destinations(db, id, data.resource);
+        const selected = choices.find((h) => h.id === data.hospital);
+        if (!selected || selected.blocked.length)
+          fail(409, "Confirm current free capacity at the destination");
+        const best = choices[0]?.trip ? choices[0].name : null;
         const result = await db.query(
-          `INSERT INTO referrals(incident,hospital,resource,requested_by,status,expires_at)
- SELECT $1,id,$2,$3,'Pending',now()+interval '10 minutes' FROM hospitals WHERE id=$4`,
-          [id, data.resource, user.id, data.hospital],
+          `INSERT INTO referrals(incident,hospital,resource,requested_by,status,expires_at,recommendation)
+ SELECT $1,id,$2,$3,'Pending',now()+interval '10 minutes',$5 FROM hospitals WHERE id=$4 AND updated_at>clock_timestamp()-interval '15 minutes' AND ${data.resource}>0`,
+          [
+            id,
+            data.resource,
+            user.id,
+            data.hospital,
+            { best, candidates: summary(choices) },
+          ],
         );
-        if (!result.rowCount) fail(404, "Hospital not found");
-        detail = "Requested " + data.resource + " at facility " + data.hospital;
+        if (!result.rowCount) fail(409, "Capacity changed");
+        detail =
+          "Requested " +
+          data.resource +
+          " at " +
+          selected.name +
+          " / " +
+          (selected.trip
+            ? Math.ceil(selected.trip.seconds / 60) + " min by road"
+            : "ETA unavailable");
       } else if (action === "noTransport") {
         detail = "No transport: " + reason.parse(body?.reason);
       } else if (action === "ready") {

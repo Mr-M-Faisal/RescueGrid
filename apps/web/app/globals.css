@@ -615,3 +615,47 @@ article h3 {
     width: 100%;
   }
 }
+
+.traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.traits legend {
+  font-weight: bold;
+}
+.traits label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--map);
+}
+.traits input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.candidate {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.candidate p {
+  font-size: 14px;
+  margin: 4px 0 10px;
+}
+.preview,
+.eta,
+.atlas a {
+  color: var(--accent);
+  font-weight: bold;
+}
+.atlas > p {
+  font-size: 13px;
+  padding: 7px 12px;
+  background: var(--paper);
+}

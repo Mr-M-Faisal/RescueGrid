@@ -44,7 +44,7 @@ try {
   await page.getByText("RescueGrid is offline").waitFor();
   await page.context().setOffline(false);
   console.log("Desktop, dark, mobile, offline and manifest passed");
-  async function login(role) {
+  async function login(role, address) {
     const tab = await browser.newPage({
       viewport:
         role === "dispatcher"
@@ -53,8 +53,9 @@ try {
     });
     tab.on("pageerror", (e) => errors.push(e.message));
     await tab.goto(base + "/login?role=" + role, { timeout: 90000 });
-    await tab.locator("select").selectOption(role);
-    await tab.locator("input").fill(process.env.DEMO_PASSWORD);
+    await tab.locator("select").selectOption(address ? "registered" : role);
+    if (address) await tab.locator("[name=account]").fill(address);
+    await tab.locator("input[type=password]").fill(process.env.DEMO_PASSWORD);
     await tab.getByText("Open dashboard").click();
     await tab.waitForURL(base + "/" + role);
     await tab.getByText(/Live updates/).waitFor();
@@ -105,6 +106,15 @@ try {
     await dispatcher.waitForTimeout(1000);
     assert.ok(Math.abs((await marker.boundingBox()).x - start) > 10);
     await driver.getByText("Stop sharing").click();
+    const backup = process.env.TEST_ROADS
+      ? await login("driver", "driver-rg-20@rescuegrid.test")
+      : null;
+    if (backup) {
+      await backup.locator(".duty").waitFor();
+      if (await backup.getByText("Start shift").count())
+        await backup.getByText("Start shift").click();
+      await backup.getByText("Update position").waitFor();
+    }
     async function dispatch(reporter, guest) {
       if (guest) {
         await reporter.route(
@@ -127,11 +137,41 @@ try {
         .locator(".queue button")
         .filter({ hasText: ref })
         .click();
+      if (!guest && backup) await backup.getByText("Update position").click();
+      if (guest) await dispatcher.getByLabel("monitor").check();
       await dispatcher.getByText("Verify report").click();
       await driver.getByText("Update position").click();
-      await dispatcher.getByText("Assign RG-01").waitFor();
-      await dispatcher.screenshot({ path: dir + "control.png" });
-      await dispatcher.getByText("Assign RG-01").click();
+      if (backup && !guest) {
+        await dispatcher.getByText("Assign RG-20").waitFor();
+        await dispatcher
+          .getByText("OSRM driving route", { exact: false })
+          .waitFor();
+        assert.ok(await dispatcher.getByText("Override RG-01").isDisabled());
+        await dispatcher
+          .getByLabel("Override or manual reason")
+          .fill("Retain central coverage");
+        await dispatcher.getByText("Show route").last().click();
+        await dispatcher.locator(".control").scrollIntoViewIfNeeded();
+        await dispatcher.screenshot({
+          path: dir + "allocation.png",
+          fullPage: true,
+        });
+        await dispatcher.getByText("Override RG-01").click();
+      } else {
+        const button = dispatcher.getByRole("button", {
+          name: /^(Assign|Override) RG-01/,
+        });
+        await button.waitFor();
+        if ((await button.textContent()).includes("Override"))
+          await dispatcher
+            .getByLabel("Override or manual reason")
+            .fill("Manual simulation");
+        await dispatcher.screenshot({
+          path: dir + "control.png",
+          fullPage: true,
+        });
+        await button.click();
+      }
       await row(driver).getByText("Acknowledge mission").click();
       await (guest ? reporter : row(reporter).locator(".eyebrow"))
         .getByText(/Acknowledged/)
@@ -175,6 +215,11 @@ try {
         .waitFor();
     }
     await dispatch(citizen, false);
+    if (backup) {
+      await backup.getByText("End shift").click();
+      await backup.getByText("Start shift").waitFor();
+      await backup.close();
+    }
     await citizen.close();
     await hospital.close();
     await page.goto(base + "/report");

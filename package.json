@@ -6,12 +6,13 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "routing:setup": "node scripts/routing.js",
     "setup": "node scripts/manage.js setup",
     "dev": "node scripts/manage.js dev",
     "dev:web": "next dev apps/web --webpack -H 127.0.0.1",
     "dev:api": "node --watch apps/api/index.js",
     "infra:up": "node scripts/manage.js up",
-    "infra:down": "docker compose down",
+    "infra:down": "docker compose --profile roads down",
     "db:migrate": "node scripts/manage.js migrate",
     "db:seed": "node scripts/manage.js seed",
     "test": "node --test tests/*.test.js",

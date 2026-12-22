@@ -39,6 +39,7 @@ async function database(seed) {
         await db.query("INSERT INTO migrations VALUES ($1)", [name]);
       }
       if (!seed) return;
+      const { register } = await import("../apps/api/allocation.js");
       if (!process.env.DEMO_PASSWORD) throw Error("Set DEMO_PASSWORD in .env");
       for (const role of Object.keys(roles)) {
         const email = role + "@rescuegrid.test";
@@ -58,6 +59,25 @@ async function database(seed) {
       await db.query(
         "INSERT INTO hospitals(name,manager) SELECT 'Canal Simulation Hospital',id FROM users WHERE email='hospital@rescuegrid.test' AND role='hospital' ON CONFLICT DO NOTHING",
       );
+      if (!(await db.query("SELECT FROM vehicles WHERE code='RG-20'")).rowCount)
+        await register(db, {
+          kind: "unit",
+          code: "RG-20",
+          equipment: ["oxygen", "extrication"],
+          skills: ["basic", "rescue"],
+        });
+      if (
+        !(
+          await db.query(
+            "SELECT FROM hospitals WHERE name='University Simulation Hospital'",
+          )
+        ).rowCount
+      )
+        await register(db, {
+          kind: "hospital",
+          name: "University Simulation Hospital",
+          base: "University Road",
+        });
     });
   } finally {
     await pool.end();
@@ -70,7 +90,12 @@ if (mode === "stop" || mode === "dev") {
     socket.on("error", () => console.log("No running RescueGrid supervisor"));
   } else {
     initialize();
-    docker("up", "-d", "--wait");
+    docker(
+      ...(fs.existsSync(".local/routing/ready") ? ["--profile", "roads"] : []),
+      "up",
+      "-d",
+      "--wait",
+    );
     await database(true);
     const children = [];
     const control = net.createServer((socket) =>
@@ -121,6 +146,12 @@ if (mode === "stop" || mode === "dev") {
     execFileSync(process.execPath, [process.env.npm_execpath, "install"], {
       stdio: "inherit",
     });
-  if (["setup", "up"].includes(mode)) docker("up", "-d", "--wait");
+  if (["setup", "up"].includes(mode))
+    docker(
+      ...(fs.existsSync(".local/routing/ready") ? ["--profile", "roads"] : []),
+      "up",
+      "-d",
+      "--wait",
+    );
   if (mode !== "up") await database(mode !== "migrate");
 }

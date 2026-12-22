@@ -199,7 +199,7 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
             authorization: "Bearer " + tokens.dispatcher,
             "content-type": "application/json",
           },
-          body: JSON.stringify({ vehicle: "RG-01" }),
+          body: JSON.stringify({ vehicle: "RG-01", reason: "Test assignment" }),
         });
       const pending = update(1);
       const responses = await Promise.all([assign(id), assign(other)]);
@@ -286,7 +286,7 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
         ),
       );
       assert.equal((await hospital()).icu, 0);
-      assert.equal((await dash("dispatcher")).fleet.length, 1);
+      assert.equal((await dash("dispatcher")).fleet.length, 2);
       await call("driver", "/shift/end", {});
       assert.equal((await dash("dispatcher")).fleet[0].lng, null);
       await call("driver", "/logout", {}, 204);
@@ -332,7 +332,7 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
         );
         const referral = (
           await alternate.query(
-            "INSERT INTO referrals(incident,hospital,resource,requested_by,status,expires_at) SELECT $1,$2,'beds',id,'Pending',now()+interval '10 minutes' FROM users WHERE role='paramedic' RETURNING id",
+            "INSERT INTO referrals(incident,hospital,resource,requested_by,status,expires_at) SELECT $1,$2,'beds',id,'Pending',now()+interval '10 minutes' FROM users WHERE email='paramedic@rescuegrid.test' RETURNING id",
             [incident, manager.id],
           )
         ).rows[0].id;
@@ -352,6 +352,96 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
       );
       assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
       assert.equal((await dash("hospital")).hospitals[0].beds, 0);
+    },
+  );
+
+  await t.test(
+    "Registry, filtering, OSRM ranking, override audit and destinations",
+    async () => {
+      const registration = {
+        kind: "unit",
+        code: "RG-30",
+        equipment: ["extrication"],
+        skills: ["rescue"],
+      };
+      await call("citizen", "/registry", registration, 403);
+      const { accounts } = await call("admin", "/registry", registration);
+      await call("admin", "/registry", registration, 409);
+      const result = await call("admin", "/registry", {
+        kind: "hospital",
+        name: "Test North",
+        base: "Clock Tower",
+      });
+      const sign = async (email) =>
+        (await call(null, "/login", { email, password: env.DEMO_PASSWORD }))
+          .token;
+      tokens.extra = await sign(accounts[0]);
+      tokens.crew = await sign(accounts[1]);
+      tokens.north = await sign(result.accounts[0]);
+      tokens.backup = await sign("driver-rg-20@rescuegrid.test");
+      const north = (await call("north", "/dashboard/hospital")).hospitals[0];
+      await call("north", "/capacity", {
+        beds: 2,
+        icu: 2,
+        ventilators: 0,
+        revision: north.revision,
+      });
+      await call("extra", "/shift/start", { point: [73.079, 31.418] });
+      await call("backup", "/shift/start", { point: [73.11, 31.407] });
+      const report = async (needs) => {
+        const { id } = await call("citizen", "/reports", {
+          ...body,
+          requestId: crypto.randomUUID(),
+          point: [73.13, 31.43],
+        });
+        await call("dispatcher", "/incidents/" + id + "/verify", { needs });
+        return id;
+      };
+      const restricted = await report(["monitor", "advanced"]);
+      const filtered = await call("dispatcher", "/plans/" + restricted);
+      assert.ok(
+        filtered
+          .find((v) => v.name === "RG-30")
+          .blocked.includes("Missing monitor"),
+      );
+      await call(
+        "dispatcher",
+        "/incidents/" + restricted + "/assign",
+        { vehicle: "RG-30", reason: "Cannot bypass" },
+        409,
+      );
+      const ref = await report(["rescue", "extrication"]);
+      const plan = await call("dispatcher", "/plans/" + ref);
+      assert.equal(plan.filter((v) => !v.blocked.length).length, 2);
+      if (process.env.TEST_ROADS) {
+        assert.ok(
+          plan[0].trip.seconds > 0 &&
+            plan[0].trip.seconds <= plan[1].trip.seconds,
+        );
+        assert.ok(plan[0].trip.line.length > 1);
+      }
+      const vehicle = plan[1].name;
+      const endpoint = "/incidents/" + ref + "/assign";
+      await call("dispatcher", endpoint, { vehicle }, 409);
+      await call("dispatcher", endpoint, {
+        vehicle,
+        reason: "Preserve local coverage",
+      });
+      const decision = (
+        await alternate.query(
+          "SELECT decision FROM assignments WHERE incident=$1",
+          [ref],
+        )
+      ).rows[0].decision;
+      assert.equal(decision.reason, "Preserve local coverage");
+      await call("citizen", "/plans/" + ref, null, 403);
+      const options = await call(
+        "dispatcher",
+        "/plans/" + ref + "?resource=icu",
+      );
+      assert.equal(options[0].name, "Test North");
+      if (process.env.TEST_ROADS) assert.ok(options[0].trip.seconds > 0);
+      assert.ok(options.slice(1).every((h) => h.blocked.length));
     },
   );
 });

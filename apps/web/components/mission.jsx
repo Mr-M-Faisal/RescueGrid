@@ -1,3 +1,4 @@
+import { Travel, usePlan } from "./allocation";
 import { useState, useEffect } from "react";
 import { Button } from "./ui/button";
 import { api } from "../lib/api";
@@ -212,6 +213,11 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
   const [hospital, select] = useState(hospitals?.[0]?.id),
     [resource, pick] = useState("beds");
   const [note, type] = useState("");
+  const options = usePlan(
+    role === "paramedic" && i.status === "At scene" ? i.id : null,
+    resource,
+    hospitals,
+  );
   const step = driverSteps[i.status];
   const h = hospitals?.find((row) => row.id === hospital);
   function run(action, data = {}) {
@@ -235,6 +241,27 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
       )}
       {role === "paramedic" && i.status === "At scene" && (
         <>
+          <h3>Scene to hospital</h3>
+          {options?.map((row, n) => (
+            <div key={row.id} className="candidate">
+              <strong>{row.name}</strong>
+              <p>
+                {row.blocked.length ? (
+                  row.blocked.join(", ")
+                ) : (
+                  <>
+                    {n === 0 && row.trip ? "Recommended / " : ""}
+                    <Travel trip={row.trip} />
+                  </>
+                )}
+              </p>
+              {!row.blocked.length && (
+                <Button variant="outline" onClick={() => select(row.id)}>
+                  Select {row.name}
+                </Button>
+              )}
+            </div>
+          ))}
           <label>
             Destination
             <select
@@ -259,7 +286,7 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
             </select>
           </label>
           <Button
-            disabled={busy || !h}
+            disabled={busy || !h?.fresh || !h[resource]}
             onClick={() => run("refer", { hospital, resource })}
           >
             Request referral

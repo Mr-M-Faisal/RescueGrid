@@ -1,5 +1,13 @@
 name: rescuegrid
 services:
+  routing:
+    profiles: ["roads"]
+    image: osrm/osrm-backend:v5.25.0
+    ports: ["127.0.0.1:5050:5000"]
+    volumes: ["./.local/routing:/data:ro"]
+    command: ["osrm-routed", "--algorithm", "ch", "--threads", "2", "--verbosity", "WARNING", "/data/city.osrm"]
+    logging:
+      driver: "none"
   db:
     image: postgis/postgis:16-3.5-alpine
     environment:

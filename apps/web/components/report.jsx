@@ -1,4 +1,5 @@
 "use client";
+import { Eta } from "./allocation";
 import { useState, useEffect, useRef } from "react";
 import { areas, categories } from "../../../packages/contracts";
 import { Button } from "./ui/button";
@@ -213,6 +214,7 @@ export function Tracking() {
             error || "Checking…"
           )}
         </div>
+        {data && <Eta item={data} />}
         <p>Updates every three seconds. No real help is being dispatched.</p>
       </section>
     </main>

@@ -10,25 +10,25 @@ flowchart LR
   A --> R[(Redis sessions)]
   S[Python simulator] -. scenarios .-> A
   A -. forecasts and OR-Tools .-> F[FastAPI]
-  A -. road time .-> O[OSRM]
+  A -->|local driving time| O[OSRM]
   P -->|optional street tiles| M[MapLibre and OpenStreetMap]
   A -. outbox .-> Q[BullMQ and test inbox]
   A -. sample media .-> B[MinIO or S3]
 ```
 
-Solid lines are implemented. One browser application uses two local ports. Future HTTPS deployment will proxy both services on one origin. The public hero uses original SVG geometry. Operational maps use a local simulated MapLibre grid with optional attributed OSM street tiles. Routing is deferred. Tailwind, JavaScript shadcn conventions, Lucide and Motion share the same theme variables.
+Solid lines are implemented. One browser application uses two local ports. Future HTTPS deployment will proxy both services on one origin. The public hero uses original SVG geometry. Operational maps use a local simulated MapLibre grid with optional attributed OSM street tiles. Route geometry comes from local OSRM. Tailwind, JavaScript shadcn conventions, Lucide and Motion share the same theme variables.
 
 ### Permissions
 
 | Route | Read scope | Allowed now | Planned authority |
 |---|---|---|---|
 | /citizen | Own reports | Submit and track | Citizen-only registration |
-| /report and /track | One guest link | Submit and read status | Arrival estimate |
-| /dispatcher | Single demo area | Verify, assign fresh units and monitor timelines | Override with reason, escalate and review duplicates |
+| /report and /track | One guest link | Submit, status and approximate travel time | Private notifications |
+| /dispatcher | Single demo area | Verify requirements, rank, override with reason and assign | Escalate and review duplicates |
 | /driver | Own vehicle missions | Shift, foreground GPS, simulation, mission transitions and release | Breakdown escalation |
 | /paramedic | Linked ambulance | Referrals, no transport and simulated handover | Multiple crews |
 | /hospital | Managed facility | Publish capacity, decide referrals, confirm receipt | Multiple facilities |
-| /admin | Operational history | Read latest audit entries | Organizations, staff, roles, fleets and exercises with audit |
+| /admin | Operational history | Register units and hospitals, read audit | Organizations and exercises |
 
 API sessions authorize one role. The URL selects a view only. Add organization and area checks before adding another organization. Staff provisioning will be administrative.
 
@@ -78,3 +78,11 @@ stateDiagram-v2
 ```
 
 Track mission state per vehicle in multi-unit cases. Preserve original witness reports. GPS updates require consent and an active shift. Reject out-of-order positions, flag stale after 30 seconds and exclude stale units. Never promise background GPS.
+
+### Dispatch decisions
+
+The dispatcher specifies exercise requirements at verification. Exclude unavailable, stale or unstaffed units and those missing any requested equipment or skill. Rank remaining units by road seconds to the incident and break ties by code. Show the presence of another idle, fresh unit within 2 km of the candidate as a straight-line coverage indicator. This indicator does not change the ordering.
+
+The API locks the fleet in code order during confirmation and recomputes the comparison. Choosing a different unit or proceeding without a road estimate requires a reason. A reason cannot bypass exclusions. This small-fleet lock strategy trades throughput for consistency and should be revisited before load testing.
+
+Paramedics compare scene-to-facility routes for the requested resource. Only facilities with positive, fresh capacity qualify. The hospital makes the final reservation decision. Live ETAs use the most recent fresh unit position and switch to the accepted hospital during transport.

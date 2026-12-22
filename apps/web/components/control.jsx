@@ -1,3 +1,4 @@
+import { Choices, Options, usePlan, Eta } from "./allocation";
 import { Timeline, Tracker } from "./mission";
 import { useState } from "react";
 import Geo from "./geo";
@@ -54,6 +55,14 @@ export function Control({ data, act, busy }) {
   const [selected, choose] = useState(null);
   const queue = data.incidents.filter((i) => i.status !== "Closed");
   const current = queue.find((i) => i.id === selected) || queue[0];
+  const plan = usePlan(
+    current?.status === "Verified" ? current.id : null,
+    null,
+    data,
+  );
+  const [shown, preview] = useState(null);
+  const trip =
+    current?.route ?? (plan?.find((v) => v.name === shown) || plan?.[0])?.trip;
   const ready = data.fleet.filter((v) => v.state === "Available");
   const pins = [
     ...queue.map((i) => ({
@@ -97,7 +106,11 @@ export function Control({ data, act, busy }) {
       </div>
       <div className="control">
         <div>
-          <Geo pins={pins} focus={current && [current.lng, current.lat]} />
+          <Geo
+            line={trip?.line}
+            pins={pins}
+            focus={current && [current.lng, current.lat]}
+          />
           <div className="panel">
             <h3>Ambulance fleet</h3>
             {data.fleet.map((v) => (
@@ -148,25 +161,30 @@ export function Control({ data, act, busy }) {
                     <p>
                       Review the location and report details before confirming.
                     </p>
-                    <Button disabled={busy} onClick={() => change("verify")}>
-                      Verify report
-                    </Button>
+                    <form
+                      key={current.id}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        change("verify", {
+                          needs: new FormData(e.currentTarget).getAll("needs"),
+                        });
+                      }}
+                    >
+                      <Options verify />
+                      <Button disabled={busy}>Verify report</Button>
+                    </form>
                   </>
                 )}
-                {current.status === "Verified" &&
-                  (ready.length ? (
-                    ready.map((v) => (
-                      <Button
-                        key={v.code}
-                        disabled={busy}
-                        onClick={() => change("assign", { vehicle: v.code })}
-                      >
-                        Assign {v.code}
-                      </Button>
-                    ))
-                  ) : (
-                    <p>Waiting for an available ambulance</p>
-                  ))}
+                {current.status === "Verified" && (
+                  <Choices
+                    key={current.id}
+                    rows={plan}
+                    change={change}
+                    busy={busy}
+                    preview={preview}
+                  />
+                )}
+                <Eta item={current} />
                 {current.status === "Assigned" && (
                   <p>Awaiting acknowledgement from {current.vehicle}</p>
                 )}
