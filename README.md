@@ -54,6 +54,17 @@ Run local routing and train a saved forecast first. Open **Coverage and standby 
 5. As driver, decline the request or confirm simulated arrival. Emergency assignment takes priority. With multiple verified missions the dispatcher can also preview a joint match and confirm each assignment. Refresh after each decision.
 6. As admin, choose **Compare four policies**. Allow four or more enabled sites. Both roles can open saved studies, inspect paired results and compare six-minute coverage by zone. The [study protocol and results](docs/research/README.md) describe the trade-offs.
 
+## Generate a report
+
+Open **Analytics and reports** as a dispatcher or admin. Choose an inclusive date range in Pakistan time, a reporting zone, category or status. Leave the filters empty to include all original cases. Select a saved research study to include paired disruption results. Without a study the report includes the latest forecast errors if available.
+
+1. Choose **Generate report**. The snapshot records one case per original incident, regardless of witness count or number of ambulances. Inspect queue length, response times and daily totals.
+2. Open **Case history**, **Ambulances** or **Hospitals** for the selected cases. An unavailable observation appears as a dash.
+3. Open **Disruptions**, **Zone coverage** and **Paired runs** for the four-policy study. Research inputs remain independent of the case filters.
+4. Download the PDF or Excel workbook. **My saved reports** reopens your last 100 snapshots. Changing filters leaves the displayed results intact until you generate a new report.
+
+Run npm.cmd run setup on an existing checkout to apply migration 008 and install the local export libraries. Generating a new report from an existing study needs no external data service. Keep downloads private and out of Git.
+
 ## Try an incident
 
 Use separate tabs for each role. Select the role at sign-in and enter only the value after DEMO_PASSWORD=. The sign-in form supplies the address automatically. The six addresses use citizen, dispatcher, driver, paramedic, hospital or admin followed by @rescuegrid.test. Do not publish this file or share the password. Seed reruns leave existing hashes untouched.

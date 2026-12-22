@@ -27,3 +27,21 @@ export const demandWindow = {
   validationHours: 2 * 7 * 24,
   testHours: 7 * 24,
 };
+
+export const reportStatuses = [
+  "Reported",
+  "Verified",
+  "Assigned",
+  "Acknowledged",
+  "En route",
+  "At scene",
+  "Referral pending",
+  "Accepted",
+  "Transporting",
+  "At hospital",
+  "Handover pending",
+  "Completed",
+  "Closed",
+  "Response in progress",
+];
+export const reportConditions = ["Baseline", "Surge", "Closure", "Outage"];

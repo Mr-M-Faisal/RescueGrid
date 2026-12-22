@@ -13,6 +13,9 @@ flowchart LR
   E -->|Saved replay via API| DB
   A -->|Seed and zone count| W[Local Python forecasting worker]
   W -->|Validated hourly series and scores| A
+  A -->|Filtered snapshot| T[Owner-only reports]
+  T -->|Frozen tables| X[PDFKit and ExcelJS]
+  X -->|Authenticated download via Express| P
   A -->|Approved sites and zone times| K[Exact standby search and joint matching]
   K -->|Preview and gaps| A
   A -->|Confirmed requests| V[Driver dashboard]
@@ -33,11 +36,11 @@ Solid lines are implemented. One browser application uses two local ports. Futur
 |---|---|---|---|
 | /citizen | Own reports | Submit and track | Citizen-only registration |
 | /report and /track | One guest link | Submit, status and approximate travel time | Private notifications |
-| /dispatcher | Single demo area | Review duplicates, verify, assign each casualty, replay exercises, inspect forecasts, review coverage and confirm moves | Escalate |
+| /dispatcher | Single demo area | Review duplicates, verify, assign each casualty, replay exercises, inspect forecasts, review coverage, confirm moves and export reports | Escalate |
 | /driver | Own vehicle missions | Shift, foreground GPS, simulation, mission transitions, standby decisions and release | Breakdown escalation |
 | /paramedic | Linked ambulance | Referrals, no transport and simulated handover | Multiple crews |
 | /hospital | Managed facility | Publish capacity, decide referrals, confirm receipt | Multiple facilities |
-| /admin | Operational history | Register units and hospitals, read audit, replay exercises, train demand models, manage sites and run policy studies | Organizations |
+| /admin | Operational history | Register units and hospitals, read audit, replay exercises, train demand models, manage sites, run studies and export reports | Organizations |
 
 API sessions authorize one role. The URL selects a view only. Add organization and area checks before adding another organization. Staff provisioning will be administrative.
 

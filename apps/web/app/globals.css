@@ -874,3 +874,128 @@ article h3 {
 .demand .errorsTable {
   max-width: 100%;
 }
+
+.reports {
+  margin: 18px 0;
+  min-width: 0;
+}
+.reports summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: bold;
+}
+.reports .eyebrow,
+.reports h3,
+.reports p,
+.reportData,
+.reportBars {
+  margin-top: 16px;
+}
+.reports .eyebrow {
+  gap: 8px;
+}
+.reportActions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.reportData {
+  border-top: 1px solid var(--line);
+}
+.reportKPIs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.reportKPIs > div {
+  background: var(--map);
+  font-size: 14px;
+  padding: 16px;
+  border-radius: 12px;
+}
+.reportKPIs strong {
+  display: block;
+  color: var(--accent);
+  font-size: 26px;
+}
+.reportBars {
+  padding: 0 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.reportBars > div {
+  display: grid;
+  grid-template-columns: minmax(94px, 1fr) 3fr minmax(76px, auto);
+  align-items: center;
+  gap: 9px;
+  margin-top: 12px;
+  font-size: 14px;
+}
+.reportBars span {
+  overflow-wrap: anywhere;
+}
+.reportBars b {
+  text-align: end;
+}
+.reportBars > div > div {
+  background: var(--map);
+  border-radius: 8px;
+}
+.reportBars i {
+  display: block;
+  background: var(--accent);
+  height: 11px;
+  border-radius: 8px;
+}
+.reports .comparison {
+  table-layout: auto;
+  min-width: 650px;
+}
+.reports th,
+.reports td {
+  white-space: nowrap;
+  text-align: end;
+}
+.reports th:first-child,
+.reports td:first-child {
+  text-align: start;
+}
+.reports tbody tr:nth-child(even) {
+  background: var(--map);
+}
+.reports .errorsTable {
+  max-width: 100%;
+  max-height: 560px;
+}
+.reports .comparison th {
+  position: sticky;
+  top: 0;
+}
+@media (max-width: 700px) {
+  .reports {
+    padding: 14px;
+  }
+  .reports .fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .reportKPIs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reportKPIs > div {
+    padding: 10px;
+    overflow-wrap: anywhere;
+  }
+  .reportKPIs strong {
+    font-size: 21px;
+  }
+  .reportBars {
+    padding: 0 8px 10px;
+  }
+  .reportActions button {
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+}

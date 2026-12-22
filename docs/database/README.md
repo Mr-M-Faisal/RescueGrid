@@ -123,3 +123,15 @@ erDiagram
   DEMAND_RUNS ||--o{ POLICY_STUDIES : weights
   USERS ||--o{ POLICY_STUDIES : initiates
 ```
+
+### Migration 008
+
+analytics_reports stores an owner ID, request UUID, timestamp, normalized filters and ordered JSONB tables. A unique owner and request pair prevents duplicate saves. An owner and ID index supports history. Partial root-period and referral indexes support filtering. The service reads the operational tables under repeatable read and saves the snapshot and audit event together. A concurrent retry can recover the committed row after a uniqueness conflict.
+
+```mermaid
+erDiagram
+  USERS ||--o{ ANALYTICS_REPORTS : owns
+  USERS ||--o{ AUDIT_LOG : generates
+```
+
+Zone assignment uses nearest-site PostGIS geography distance. Reports omit precise positions, user identities, witness links, tracking secrets, free-text reasons and handover references. Download bytes are generated in memory and do not enter database storage. Saved historical values persist independently of later status changes.

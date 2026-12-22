@@ -70,3 +70,19 @@ Admin and dispatcher can GET /standby for the registry and 50 most recent study 
 | /standby/study | Admin | forecast ID and requestId UUID. Requires at least four active sites. Saves the comparison and an audit record. |
 
 Joint matches use the existing incident assignment endpoint. Confirmation repeats duty, freshness, capability and availability checks. A coverage-based selection records the forecast reference in the reason. Missing travel matrices return 503. The driver and dispatcher fleet views include standby_id and standby. Socket invalidations follow commit.
+
+## M11 reports
+
+Admin and dispatcher sessions can generate snapshots. Each user can read and export only their own reports.
+
+| Method and path | Behavior |
+|---|---|
+| GET /analytics | Latest 100 owned summaries, zone names and up to 100 available study choices |
+| POST /analytics | JSON with a UUID requestId and a filters object. Returns id, created_at, filters and snapshot. |
+| GET /analytics/:id | Reopen the same tables by ID |
+| GET /analytics/:id?format=pdf | Download the saved report as a PDF attachment |
+| GET /analytics/:id?format=xlsx | Download the saved report as an Excel workbook |
+
+Optional filters include from and to as YYYY-MM-DD from 2000 onward, zone as a simulation site name, category, status and study as a positive integer ID. Dates are inclusive in PKT. The filter schema rejects unknown fields, reversed dates and unsupported values. Matching retries return the same snapshot. Reusing the UUID with different filters returns 409. An unknown or inaccessible report returns 404.
+
+Each snapshot contains named tables with columns and rows. Null denotes unavailable measurements. Forecast errors appear when a forecast exists. Selecting a study uses its linked forecast and adds scenario metrics, zone coverage and paired seed rows. Report generation and exports write audit events. Responses use no-store and require a bearer session.

@@ -484,6 +484,63 @@ try {
     await admin.getByText("Operations audit").waitFor();
     await admin.getByText("Capacity published").first().waitFor();
     await admin.screenshot({ path: dir + "audit.png" });
+    for (const tab of [dispatcher, admin]) {
+      await tab.getByText("Analytics and reports", { exact: true }).click();
+      const panel = tab.locator(".reports");
+      const btn = (label) =>
+        panel.getByRole("button", { name: label, exact: true });
+      if (process.env.TEST_ROADS && process.env.TEST_FORECAST) {
+        await panel.getByLabel("Research study").selectOption({ index: 1 });
+      }
+      await btn("Generate report").click();
+      await panel.locator(".reportKPIs").waitFor();
+      const first = await panel.getByLabel("My saved reports").inputValue();
+      assert.ok(first);
+      if (tab === admin) {
+        await tab.getByTitle("Switch theme").click();
+        assert(
+          await tab.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        );
+      }
+      await panel.screenshot({
+        path: dir + (tab === admin ? "analytics-mobile" : "analytics") + ".png",
+      });
+      for (const title of ["Case history", "Ambulances", "Hospitals"]) {
+        await btn(title).click();
+        await panel.locator(".comparison tbody tr").first().waitFor();
+      }
+      if (process.env.TEST_ROADS && process.env.TEST_FORECAST) {
+        await btn("Disruptions").click();
+        await panel.getByText("Outage", { exact: true }).first().waitFor();
+        await btn("Next").click();
+        await panel.getByText("Page 2 of 2").waitFor();
+        await btn("Paired runs").click();
+        await panel.getByText("Page 1 of 4").waitFor();
+      }
+      if (tab === dispatcher) {
+        for (const type of ["PDF", "Excel"]) {
+          const download = tab.waitForEvent("download");
+          await btn("Download " + type).click();
+          const file = await download;
+          assert.equal(await file.failure(), null);
+          await file.saveAs(
+            dir + "report." + (type === "PDF" ? "pdf" : "xlsx"),
+          );
+        }
+      }
+      await panel.getByLabel("Case status").selectOption("Closed");
+      await btn("Generate report").click();
+      await panel.getByText(/status Closed/).waitFor();
+      await panel.getByLabel("My saved reports").selectOption(first);
+      await panel
+        .getByText("Snapshot #" + first + " ", { exact: false })
+        .waitFor();
+    }
+    console.log(
+      "Analytics charts, filters, replay, disruption tables, PDF and Excel passed",
+    );
     assert.deepEqual(errors, []);
     console.log(
       "GPS, referral decision, handover, no transport and route denial passed",

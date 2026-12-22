@@ -1,6 +1,6 @@
 # Evaluation protocol
 
-Generate 20 matched runs of 500 fictional incidents each on selected Faisalabad roads. Freeze seeds, fleet, service times, disruptions and software versions. Split training, validation and later held-out periods chronologically. The full study remains planned.
+Generate 20 matched runs of 500 fictional incidents each on selected Faisalabad roads. Freeze seeds, fleet, service times, disruptions and software versions. Split training, validation and later held-out periods chronologically. The matched study and initial sensitivity checks are recorded below.
 
 ### Milestone 5 comparison
 
@@ -76,4 +76,35 @@ Service occupies the unit through return to its assigned station. Missed demand 
 | Relocation km | 0 | 0 | 0 | 33.58 | +33.58 (+32.02 to +35.28) |
 | Mission utilization, % | 76.95 | 76.92 | 77.00 | 76.41 | -0.59 pp (-0.93 to -0.25) |
 
-The p90 interval includes zero. This study provides no clear evidence that repositioning reduced long waits. Overall six-minute coverage improved while Clock Tower fell from 35.85% to 16.94% and University Road rose from 0% to 17.93%. The small synthetic fleet left nearly half the calls unserved. These exercise parameters are unsuitable for operational inference. A-D sensitivity to closures, unexpected surges, a different fleet size or a different forecast remains to be evaluated. The earlier A/B disruption lab is separate.
+The p90 interval includes zero. This study provides no clear evidence that repositioning reduced long waits. Overall six-minute coverage improved while Clock Tower fell from 35.85% to 16.94% and University Road rose from 0% to 17.93%. The small synthetic fleet left nearly half the calls unserved. These exercise parameters are unsuitable for operational inference. Milestone 8 adds sensitivity to station closure, a call surge and vehicle loss. Alternate fleet sizes and forecast profiles remain open. The earlier A/B disruption lab is separate.
+
+## Milestone 8 sensitivity and operational measures
+
+### Dashboard definitions
+
+Reports select original cases by initial receipt date using inclusive Pakistan calendar days. A location is grouped with its nearest simulation site. Status means aggregate progress at snapshot time. Additional missions contribute to utilization and referral activity but do not multiply the original case count. Merged witness reports are excluded. The queue counts unverified cases and cases with outstanding verified slots once each.
+
+Response measures seconds from report receipt to the earliest scene event. Dispatch uses the first assignment. Arrival percentiles use nearest ranks among cases with recorded arrivals. Six-minute coverage divides timely arrivals by all selected cases. Cases without arrival timestamps include incomplete historical records and calls still in progress. Only simulated trials classify missed calls as unserved.
+
+Fleet busy time covers assignment through release for missions in the selected cohort. Intervals are clipped to the reporting period and snapshot time. Utilization divides busy time by all shift time in the period. Non-date filters restrict the numerator. Facility counts include every referral attempt for the cohort. Acceptance uses decided attempts, including accepted holds that later expired. Median decision and receipt times use request to decision and handover submission to receipt respectively. Missing denominators and observations remain unavailable.
+
+### Sensitivity protocol
+
+Select a saved study to reuse its road matrix, forecast profile, settings and 20 seeds. The baseline is its saved result. Each disturbance replays the same 500 calls per seed for policies A through D. The surge halves arrival minutes in the first six hours and advances subsequent arrivals three hours to preserve continuity. The closure prevents departures from and new standby moves to the second station for six hours. Returning units wait there until reopening. The outage excludes the first vehicle for six hours. Neither restriction edits the OSRM graph. The forecast receives no warning. Operational date and case filters do not change this experiment.
+
+### Results with the default six sites and seed 42 forecast
+
+Each row compares D with C. Negative arrival differences indicate shorter waits among served calls. Percentage point changes use all calls. Parentheses show paired 95% bootstrap intervals across 20 seeds.
+
+| Scenario | P90 difference in seconds | Six-minute coverage change | Unserved change |
+|---|---:|---:|---:|
+| Baseline | +2.25 (-18.95 to +23.25) | +3.58 (+2.58 to +4.53) | +0.09 (-0.32 to +0.49) |
+| Surge | -13.80 (-37.20 to +10.65) | +3.09 (+1.98 to +4.29) | +0.26 (-0.25 to +0.77) |
+| Closure | -22.95 (-48.80 to +5.00) | +3.12 (+2.13 to +4.04) | +0.47 (+0.06 to +0.89) |
+| Outage | -54.70 (-78.65 to -31.95) | +4.83 (+3.71 to +5.92) | -0.51 (-0.95 to -0.10) |
+
+The outage is the only scenario whose p90 interval excludes zero. During closure more calls met the six-minute threshold under D, yet the proportion missed also rose. High unmet demand, fixed fleet size, repeated seeds and a single forecast limit interpretation. Intervals are exploratory and unadjusted for multiple comparisons. No result establishes field effectiveness.
+
+### Duplicate matching boundary check
+
+Nine labelled pairs, spaced an hour apart in the disposable database, exercise the actual PostGIS candidate view. Five are known links and four are distinct incidents. The view returned three true positives, one false positive, two false negatives and three true negatives. Precision was 3/4 and recall 3/5. One nearby independent incident was flagged. Two linked reports exceeded the distance or time threshold. This deliberately small boundary test cannot estimate population-level accuracy. Dispatcher confirmation remains essential.

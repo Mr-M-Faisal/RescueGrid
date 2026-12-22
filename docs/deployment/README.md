@@ -19,3 +19,7 @@ The [OSRM route API](https://project-osrm.org/docs/v5.24.0/api/) is queried loca
 Use npm.cmd run forecast:setup from the project root on Windows with 64-bit Python 3.14. The first installation downloads binary packages listed in services/ai/forecast.txt into a local virtual environment. The package cache is under .local/pip. Run .venv\Scripts\python.exe -m pip check to verify dependencies.
 
 Express invokes the isolated worker with a seed and zone count. A single training process runs at a time with a 60-second timeout. This local configuration needs no FastAPI listener, GPU, pretrained model file, OSRM or network access during training. Past snapshots can be viewed while training is unavailable. Keep the environment, package cache and database outside source control.
+
+## Reporting
+
+Use npm.cmd run setup to install the locked PDFKit and ExcelJS versions and apply migration 008. Two ExcelJS dependency overrides pin unzipper and uuid. Recheck npm.cmd audit --omit=dev and Excel round trips when upgrading. Rendering uses server memory. The current installation targets bounded classroom simulations. Large historical workloads, storage retention policies and production access controls need separate evaluation.

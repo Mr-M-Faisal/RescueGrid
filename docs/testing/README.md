@@ -46,3 +46,9 @@ The Python tests perturb future outcomes and check a zero-count tie. The isolate
 Use the Milestone 6 commands with both flags set and six default sites enabled. API tests cover access, invalid coordinates, site creation and deactivation, no available unit, changed locations, rejection, approval retry, driver ownership, arrival, decline and emergency preemption. The optimizer tests exercise capability scarcity, travel penalties, hard coverage, move limits and infeasible fallback. Check all four policies receive 500 calls per seed and D moves start on 30-minute boundaries.
 
 Edge saves a comparison, opens the zone report, rejects an initial plan, pins Central station, approves it and confirms arrival as RG-01. It checks two joint suggestions before completing the dispatch and hospital workflow. Local previews include coverage.png and policies.png. Runs leave synthetic studies, orders and closed mission history in the local demo database.
+
+## Milestone 8
+
+Follow the full Milestone 6 test sequence with both flags enabled. Run setup first for the new dependencies and schema. The disposable API suite exercises concurrent generation, mismatched retries, role and owner boundaries, combined filters, an empty period, distinct original cases, referral and fleet counts, stable snapshots, 80 paired rows and both binary formats. A separate PostGIS fixture evaluates nine labelled duplicate candidates.
+
+The six-role Edge exercise generates reports as both authorized roles, changes the status filter, restores an older snapshot, pages through disruption results and checks mobile overflow. PDF and XLSX downloads and dashboard screenshots stay under .local/previews. Reconcile workbook case rows against daily and overview totals. Compare hospital declines and arrivals against their contributing records. Check PDF page titles, repeated headers and unavailable markers. Never commit the local reports.

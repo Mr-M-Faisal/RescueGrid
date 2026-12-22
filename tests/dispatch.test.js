@@ -1,4 +1,5 @@
 import test from "node:test";
+import ExcelJS from "exceljs";
 import assert from "node:assert/strict";
 import { fork, execFileSync } from "node:child_process";
 import { once } from "node:events";
@@ -785,6 +786,178 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       assert.equal(options[0].name, "Test North");
       if (process.env.TEST_ROADS) assert.ok(options[0].trip.seconds > 0);
       assert.ok(options.slice(1).every((h) => h.blocked.length));
+    },
+  );
+  await t.test(
+    "Filtered snapshots, policy sensitivity, privacy and matching exports",
+    async () => {
+      for (const role of ["driver", "hospital", "citizen", "paramedic"])
+        await call(role, "/analytics", null, 403);
+      const create = (filters) => ({ requestId: crypto.randomUUID(), filters });
+      await call("dispatcher", "/analytics", create({ zone: "unknown" }), 400);
+      await call(
+        "dispatcher",
+        "/analytics",
+        create({ from: "2026-02-02", to: "2026-02-01" }),
+        400,
+      );
+      const blank = await call(
+        "dispatcher",
+        "/analytics",
+        create({ from: "2100-01-01" }),
+      );
+      assert.equal(blank.snapshot[0].rows[0][1], 0);
+      assert.equal(blank.snapshot[0].rows[3][1], null);
+      const hasStudy = process.env.TEST_ROADS && process.env.TEST_FORECAST;
+      const body = create(hasStudy ? { study: 1 } : {});
+      const [report, retry] = await Promise.all([
+        call("admin", "/analytics", body),
+        call("admin", "/analytics", body),
+      ]);
+      assert.deepEqual(report, retry);
+      const path = "/analytics/" + report.id;
+      await call("dispatcher", path, null, 404);
+      await call("dispatcher", path + "?format=pdf", null, 404);
+      await call("admin", path + "?format=csv", null, 400);
+      await call(
+        "admin",
+        "/analytics",
+        { ...body, filters: { status: "Closed" } },
+        409,
+      );
+      assert.equal((await call("admin", "/analytics")).reports.length, 1);
+      const rows = (key) => report.snapshot.find((s) => s.name === key).rows;
+      const history = rows("Incidents");
+      assert.equal(
+        history.length,
+        (
+          await alternate.query(
+            "SELECT count(*)::int n FROM incidents WHERE merged_into IS NULL AND parent_id IS NULL",
+          )
+        ).rows[0].n,
+      );
+      assert.ok(history.some((r) => r[5] === 2 && r[8] != null));
+      assert.ok(
+        rows("Fleet").some((r) => r[1] >= 1 && r[5] > 0 && r[5] <= 100),
+      );
+      assert.ok(rows("Hospitals").some((r) => r[4] > 0 && r[6] > 0));
+      assert.ok(
+        !/tracking_hash|citizen|@rescuegrid|handover reference|\blng\b/i.test(
+          JSON.stringify(report),
+        ),
+      );
+      const sample = history.find((r) => r[4] === "Closed");
+      const filters = {
+        from: sample[1].slice(0, 10),
+        to: sample[1].slice(0, 10),
+        zone: sample[2],
+        category: sample[3],
+        status: sample[4],
+      };
+      const filtered = await call("dispatcher", "/analytics", create(filters));
+      const match = filtered.snapshot.find((t) => t.name === "Incidents").rows;
+      assert.ok(
+        match.length &&
+          match.every(
+            (r) =>
+              r[1].startsWith(filters.from) &&
+              r[2] === filters.zone &&
+              r[3] === filters.category &&
+              r[4] === filters.status,
+          ),
+      );
+      if (hasStudy) {
+        assert.equal(rows("Paired runs").length, 80);
+        const p = rows("Sensitivity").filter((r) => r[1] === "P90 s");
+        assert.equal(p.length, 4);
+        assert.ok(p.some((r) => r[2] !== p[0][2]));
+        assert.equal(rows("Forecast").length, 10);
+      }
+      for (const format of ["pdf", "xlsx"]) {
+        const response = await fetch(url + path + "?format=" + format, {
+          headers: { authorization: "Bearer " + tokens.admin },
+        });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        const data = Buffer.from(await response.arrayBuffer());
+        if (format === "pdf") {
+          assert.equal(data.subarray(0, 5).toString(), "%PDF-");
+          assert.ok(data.toString("latin1").includes("%%EOF"));
+        } else {
+          const book = new ExcelJS.Workbook();
+          await book.xlsx.load(data);
+          assert.equal(
+            book.getWorksheet("Incidents").rowCount,
+            history.length + 1,
+          );
+          assert.equal(
+            book.getWorksheet("Overview").getCell("B2").value,
+            history.length,
+          );
+          assert.equal(
+            book.getWorksheet("Incidents").getCell("A2").value,
+            history[0][0],
+          );
+        }
+      }
+      assert.deepEqual(await call("admin", path), report);
+    },
+  );
+  await t.test(
+    "Labelled duplicate candidate precision and recall in isolated PostGIS",
+    async (t) => {
+      // Known links, metres of pin separation, report delay and matching category.
+      const fixtures = [
+        [true, 10, 10, true],
+        [true, 149, 600, true],
+        [true, 0, 75, true],
+        [true, 180, 60, true],
+        [true, 100, 620, true],
+        [false, 42, 90, true],
+        [false, 0, 10, false],
+        [false, 152, 10, true],
+        [false, 20, 601, true],
+      ];
+      const truth = new Map();
+      for (const [i, [same, meters, seconds, category]] of fixtures.entries()) {
+        const ids = [];
+        for (const witness of [false, true]) {
+          const {
+            rows: [row],
+          } = await alternate.query(
+            "INSERT INTO incidents(created_at) VALUES('2020-01-01 00:00:00+00'::timestamptz+$1*interval '1 second') RETURNING id",
+            [i * 3600 + (witness ? seconds : 0)],
+          );
+          ids.push(row.id);
+          await alternate.query(
+            `INSERT INTO reports(id,incident,citizen,category,landmark,location,casualties)
+ SELECT $1,$2,id,$3,'Synthetic pair',ST_Project(ST_SetSRID(ST_MakePoint(73.09,31.42),4326)::geography,$4::float8,0::float8),1 FROM users WHERE role='citizen' ORDER BY id LIMIT 1`,
+            [
+              crypto.randomUUID(),
+              row.id,
+              witness && !category ? "Injury" : "Road collision",
+              witness ? meters : 0,
+            ],
+          );
+        }
+        truth.set(ids[1], same);
+      }
+      const candidates = new Set(
+        (
+          await alternate.query(
+            "SELECT witness FROM possible_duplicates WHERE witness=ANY($1::int[])",
+            [[...truth.keys()]],
+          )
+        ).rows.map((r) => r.witness),
+      );
+      const tp = [...candidates].filter((id) => truth.get(id)).length;
+      const precision = tp / candidates.size,
+        recall = tp / [...truth.values()].filter(Boolean).length;
+      assert.equal(precision, 0.75);
+      assert.equal(recall, 0.6);
+      t.diagnostic(
+        "Nine labelled pairs. Precision " + precision + ", recall " + recall,
+      );
     },
   );
 });

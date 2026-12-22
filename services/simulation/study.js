@@ -32,7 +32,13 @@ export function scenario(seed) {
 }
 const percentile = (sorted, p) =>
   sorted.length ? sorted[Math.ceil(p * sorted.length) - 1] : null;
-export function trial(policy, calls, { sites, roads, forecast, rules }) {
+export function trial(
+  policy,
+  calls,
+  { sites, roads, forecast, rules },
+  condition = "Baseline",
+) {
+  const blocked = (t) => condition === "Closure" && t < 21600;
   const start = performance.now();
   const fleet = sites
     .slice(0, 4)
@@ -48,7 +54,12 @@ export function trial(policy, calls, { sites, roads, forecast, rules }) {
     missing = 0;
   const idle = (t) =>
     fleet
-      .filter((u) => u.free <= t)
+      .filter(
+        (u) =>
+          u.free <= t &&
+          !(blocked(t) && u.site === 1) &&
+          !(condition === "Outage" && t < 21600 && u.name === 1),
+      )
       .map((ref) => ({
         ref,
         name: ref.name,
@@ -62,7 +73,10 @@ export function trial(policy, calls, { sites, roads, forecast, rules }) {
     if (policy === "D")
       while (next <= now) {
         const units = idle(next);
-        for (const u of units) u.options = roads[u.ref.site].options;
+        for (const u of units)
+          u.options = roads[u.ref.site].options.filter(
+            (m) => !blocked(next) || m.site !== 1,
+          );
         const plan = optimize(units, demand(next), rules);
         checks++;
         if (!plan.feasible) shortfalls++;
@@ -145,12 +159,19 @@ export function trial(policy, calls, { sites, roads, forecast, rules }) {
   };
 }
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-export function study(inputs) {
+export function study(inputs, condition = "Baseline") {
   const runs = inputs.seeds.map((seed) => {
     const calls = scenario(seed);
+    // Concentrate the first six hours into three without changing call identities.
+    if (condition === "Surge")
+      for (const call of calls)
+        call.minute =
+          call.minute < 360 ? Math.floor(call.minute / 2) : call.minute - 180;
     return {
       seed,
-      ...Object.fromEntries(policies.map((k) => [k, trial(k, calls, inputs)])),
+      ...Object.fromEntries(
+        policies.map((k) => [k, trial(k, calls, inputs, condition)]),
+      ),
     };
   });
   const keys = [

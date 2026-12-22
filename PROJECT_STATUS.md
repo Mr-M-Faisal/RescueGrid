@@ -2,6 +2,21 @@
 
 ## Current milestone
 
+Milestone 8 builds on 28f3a50. M11 adds operational dashboards, response indicators, ambulance utilization, hospital performance, filtered historical reports, PDF and Excel downloads and a four-policy disruption evaluation. Migration 008 persists owner-scoped snapshots. Reports use one row per original case and keep study outcomes separate.
+
+### Verification
+
+- The first snapshot test exposed a PostgreSQL array serialization error. Explicit JSON encoding fixed it. An ambiguous ST_Project overload in the new labelled test was resolved by typing the distance and bearing. The production dependency audit initially reported ExcelJS transitive issues. Pinned unzipper and uuid overrides brought npm audit --omit=dev to zero reported vulnerabilities.
+- Setup and both Python forecasting tests passed. With TEST_FORECAST and TEST_ROADS enabled, npm.cmd run check passed lint, 19 Node test results without skips and the Next.js production build. Tests covered ownership, duplicate retries, filters, empty periods and immutable history.
+- Edge completed the six-role workflow, reloaded a saved report, paged through disruptions and downloaded both formats. Report 1 included 25 original cases and 19 observed arrivals. A separate reader reconciled daily totals, arrival counts, declines and all 80 paired rows in the ten-sheet workbook. The 15-page PDF was parsed and representative pages rendered. Local previews and downloaded reports stay ignored.
+- The [evaluation](docs/research/README.md) compares 20 matched seeds under baseline, surge, closure and outage. Six-minute coverage improved under D across all four. Closure increased the unserved share by 0.47 percentage points. Nine synthetic candidate pairs yielded 75% precision and 60% recall, a boundary check only.
+
+### Limits and next task
+
+Historical snapshots preserve status when generated. Missing arrival events remain unavailable. Export generation runs in memory and has not been load-tested. The study uses a small fictional fleet and one forecast profile. Next implement English and Urdu RTL, then verify installation, reconnect behavior and performance on physical devices.
+
+## Milestone 7
+
 Milestone 7 builds on 46f8d96. Migration 007 adds the standby registry, review decisions, shift-linked driver orders and matched studies. M08 covers forecast-weighted repositioning, site management, geographic coverage maps, gap warnings, joint assignment recommendations, dispatcher review and a four-policy comparison. The six dashboards and the earlier A/B exercise lab remain available.
 
 ### Verification
@@ -13,7 +28,7 @@ Milestone 7 builds on 46f8d96. Migration 007 adds the standby registry, review d
 
 ### Limits and next task
 
-The bounded exact planner accepts up to four available units, eight enabled sites and the first twelve verified slots. It uses a six-minute default, twelve-minute minimum service radius in travel time and two moves per shift. The experiment is synthetic with a frozen forecast profile, an overloaded fleet and no live traffic. Physical devices and A-D disruption sensitivity remain unverified. Next implement M11 reporting and exports, followed by Urdu RTL and device checks.
+The bounded exact planner accepts up to four available units, eight enabled sites and the first twelve verified slots. It uses a six-minute default, twelve-minute minimum service radius in travel time and two moves per shift. The experiment is synthetic with a frozen forecast profile, an overloaded fleet and no live traffic. Milestone 8 subsequently added reporting, exports and A-D sensitivity checks. Physical devices remain unverified.
 
 ## Milestone 6
 
