@@ -1,3 +1,4 @@
+import { coordinate, overview } from "./coordination.js";
 import express from "express";
 import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
@@ -99,6 +100,8 @@ io.on("connection", (socket) => {
   const { id, role } = socket.data;
   socket.join(["user:" + id, sessionKey(socket.handshake.auth.token)]);
   if (role === "dispatcher") socket.join("dispatch");
+  if (["hospital", "paramedic"].includes(role)) socket.join("coordination");
+  if (role === "admin") socket.join("audit");
   const timer = setInterval(async () => {
     try {
       await authenticate(socket.handshake.auth.token);
@@ -115,6 +118,7 @@ app.use(async (req, res, next) => {
   next();
 });
 shifts(app, { fail, io });
+coordinate(app, { fail, io, change });
 app.post("/logout", async (req, res) => {
   const key = sessionKey(req.token);
   await redis.del(key);
@@ -125,17 +129,37 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
   if (user.role !== params.role)
     fail(403, "This dashboard belongs to another role");
   const { rows } = await pool.query(
-    `SELECT i.id,i.status,i.created_at,r.category,r.landmark,r.casualties,a.vehicle,ST_X(r.location::geometry) lng,ST_Y(r.location::geometry) lat,i.verified_at,r.citizen IS NULL AS guest
+    `SELECT i.id,i.status,i.created_at,r.category,
+ CASE WHEN $1!='hospital' THEN r.landmark END landmark,r.casualties,a.vehicle,
+ CASE WHEN $1!='hospital' THEN ST_X(r.location::geometry) END lng,
+ CASE WHEN $1!='hospital' THEN ST_Y(r.location::geometry) END lat,
+ i.verified_at,r.citizen IS NULL AS guest,
+ CASE WHEN $1!='citizen' THEN f.id END referral,
+ CASE WHEN $1!='citizen' THEN f.resource END resource,
+ CASE WHEN $1!='citizen' THEN f.status END decision,
+ CASE WHEN $1!='citizen' THEN f.expires_at END expires_at,
+ CASE WHEN $1!='citizen' THEN h.name END destination,
+ CASE WHEN $1 IN ('paramedic','hospital','dispatcher') THEN t.reference END reference,
+ (SELECT json_agg(json_build_object('status',e.status,'time',e.occurred_at,'role',u.role,
+ 'detail',CASE WHEN $1!='citizen' THEN e.detail END) ORDER BY e.id)
+ FROM events e LEFT JOIN users u ON u.id=e.actor WHERE e.incident=i.id) timeline
  FROM incidents i JOIN reports r ON r.incident=i.id LEFT JOIN assignments a ON a.incident=i.id LEFT JOIN vehicles v ON v.code=a.vehicle
+ LEFT JOIN LATERAL (SELECT * FROM referrals WHERE incident=i.id ORDER BY id DESC LIMIT 1) f ON true
+ LEFT JOIN hospitals h ON h.id=f.hospital LEFT JOIN handovers t ON t.referral=f.id
  WHERE $1='dispatcher' OR ($1='citizen' AND r.citizen=$2) OR ($1='driver' AND v.driver=$2)
+ OR ($1='paramedic' AND v.paramedic=$2) OR ($1='hospital' AND h.manager=$2 AND f.status NOT IN ('Declined','Expired'))
  ORDER BY i.id DESC`,
     [user.role, user.id],
   );
-  res.json({ incidents: rows, fleet: await fleet(user) });
+  res.json({
+    incidents: rows,
+    fleet: await fleet(user),
+    ...(await overview(user)),
+  });
 });
 async function change(res, user, fn) {
   const result = await transaction(async (db) => {
-    const { id, existing } = await fn(db);
+    const { id, existing, detail } = await fn(db);
     const {
       rows: [row],
     } = await db.query(
@@ -144,13 +168,19 @@ async function change(res, user, fn) {
     );
     if (!existing)
       await db.query(
-        "INSERT INTO events(incident,actor,status) VALUES ($1,$2,$3)",
-        [id, user.id, row.status],
+        "INSERT INTO events(incident,actor,status,detail) VALUES ($1,$2,$3,$4)",
+        [id, user.id, row.status, detail],
       );
     return row;
   });
   const { id, status, citizen, driver } = result;
-  io.to(["dispatch", "user:" + citizen, "user:" + driver]).emit("refresh");
+  io.to([
+    "dispatch",
+    "audit",
+    ...(driver ? ["coordination"] : []),
+    "user:" + citizen,
+    "user:" + driver,
+  ]).emit("refresh");
   res.json({ id, status });
 }
 app.post("/reports", async ({ user, body }, res) => {
@@ -165,7 +195,7 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
     .max(2147483647)
     .parse(params.id);
   const action = z
-    .enum(["verify", "assign", "acknowledge", "close"])
+    .enum(["verify", "assign", "acknowledge"])
     .parse(params.action);
   if (user.role !== (action === "acknowledge" ? "driver" : "dispatcher"))
     fail(403, "Permission denied");
@@ -182,7 +212,6 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
           verify: "Reported",
           assign: "Verified",
           acknowledge: "Assigned",
-          close: "Acknowledged",
         }[action]
     )
       fail(409, "Case changed. Check the queue.");
@@ -194,7 +223,7 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
     } else if (action === "assign") {
       const { vehicle } = z.object({ vehicle: z.string().max(32) }).parse(body);
       const a = await db.query(
-        "INSERT INTO assignments(incident,vehicle,dispatcher) SELECT $1,code,$2 FROM vehicles WHERE code=$3 AND on_duty FOR UPDATE",
+        "INSERT INTO assignments(incident,vehicle,dispatcher) SELECT $1,code,$2 FROM vehicles WHERE code=$3 AND on_duty AND located_at>clock_timestamp()-interval '30 seconds' FOR UPDATE",
         [id, user.id, vehicle],
       );
       if (!a.rowCount) fail(409, "Unit unavailable");
@@ -204,18 +233,13 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
         [id, user.id],
       );
       if (!a.rowCount) fail(403, "Mission belongs to another driver");
-    } else
-      await db.query(
-        "UPDATE assignments SET released_at=now() WHERE incident=$1",
-        [id],
-      );
+    }
     await db.query("UPDATE incidents SET status=$2 WHERE id=$1", [
       id,
       {
         verify: "Verified",
         assign: "Assigned",
         acknowledge: "Acknowledged",
-        close: "Closed",
       }[action],
     ]);
     return { id };

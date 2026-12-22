@@ -1,4 +1,6 @@
 "use client";
+import { Mission, Capacity, Inventory, Audit, Timeline } from "./mission";
+
 import { useState, useEffect, useRef } from "react";
 import { io } from "socket.io-client";
 import { roles } from "../../../packages/contracts";
@@ -32,7 +34,6 @@ export default function Workspace({ role }) {
         const result = await api("/dashboard/" + role);
         if (active && seq === version) {
           set(result);
-          warn("");
         }
       } catch (e) {
         if (active && seq === version) {
@@ -49,8 +50,14 @@ export default function Workspace({ role }) {
     });
     socket.on("disconnect", () => connect(false));
     socket.on("refresh", load);
+    const interval = ["dispatcher", "driver", "hospital", "paramedic"].includes(
+      role,
+    )
+      ? setInterval(load, 5000)
+      : null;
     load();
     return () => {
+      clearInterval(interval);
       active = false;
       socket.disconnect();
     };
@@ -146,9 +153,17 @@ export default function Workspace({ role }) {
           {role === "driver" && (
             <Driver fleet={data.fleet} act={act} busy={busy} />
           )}
-          {["citizen", "dispatcher", "driver"].includes(role) ? (
+          {role === "hospital" && (
+            <Capacity hospital={data.hospitals[0]} act={act} busy={busy} />
+          )}
+          {["dispatcher", "paramedic"].includes(role) && (
+            <Inventory hospitals={data.hospitals} />
+          )}
+          {role === "admin" ? (
+            <Audit entries={data.audit} />
+          ) : (
             <>
-              <h3 className="mt-8">Incident history</h3>
+              <h3 className="mt-8">Mission records</h3>
               {!data.incidents.length && <p>No incidents yet.</p>}
               {data.incidents
                 .filter((i) => role !== "dispatcher" || i.status === "Closed")
@@ -159,13 +174,26 @@ export default function Workspace({ role }) {
                         #{i.id} • {i.status} {i.vehicle}
                       </div>
                       <h3>
-                        {i.category} · {i.landmark}
+                        {i.category}
+                        {i.landmark && " / " + i.landmark}
                       </h3>
                       <p>
                         {new Date(i.created_at).toLocaleString()} · People
                         affected {i.casualties}
                       </p>
+                      <Timeline item={i} />
                     </div>
+                    {["driver", "paramedic", "hospital"].includes(role) &&
+                      i.status !== "Closed" && (
+                        <Mission
+                          key={i.status}
+                          role={role}
+                          item={i}
+                          act={act}
+                          busy={busy}
+                          hospitals={data.hospitals}
+                        />
+                      )}
                     {role === "driver" && i.status !== "Closed" && (
                       <p>
                         {i.lat.toFixed(5)}, {i.lng.toFixed(5)}
@@ -184,17 +212,6 @@ export default function Workspace({ role }) {
                   </article>
                 ))}
             </>
-          ) : (
-            <p>
-              {
-                {
-                  admin: "Fleet and account management",
-                  paramedic: "Patient handover",
-                  hospital: "Capacity and referral management",
-                }[role]
-              }{" "}
-              will be added in a later milestone.
-            </p>
           )}
         </>
       )}

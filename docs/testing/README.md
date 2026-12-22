@@ -4,6 +4,12 @@ With Compose healthy run npm.cmd run check. The integration suite uses a random 
 
 With the app running and RG-01 free, run node tests/browser.js. This uses local Edge headlessly. It saves home, dark, mobile and citizen views under .local/previews, tests offline fallback and exercises injected GPS, guest pin selection, verification, movement, acknowledgement and end of shift, and leaves two closed fictional incidents in the local demonstration history. No production targets.
 
-For later milestones verify two physical devices on HTTPS, install and update, failed submission retry, GPS denial, interruption and stale samples. Test 50 simulated vehicles every five seconds for 15 minutes with p95 delivery under two seconds. Exercise double reservation of the last hospital slot, optimizer failure, event replay and deterministic runs. Record actual hardware and failure counts.
+For later milestones verify two physical devices on HTTPS, install and update, failed submission retry, GPS denial, interruption and stale samples. Test 50 simulated vehicles every five seconds for 15 minutes with p95 delivery under two seconds. Exercise optimizer failure, event replay and deterministic runs. Record actual hardware and failure counts.
 
 Run node tests/browser.js --streets to request tiles for the synthetic Faisalabad viewport. Check the printed OSM result because this optional network check does not fail the local suite. Guest tests deliberately interrupt one response after the API saves it and retry using the original key. Preview files include control.png and guest.png. Never publish private links or local screenshots containing credentials.
+
+## Milestone 3 exercises
+
+Use a dedicated local demonstration database. The Edge test publishes fictional free counts of 4 emergency beds, 2 ICU beds and 1 ventilator, then consumes one emergency bed in a completed handover. It updates simulated shift state and leaves closed reports in history. It signs in to all six roles, injects two synthetic GPS positions, measures the ambulance marker on screen, checks decline and resubmission, receipt, crew readiness, a guest no-transport closure, role denial and the admin audit. Hospital and audit screenshots stay under .local/previews.
+
+The disposable API database additionally exercises out-of-order positions, a position aged 35 seconds, fresh assignment after recovery, stale inventory, optimistic capacity edits, referral expiry and release, premature actions and simultaneous approvals for one remaining slot. Check for one success and one conflict. No physical phones or real patient records are involved.

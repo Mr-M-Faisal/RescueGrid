@@ -61,10 +61,18 @@ try {
     return tab;
   }
   if (!process.argv.includes("--public")) {
+    const hospital = await login("hospital"),
+      medic = await login("paramedic");
+    await hospital.locator("[name=beds]").fill("4");
+    await hospital.locator("[name=icu]").fill("2");
+    await hospital.locator("[name=ventilators]").fill("1");
+    await hospital.getByText("Publish capacity").click();
+    await hospital.getByText(/Simulated facility.*Current/).waitFor();
     const citizen = await login("citizen"),
       dispatcher = await login("dispatcher"),
       driver = await login("driver");
 
+    await driver.locator(".duty").waitFor();
     if (await driver.getByText("Start shift").count())
       await driver.getByText("Start shift").click();
     await driver.getByText("Update position").waitFor();
@@ -80,6 +88,23 @@ try {
       .setGeolocation({ latitude: 31.42, longitude: 73.08 });
     await citizen.getByText("Use my GPS").click();
     await citizen.getByText(/31.42000, 73.08000/).waitFor();
+    await driver.context().grantPermissions(["geolocation"], { origin: base });
+    await driver
+      .context()
+      .setGeolocation({ latitude: 31.427, longitude: 73.112, accuracy: 8 });
+    await driver.getByText("Share live GPS").click();
+    await dispatcher.getByText(/GPS .*8 m/).waitFor();
+    const marker = dispatcher.locator(".geoMark.vehicle");
+    await marker.waitFor();
+    await dispatcher.waitForTimeout(800);
+    const start = (await marker.boundingBox()).x;
+    await driver
+      .context()
+      .setGeolocation({ latitude: 31.419, longitude: 73.096, accuracy: 6 });
+    await dispatcher.getByText(/GPS .*6 m/).waitFor();
+    await dispatcher.waitForTimeout(1000);
+    assert.ok(Math.abs((await marker.boundingBox()).x - start) > 10);
+    await driver.getByText("Stop sharing").click();
     async function dispatch(reporter, guest) {
       if (guest) {
         await reporter.route(
@@ -103,11 +128,12 @@ try {
         .filter({ hasText: ref })
         .click();
       await dispatcher.getByText("Verify report").click();
+      await driver.getByText("Update position").click();
       await dispatcher.getByText("Assign RG-01").waitFor();
       await dispatcher.screenshot({ path: dir + "control.png" });
       await dispatcher.getByText("Assign RG-01").click();
       await row(driver).getByText("Acknowledge mission").click();
-      await (guest ? reporter : row(reporter))
+      await (guest ? reporter : row(reporter).locator(".eyebrow"))
         .getByText(/Acknowledged/)
         .waitFor();
       if (!guest)
@@ -115,11 +141,42 @@ try {
           path: dir + "citizen.png",
           fullPage: true,
         });
-      await dispatcher.getByText(/End simulation/).click();
-      await (guest ? reporter : row(reporter)).getByText(/Closed/).waitFor();
+      const press = (tab, text) =>
+        row(tab).getByRole("button", { name: text, exact: true }).click();
+      await press(driver, "Depart for scene");
+      await press(driver, "Arrived at scene");
+      if (guest) {
+        await row(medic).getByText("Close without transport").click();
+        await row(medic)
+          .getByLabel("Exercise reason")
+          .fill("Exercise ended at scene");
+        await press(medic, "Record no transport");
+      } else {
+        await press(medic, "Request referral");
+        await row(hospital)
+          .getByLabel("Decline reason")
+          .fill("Exercise intake paused");
+        await press(hospital, "Decline referral");
+        await press(medic, "Request referral");
+        await row(hospital).getByText("Accept referral").waitFor();
+        await hospital.screenshot({
+          path: dir + "hospital.png",
+          fullPage: true,
+        });
+        await press(hospital, "Accept referral");
+        await press(driver, "Start transport");
+        await press(driver, "Arrived at hospital");
+        await press(medic, "Submit handover");
+        await press(hospital, "Confirm receipt");
+      }
+      await press(driver, "Confirm readiness");
+      await (guest ? reporter : row(reporter).locator(".eyebrow"))
+        .getByText(/Closed/)
+        .waitFor();
     }
     await dispatch(citizen, false);
     await citizen.close();
+    await hospital.close();
     await page.goto(base + "/report");
     await page.locator(".maplibregl-canvas").waitFor();
     await page.getByText("Load OSM streets").waitFor();
@@ -153,10 +210,17 @@ try {
     await dispatch(page, true);
     await driver.getByText("End shift").click();
     await dispatcher.getByText("RG-01 · Off duty").waitFor();
+    await medic.close();
     await driver.goto(base + "/admin");
     await driver.getByText(/belongs to another role/).waitFor();
+    const admin = await login("admin");
+    await admin.getByText("Operations audit").waitFor();
+    await admin.getByText("Capacity published").first().waitFor();
+    await admin.screenshot({ path: dir + "audit.png" });
     assert.deepEqual(errors, []);
-    console.log("Three-role live browser workflow and route denial passed");
+    console.log(
+      "GPS, referral decision, handover, no transport and route denial passed",
+    );
   }
   assert.deepEqual(errors, []);
 } finally {

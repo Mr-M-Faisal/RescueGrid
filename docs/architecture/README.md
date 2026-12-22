@@ -24,11 +24,11 @@ Solid lines are implemented. One browser application uses two local ports. Futur
 |---|---|---|---|
 | /citizen | Own reports | Submit and track | Citizen-only registration |
 | /report and /track | One guest link | Submit and read status | Arrival estimate |
-| /dispatcher | Single demo area | Verify, assign and end acknowledged exercise | Override with reason, escalate and review duplicates |
-| /driver | Own vehicle missions | Start or end shift, update simulated position and acknowledge | Foreground GPS, mission transitions |
-| /paramedic | Empty | Sign in | Assigned crew referrals and fictional handovers |
-| /hospital | Empty | Sign in | Own facility capacity and referrals |
-| /admin | Empty | Sign in | Organizations, staff, roles, fleets and exercises with audit |
+| /dispatcher | Single demo area | Verify, assign fresh units and monitor timelines | Override with reason, escalate and review duplicates |
+| /driver | Own vehicle missions | Shift, foreground GPS, simulation, mission transitions and release | Breakdown escalation |
+| /paramedic | Linked ambulance | Referrals, no transport and simulated handover | Multiple crews |
+| /hospital | Managed facility | Publish capacity, decide referrals, confirm receipt | Multiple facilities |
+| /admin | Operational history | Read latest audit entries | Organizations, staff, roles, fleets and exercises with audit |
 
 API sessions authorize one role. The URL selects a view only. Add organization and area checks before adding another organization. Staff provisioning will be administrative.
 
@@ -40,7 +40,18 @@ stateDiagram-v2
  Reported --> Verified: dispatcher reviews report and pin
  Verified --> Assigned: dispatcher reserves on-duty free unit
  Assigned --> Acknowledged: assigned driver confirms
- Acknowledged --> Closed: dispatcher ends exercise and releases unit
+ Acknowledged --> EnRoute
+ EnRoute --> AtScene
+ AtScene --> Pending: request referral
+ Pending --> AtScene: decline or expiry
+ Pending --> Accepted: reserve one slot
+ Accepted --> AtScene: reservation expires
+ Accepted --> Transporting
+ Transporting --> AtHospital
+ AtHospital --> HandoverPending: paramedic submits reference
+ HandoverPending --> Completed: hospital confirms
+ AtScene --> Completed: no transport with reason
+ Completed --> Closed: driver confirms readiness
 ```
 
 ### Target lifecycle
@@ -66,4 +77,4 @@ stateDiagram-v2
  Completed --> Available: driver confirms readiness
 ```
 
-Track mission state per vehicle in multi-unit cases. Preserve original witness reports. Future location updates require consent and an active shift. Reject out-of-order positions, flag stale after 30 seconds and exclude stale units. Never promise background GPS.
+Track mission state per vehicle in multi-unit cases. Preserve original witness reports. GPS updates require consent and an active shift. Reject out-of-order positions, flag stale after 30 seconds and exclude stale units. Never promise background GPS.

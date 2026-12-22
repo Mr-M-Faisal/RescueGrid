@@ -1,3 +1,4 @@
+import { audit } from "./coordination.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { pool, transaction } from "./db.js";
@@ -83,9 +84,10 @@ export async function fleet(user) {
   if (!["dispatcher", "driver"].includes(user.role)) return [];
   return (
     await pool.query(
-      `SELECT v.code,v.on_duty,v.located_at,s.started_at,
+      `SELECT v.code,v.on_duty,v.located_at,s.started_at,v.gps,v.accuracy,s.id AS shift,
+ (v.on_duty AND (v.located_at IS NULL OR v.located_at<=now()-interval '30 seconds')) stale,
  ST_X(v.position::geometry) lng, ST_Y(v.position::geometry) lat,
- CASE WHEN NOT v.on_duty THEN 'Off duty' WHEN a.id IS NOT NULL THEN 'Busy' ELSE 'Available' END AS state
+ CASE WHEN NOT v.on_duty THEN 'Off duty' WHEN a.id IS NOT NULL THEN 'Busy' WHEN v.located_at IS NULL OR v.located_at<=now()-interval '30 seconds' THEN 'Stale' ELSE 'Available' END AS state
  FROM vehicles v LEFT JOIN shifts s ON s.vehicle=v.code AND s.ended_at IS NULL
  LEFT JOIN assignments a ON a.vehicle=v.code AND a.released_at IS NULL
  WHERE $1='dispatcher' OR v.driver=$2 ORDER BY v.code`,
@@ -121,23 +123,47 @@ export function shifts(app, { fail, io }) {
           [v.code],
         );
         await db.query(
-          "UPDATE vehicles SET on_duty=false,position=null,located_at=null WHERE code=$1",
+          "UPDATE vehicles SET on_duty=false,position=null,located_at=null,gps=false,accuracy=null WHERE code=$1",
           [v.code],
         );
       } else {
         const coords = point.parse(body?.point);
+        if (action === "move" && body.sampledAt !== undefined) {
+          const { sampledAt, accuracy, shift } = z
+            .object({
+              sampledAt: z.number().int().positive().max(8640000000000000),
+              accuracy: z.number().nonnegative().max(100000),
+              shift: z.number().int().positive(),
+            })
+            .parse(body);
+          const result = await db.query(
+            `UPDATE vehicles SET position=ST_SetSRID(ST_MakePoint($2,$3),4326),located_at=to_timestamp($4/1000.0),accuracy=$5,gps=true
+ WHERE code=$1 AND (located_at IS NULL OR located_at<to_timestamp($4/1000.0)) AND to_timestamp($4/1000.0) BETWEEN now()-interval '30 seconds' AND clock_timestamp()
+ AND EXISTS (SELECT FROM shifts WHERE id=$6 AND vehicle=$1 AND ended_at IS NULL AND started_at<=to_timestamp($4/1000.0))`,
+            [v.code, ...coords, sampledAt, accuracy, shift],
+          );
+          if (!result.rowCount)
+            fail(409, "Position is outdated or shift changed");
+          return;
+        }
         if (action === "start")
           await db.query("INSERT INTO shifts(vehicle,driver) VALUES($1,$2)", [
             v.code,
             user.id,
           ]);
         await db.query(
-          "UPDATE vehicles SET on_duty=true,position=ST_SetSRID(ST_MakePoint($2,$3),4326),located_at=now() WHERE code=$1",
+          "UPDATE vehicles SET on_duty=true,gps=false,accuracy=null,position=ST_SetSRID(ST_MakePoint($2,$3),4326),located_at=now() WHERE code=$1",
           [v.code, ...coords],
         );
       }
+      if (action !== "move")
+        await audit(db, user, "Shift " + action, { unit: v.code });
     });
-    io.to(["dispatch", "user:" + user.id]).emit("refresh");
+    io.to([
+      "dispatch",
+      ...(action === "move" ? [] : ["audit"]),
+      "user:" + user.id,
+    ]).emit("refresh");
     res.json({ fleet: await fleet(user) });
   });
 }

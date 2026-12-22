@@ -118,6 +118,7 @@ const style = {
   ],
 };
 export default function Geo({ pins = [], pick, focus }) {
+  const lastPositions = useRef(new Map());
   const root = useRef(null),
     click = useRef(null);
   click.current = pick;
@@ -174,6 +175,8 @@ export default function Geo({ pins = [], pick, focus }) {
   }, [view, x, y]);
   useEffect(() => {
     if (!view) return;
+    const frames = new Map(),
+      positions = new Map();
     const markers = [
       ...Object.entries(areas).map(([name, pos]) => ({
         name,
@@ -181,7 +184,7 @@ export default function Geo({ pins = [], pick, focus }) {
         kind: "place",
       })),
       ...pins,
-    ].map(({ name, pos, kind, select }) => {
+    ].map(({ name, pos, kind, select, unit }) => {
       const el = document.createElement(select ? "button" : "span");
       el.className = "geoMark " + kind;
       el.textContent = name;
@@ -192,9 +195,32 @@ export default function Geo({ pins = [], pick, focus }) {
           select();
         };
       }
-      return new view.gl.Marker({ element: el }).setLngLat(pos).addTo(view.map);
+      const previous = unit && lastPositions.current.get(unit);
+      const marker = new view.gl.Marker({ element: el })
+        .setLngLat(previous || pos)
+        .addTo(view.map);
+      if (unit) positions.set(unit, pos);
+      if (previous && (pos[0] !== previous[0] || pos[1] !== previous[1])) {
+        const start = window.performance.now();
+        function draw(now) {
+          const t = window.matchMedia("(prefers-reduced-motion: reduce)")
+            .matches
+            ? 1
+            : Math.min(1, Math.max(0, (now - start) / 600));
+          marker.setLngLat(
+            pos.map((value, i) => previous[i] + (value - previous[i]) * t),
+          );
+          if (t < 1) frames.set(unit, window.requestAnimationFrame(draw));
+        }
+        frames.set(unit, window.requestAnimationFrame(draw));
+      }
+      return marker;
     });
-    return () => markers.forEach((m) => m.remove());
+    lastPositions.current = positions;
+    return () => {
+      frames.forEach((frame) => window.cancelAnimationFrame(frame));
+      markers.forEach((m) => m.remove());
+    };
   }, [view, pins]);
   return (
     <div className="atlas">

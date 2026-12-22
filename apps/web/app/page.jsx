@@ -29,7 +29,7 @@ export default function Home() {
           </h1>
           <p>
             Follow a test incident from the first report to ambulance dispatch
-            and crew acknowledgement, all in one place.
+            and hospital handover, all in one place.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild>
@@ -68,9 +68,9 @@ export default function Home() {
                       "Report and track incidents",
                       "Review reports and assign units",
                       "Acknowledge assigned missions",
-                      "Handover tools planned",
-                      "Referral tools planned",
-                      "Fleet management planned",
+                      "Request referrals and record handovers",
+                      "Manage capacity and receive referrals",
+                      "Review operational history",
                     ][i]
                   }
                 </p>
@@ -81,12 +81,12 @@ export default function Home() {
       </section>
       <section id="workflow">
         <div className="eyebrow">How it works</div>
-        <h2>Try a dispatch in three tabs</h2>
+        <h2>Follow a simulated mission</h2>
         <p>
-          Start a driver shift in one tab. Submit a test incident as a citizen
-          or guest in another. In the dispatcher tab, verify the pin and assign
-          RG-01. Acknowledge as driver and follow the status in the reporting
-          tab.
+          Publish hospital capacity and start a driver shift. Report an
+          incident, verify it in dispatch and assign a fresh unit. The driver
+          and paramedic can then coordinate a referral and handover with the
+          hospital.
         </p>
       </section>
     </main>

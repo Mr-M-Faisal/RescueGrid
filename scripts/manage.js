@@ -52,6 +52,12 @@ async function database(seed) {
             [result.rows[0].id],
           );
       }
+      await db.query(
+        "UPDATE vehicles SET paramedic=(SELECT id FROM users WHERE email='paramedic@rescuegrid.test' AND role='paramedic') WHERE code='RG-01' AND paramedic IS NULL",
+      );
+      await db.query(
+        "INSERT INTO hospitals(name,manager) SELECT 'Canal Simulation Hospital',id FROM users WHERE email='hospital@rescuegrid.test' AND role='hospital' ON CONFLICT DO NOTHING",
+      );
     });
   } finally {
     await pool.end();

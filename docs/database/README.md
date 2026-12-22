@@ -6,6 +6,17 @@ The first migration creates users, vehicles, incidents, reports, assignments and
 
 Reports accept a citizen ID or a unique SHA-256 digest of a guest key with an expiry. Guest events use a null actor. Incident verification records the reviewer and time. Coordinates are WGS84 longitude then latitude, bounded by the exercise area. Shifts record start and end. A partial unique index allows one open shift per unit. New vehicles start off duty. Migration preserves active assignments with an open shift and initializes their simulated marker at Clock Tower. End of shift clears the current position. Assignment and shift changes lock the vehicle row to serialize eligibility checks.
 
+### Migration 003
+
+Vehicles link to the demo paramedic and store only the latest shift location, source, accuracy and time. Ending duty clears the location. The API enforces shift ownership, sample ordering, freshness and spatial bounds. The seed links RG-01 and Canal Simulation Hospital to the corresponding demo users without resetting existing inventory.
+
+- hospitals stores the managing account, free emergency beds, ICU beds, ventilators, update time and revision.
+- referrals records each attempt, requested resource, expiry, decision, reason and responsible staff. One active referral per incident is enforced by a partial unique index. A conditional inventory update reserves the last slot atomically. A declined request does not consume inventory.
+- handovers records one unique simulation reference per referral with separate submission and receipt timestamps and staff IDs.
+- events records each incident transition and a detail field for staff. audit_log captures shift changes and capacity publications. The admin feed combines both and reads the most recent 100 entries.
+
+An accepted hold expires before transport if unused. During transport it remains reserved until receipt. After receipt the slot is occupied and staff explicitly update the free inventory when appropriate. Each referral covers one resource for one simulated transfer. Multi-casualty allocation remains planned.
+
 ### Proposed full relationship model
 
 The diagram includes future entities. Consult database/migrations for the exact installed schema. Join entities represent memberships or decisions with timestamps. All scenario-specific data will be partitioned by scenario before replay.

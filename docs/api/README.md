@@ -17,6 +17,21 @@ Base http://127.0.0.1:4000. Use JSON and send Authorization with Bearer and the 
 | POST /reports | Citizen sends requestId UUID, category, landmark, point and integer casualties 1–99. Reuse the UUID for retries. Returns id and status. |
 | POST /incidents/:id/assign | Dispatcher supplies vehicle code, e.g. RG-01 |
 | POST /incidents/:id/acknowledge | Assigned driver sends empty object |
-| POST /incidents/:id/close | Dispatcher ends acknowledged exercise with empty object |
 
 See packages/contracts for accepted values. Errors include 400 invalid body, 401 expired login, 403 denied role, 409 conflict, 429 sign-in threshold and 503 service failure. Socket.IO uses auth.token on the same API port. A refresh signal after commit prompts a new authorized dashboard read. Reconnect fetches a full snapshot. Durable push retries and incremental replay remain planned.
+
+## Hospital and crew operations
+
+The old dispatcher close shortcut is removed. POST /missions/:id/:action advances exactly one stage. Use the current referral ID in the referral field for accept, decline, transport, handover and receive. Invalid role or ownership returns 403. Conflicting state, an outdated revision or unavailable capacity returns 409.
+
+| Role | Action | Additional JSON fields |
+|---|---|---|
+| Driver | depart, scene, transport, arrive, ready | None |
+| Paramedic | refer | hospital ID and resource (beds, icu or ventilators) |
+| Paramedic | handover | reference starting with SIM- |
+| Paramedic | noTransport | reason (3 to 100 characters) |
+| Hospital | accept, decline, receive | reason required for decline |
+
+POST /capacity takes free counts beds, icu and ventilators (0 to 999) and the current integer revision. Publishing replaces free counts. Exclude already held or occupied slots. Acceptance consumes one free resource and increments the revision. Counts need reconfirmation after 15 minutes. Pending referrals and pre-transport holds each expire after ten minutes. The API checks every five seconds, returning expired holds and reopening scene review. Receipt keeps the slot occupied until staff publish a new inventory.
+
+POST /shift/move accepts a simulated point, or point plus sampledAt (Unix milliseconds), accuracy (metres) and shift ID for a GPS update. The server rejects samples outside the active shift, older than 30 seconds, in the future or out of order. The current point is overwritten. Assignment always checks freshness in the database. Staff refresh on socket signals and every five seconds. Audit and incident history exclude driver coordinates. Citizen timelines omit staff notes and guest links expose status only.

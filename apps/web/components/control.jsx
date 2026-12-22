@@ -1,3 +1,4 @@
+import { Timeline, Tracker } from "./mission";
 import { useState } from "react";
 import Geo from "./geo";
 import { Button } from "./ui/button";
@@ -45,6 +46,7 @@ export function Driver({ fleet, act, busy }) {
           End shift
         </Button>
       )}
+      {unit.on_duty && <Tracker key={unit.shift} unit={unit} />}
     </section>
   );
 }
@@ -63,9 +65,14 @@ export function Control({ data, act, busy }) {
     ...data.fleet
       .filter((v) => v.on_duty)
       .map((v) => ({
+        unit: v.code,
         pos: [v.lng, v.lat],
-        kind: "vehicle",
-        name: v.code + " · " + v.state,
+        kind: v.stale ? "vehicle stale" : "vehicle",
+        name:
+          v.code +
+          " · " +
+          v.state +
+          (v.stale && v.state === "Busy" ? " (stale)" : ""),
       })),
   ];
   function change(action, body = {}) {
@@ -99,9 +106,12 @@ export function Control({ data, act, busy }) {
                   {v.code} · {v.state}
                 </strong>{" "}
                 {v.located_at
-                  ? " • Simulated position at " +
+                  ? (v.gps
+                      ? " GPS (" + Math.round(v.accuracy) + " m) at "
+                      : " Simulated position at ") +
                     new Date(v.located_at).toLocaleTimeString()
                   : ""}
+                {v.stale && " - Last point stale"}
               </p>
             ))}
           </div>
@@ -160,11 +170,12 @@ export function Control({ data, act, busy }) {
                 {current.status === "Assigned" && (
                   <p>Awaiting acknowledgement from {current.vehicle}</p>
                 )}
-                {current.status === "Acknowledged" && (
-                  <Button disabled={busy} onClick={() => change("close")}>
-                    End simulation & release unit
-                  </Button>
+                {current.destination && (
+                  <p>
+                    {current.destination} / {current.decision}
+                  </p>
                 )}
+                <Timeline item={current} />
               </div>
             </>
           ) : (

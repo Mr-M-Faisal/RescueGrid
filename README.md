@@ -17,16 +17,19 @@ Open [RescueGrid](http://127.0.0.1:3000) using the exact host shown. The [readin
 
 ## Try an incident
 
-Use three independent tabs. Select the role at sign-in and enter only the value after DEMO_PASSWORD=. The sign-in form supplies the address automatically. The six addresses use citizen, dispatcher, driver, paramedic, hospital or admin followed by @rescuegrid.test. Do not publish this file or share the password. Seed reruns leave existing hashes untouched.
+Use separate tabs for each role. Select the role at sign-in and enter only the value after DEMO_PASSWORD=. The sign-in form supplies the address automatically. The six addresses use citizen, dispatcher, driver, paramedic, hospital or admin followed by @rescuegrid.test. Do not publish this file or share the password. Seed reruns leave existing hashes untouched.
 
-1. Open [/driver](http://127.0.0.1:3000/driver), choose a simulated standby position for RG-01 and start a shift. Update its position during the shift to see the dispatcher marker move.
-2. Open [/citizen](http://127.0.0.1:3000/citizen) or [guest reporting](http://127.0.0.1:3000/report). Choose a test location, tap a map pin or allow a one-time GPS reading. Confirm the marker, landmark and count before submitting. Guests should save the private link and open Track incident. Anyone with the link can read that case's status for 24 hours.
-3. In [/dispatcher](http://127.0.0.1:3000/dispatcher), choose the reference in the queue or click its map marker. Check the details, verify the report and assign RG-01. The shift must be active and the unit free.
-4. In the driver tab acknowledge the mission. Check the status in the reporting tab. End the simulation from dispatch and end the shift as driver. History remains in PostgreSQL.
+1. Open [/hospital](http://127.0.0.1:3000/hospital). Publish free beds, ICU beds and ventilators for Canal Simulation Hospital. Use fictional counts only.
+2. Open [/driver](http://127.0.0.1:3000/driver) and start a shift. Choose **Share live GPS** only if you want to share a point in the exercise area. Otherwise select a simulated position and use **Update position**. Positions expire for assignment after 30 seconds.
+3. Open [/citizen](http://127.0.0.1:3000/citizen) or [guest reporting](http://127.0.0.1:3000/report). Submit a fictional incident and keep the guest link private.
+4. In [/dispatcher](http://127.0.0.1:3000/dispatcher) review and verify the report. Assign RG-01. If stale, refresh its position from the driver tab. As driver acknowledge, depart and mark arrival.
+5. In [/paramedic](http://127.0.0.1:3000/paramedic) request a resource. As hospital staff accept it, or decline with a reason and have the crew submit another request. A documented no-transport outcome is also possible at scene.
+6. Once accepted, start transport and mark hospital arrival as driver. Submit the generated simulation handover as paramedic, then confirm receipt as hospital staff. As driver confirm readiness to release the ambulance and close the incident. End the shift.
+7. Expand the incident timeline or open [/admin](http://127.0.0.1:3000/admin) for the operational audit.
 
-**Location privacy** — Use synthetic points for demonstrations. A submitted GPS point persists locally. The MapLibre map uses a simulated grid by default. Load OSM streets sends requests for the visible area to OpenStreetMap. Avoid this option for sensitive locations. Driver positions are manually simulated. No driver device tracking runs. If WebGL is unavailable the app offers a basic coordinate grid.
+**Location privacy** — Use synthetic points for demonstrations. A submitted GPS point persists locally. The MapLibre map uses a simulated grid by default. Load OSM streets sends requests for the visible area to OpenStreetMap. Avoid this option for sensitive locations. Driver GPS is opt-in during a shift and stops when the tab is hidden. Restart sharing explicitly on return. Dispatch retains the last point until replaced or the shift ends. If WebGL is unavailable the app offers a basic coordinate grid.
 
-Only the first three roles have operational controls. The other dashboards demonstrate access control. To install, use the download button when offered or your browser's install menu. Offline navigation shows a fallback. Reconnect before retrying a submission in the same open form.
+All six roles have dedicated controls or read-only views. To install, use the download button when offered or your browser's install menu. Offline navigation shows a fallback. Reconnect before retrying a submission in the same open form.
 
 ## Commands
 

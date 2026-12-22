@@ -2,7 +2,19 @@
 
 ## Current milestone
 
-Milestone 2 covers interactive reporting and dispatch in the local academic PWA. The original foundation is preserved at commit 5bdf2a4. The design follows the finalized PWA proposal and project instructions.
+Milestone 3 implements live vehicle tracking and hospital coordination in the six-role simulation. The baseline is GitHub commit c703edc. The original PWA foundation is 5bdf2a4.
+
+## Milestone 3
+
+- The driver starts an explicit foreground GPS watch while on duty. Hiding the page stops the watch. A manual simulation path remains available. The dispatcher sees the latest marker, source, accuracy for GPS and stale warning. A unit without a point newer than 30 seconds is unavailable for a new assignment.
+- Assigned drivers progress through acknowledgement, travel, scene arrival, accepted transport and hospital arrival. A crew member can document no transport instead. Only the driver's readiness confirmation releases the unit after completion.
+- One linked paramedic requests a resource, responds to rejection by submitting a new referral and records a fictional handover. One fictional hospital manages emergency beds, ICU beds and ventilators and confirms receipt. Capacity must be reconfirmed after 15 minutes. Pending and accepted pre-transport referrals expire after ten minutes.
+- Timelines show role and time for each step. The admin audit combines recent events, shift boundaries and published capacity. Guest links remain status-only.
+- Migration 003 adds hospitals, referrals, handovers and audit_log. No real service is connected.
+
+### Verification
+
+Repeat setup, lint, production build and seven Node test results passed including the parent test. An Edge assertion verified marker movement between injected GPS positions. Edge exercised all six roles with synthetic coordinates, a decline followed by acceptance and hospital receipt, plus a guest case without transport. The isolated API suite also covered duplicate GPS samples, stale assignment denial, expiry and contention for the last slot. Initial test failures exposed teardown ordering, a misplaced client directive and a selector matching both timeline and current status. These were corrected. An interrupted demonstration case was closed via the documented no-transport flow. Local previews are excluded from Git.
 
 ## Milestone 2
 
@@ -21,7 +33,7 @@ The API suite reported six passes including the parent test. The expanded Edge e
 
 One Next.js 16.5.3 App Router application serves all six roles. JavaScript and JSX, React 19.3.1, Tailwind 4.3.5, a JavaScript shadcn configuration and local Button component, Lucide and Motion implement the landing page, responsive themes and original schematic. The manifest, icons, browser install prompt handler and public offline page are in place.
 
-Express 5.3.0 validates requests with Zod and uses Pino for minimal request logs. Passwords are salted with scrypt. Redis 7.4.12 stores expiring sessions. Socket.IO 4.8.4 sends scoped refresh signals after transactions. One demo fleet serves one area. The API verifies the dashboard role and limits records to the citizen or assigned driver. Paramedic, hospital and system admin routes have protected shells only.
+Express 5.3.0 validates requests with Zod and uses Pino for minimal request logs. Passwords are salted with scrypt. Redis 7.4.12 stores expiring sessions. Socket.IO 4.8.4 sends scoped refresh signals after transactions. One demo fleet serves one area. The API verifies the dashboard role and limits records to the citizen or assigned driver. Those routes began as protected shells and received their workflows in Milestone 3.
 
 PostgreSQL 16.15 with PostGIS 3.5 runs in Compose. Migration 001 created users, vehicles, incidents, reports, assignments and events. The runner tracks migrations separately. The seed created one demo user per role and one simulated ambulance RG-01. SQL enforces one active assignment per vehicle. Reports accept manual and GPS points as well as four presets. The end-exercise action frees the unit and preserves history.
 
@@ -44,9 +56,9 @@ Local previews are under .local/previews and excluded from Git. The browser exer
 
 - Public reporting is simulated. Use synthetic coordinates. The default grid is illustrative. No live agencies, patient data, road routing, background dispatch or external notifications.
 - A retry key survives in the open form only. Reconnection refreshes the current snapshot. Durable event replay, account provisioning, multi-organization permissions and session hardening remain open. Local credentials and plain HTTP loopback are for demonstration only.
-- Physical phone installation, HTTPS, Urdu, GPS interruptions, load tests and the research comparisons have not been verified. The current exercise closure is a shortcut pending real shift and handover rules.
+- Physical phone installation, HTTPS, Urdu, GPS interruptions, load tests and the research comparisons have not been verified. GPS tests use browser emulation. No background tracking is promised.
 - Limited RAM and C drive space make additional containers expensive. The npm cache is on D. Docker and Windows manage their own storage. ESLint 9.39.5 emitted an end-of-support warning. The current React lint plugin declares support through ESLint 9. Plan a compatible update.
-- Next milestone should add consent-based foreground driver GPS, stale-position exclusion, hospital capacity, referrals and handover. Current availability uses manually simulated shifts and positions only.
+- Next milestone should add routing, vehicle capability checks, ETA estimates and field testing on two devices. The current system models one facility and one resource per transfer.
 
 ## Project references
 

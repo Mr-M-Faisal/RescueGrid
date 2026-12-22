@@ -21,6 +21,7 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
   t.after(async () => {
     for (const s of sockets) s.disconnect();
     server?.kill();
+    await alternate.end();
     await pool.query("DROP DATABASE " + name + " WITH (FORCE)");
     await pool.end();
   });
@@ -35,19 +36,16 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
     password: env.POSTGRES_PASSWORD,
   });
   await alternate.connect();
-  try {
-    for (const role of ["citizen", "driver"])
-      await alternate.query(
-        "INSERT INTO users(email,role,password_hash) VALUES($1,$2,$3)",
-        [
-          "other" + role + "@rescuegrid.test",
-          role,
-          await hash(env.DEMO_PASSWORD),
-        ],
-      );
-  } finally {
-    await alternate.end();
-  }
+  for (const role of ["citizen", "driver"])
+    await alternate.query(
+      "INSERT INTO users(email,role,password_hash) VALUES($1,$2,$3)",
+      [
+        "other" + role + "@rescuegrid.test",
+        role,
+        await hash(env.DEMO_PASSWORD),
+      ],
+    );
+
   async function start() {
     server = fork("apps/api/index.js", [], { env, silent: true });
     server.stderr.pipe(process.stderr);
@@ -174,6 +172,22 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
     await call("driver", "/shift/start", pos, 409);
     await call("driver", "/shift/move", { point: [73.08, 31.43] });
     assert.equal((await dash("dispatcher")).fleet[0].lng, 73.08);
+    const shift = (await dash("driver")).fleet[0].shift;
+    const gps = {
+      shift,
+      point: [73.12, 31.42],
+      accuracy: 8,
+      sampledAt: Date.now(),
+    };
+    await call("driver", "/shift/move", gps);
+    await call("driver", "/shift/move", gps, 409);
+    assert.equal((await dash("dispatcher")).fleet[0].gps, true);
+    await alternate.query(
+      "UPDATE vehicles SET located_at=now()-interval '35 seconds'",
+    );
+    assert.equal((await dash("dispatcher")).fleet[0].state, "Stale");
+    await reserve();
+    await call("driver", "/shift/move", pos);
   });
   await t.test(
     "Two competing reservations and scoped acknowledgement",
@@ -208,7 +222,7 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
     },
   );
   await t.test(
-    "API restart, persistent state, release and logout",
+    "Restart, referral expiry, decline, acceptance, handover and release",
     async () => {
       sockets.forEach((s) => s.disconnect());
       server.kill();
@@ -216,12 +230,128 @@ test("PostGIS dispatch and recovery", { timeout: 60000 }, async (t) => {
       seed();
       await start();
       assert.equal((await dash("driver")).incidents[0].status, "Acknowledged");
-      await call("dispatcher", "/incidents/" + id + "/close", {});
+      const move = (role, action, data = {}, code = 200) =>
+        call(role, "/missions/" + id + "/" + action, data, code);
+      await move("otherdriver", "depart", {}, 403);
+      await move("driver", "scene", {}, 409);
+      await move("driver", "depart");
+      await move("driver", "scene");
+      const hospital = async () => (await dash("hospital")).hospitals[0];
+      const target = { hospital: (await hospital()).id, resource: "icu" };
+      const capacity = { beds: 3, icu: 1, ventilators: 2, revision: 0 };
+      await call("citizen", "/capacity", capacity, 403);
+      await call("hospital", "/capacity", capacity);
+      await call("hospital", "/capacity", capacity, 409);
+      await move("paramedic", "refer", target);
+      const request = async () => ({
+        referral: (await dash("hospital")).incidents[0].referral,
+      });
+      const first = await request();
+      await move("driver", "transport", first, 409);
+      await move("hospital", "decline", { ...first, reason: "Test closure" });
+      await move("paramedic", "refer", target);
+      const second = await request();
+      await move("hospital", "accept", first, 409);
+      await alternate.query(
+        "UPDATE hospitals SET updated_at=now()-interval '20 minutes'",
+      );
+      await move("hospital", "accept", second, 409);
+      await call("hospital", "/capacity", { ...capacity, revision: 1 });
+      await move("hospital", "accept", second);
+      assert.equal((await hospital()).icu, 0);
+      await alternate.query(
+        "UPDATE referrals SET expires_at=now()-interval '1 second' WHERE status='Accepted'",
+      );
+      await move("driver", "transport", second, 409);
+      for (let n = 0; n < 65 && (await hospital()).icu === 0; n++)
+        await new Promise((resolve) => globalThis.setTimeout(resolve, 100));
+      assert.equal((await hospital()).icu, 1);
+      await move("paramedic", "refer", target);
+      const last = await request();
+      await move("hospital", "accept", last);
+      await move("driver", "transport", last);
+      await move("driver", "arrive");
+      await move("paramedic", "handover", { ...last, reference: "SIM-123" });
+      await move("driver", "ready", {}, 409);
+      await move("hospital", "receive", last);
+      await move("driver", "ready");
+      const history = (await dash("citizen")).incidents.find(
+        (item) => item.id === id,
+      ).timeline;
+      assert.equal(history.at(-1).status, "Closed");
+      assert.ok(history.every((event) => event.detail === null));
+      assert.ok(
+        (await dash("admin")).audit.some(
+          (event) => event.action === "Capacity published",
+        ),
+      );
+      assert.equal((await hospital()).icu, 0);
       assert.equal((await dash("dispatcher")).fleet.length, 1);
       await call("driver", "/shift/end", {});
       assert.equal((await dash("dispatcher")).fleet[0].lng, null);
       await call("driver", "/logout", {}, 204);
       await call("driver", "/dashboard/driver", null, 401);
+    },
+  );
+
+  await t.test(
+    "Concurrent approvals cannot consume the same remaining slot",
+    async () => {
+      const manager = (await dash("hospital")).hospitals[0];
+      await call("hospital", "/capacity", {
+        revision: manager.revision,
+        beds: 1,
+        icu: 0,
+        ventilators: 0,
+      });
+      const refs = [];
+      for (const driver of ["driver", "otherdriver"]) {
+        const actor = (
+          await alternate.query("SELECT id FROM users WHERE email=$1", [
+            driver + "@rescuegrid.test",
+          ])
+        ).rows[0].id;
+        if (driver === "otherdriver")
+          await alternate.query(
+            "INSERT INTO vehicles(code,driver) VALUES('RG-02',$1)",
+            [actor],
+          );
+        const unit = driver === "driver" ? "RG-01" : "RG-02";
+        const incident = (
+          await alternate.query(
+            "INSERT INTO incidents(status) VALUES('Referral pending') RETURNING id",
+          )
+        ).rows[0].id;
+        await alternate.query(
+          "INSERT INTO reports(id,citizen,incident,category,landmark,location,casualties) SELECT $1,id,$2,'Injury','Test',ST_SetSRID(ST_MakePoint(73.1,31.4),4326),1 FROM users WHERE role='citizen' ORDER BY id LIMIT 1",
+          [crypto.randomUUID(), incident],
+        );
+        await alternate.query(
+          "INSERT INTO assignments(incident,vehicle,dispatcher) SELECT $1,$2,id FROM users WHERE role='dispatcher'",
+          [incident, unit],
+        );
+        const referral = (
+          await alternate.query(
+            "INSERT INTO referrals(incident,hospital,resource,requested_by,status,expires_at) SELECT $1,$2,'beds',id,'Pending',now()+interval '10 minutes' FROM users WHERE role='paramedic' RETURNING id",
+            [incident, manager.id],
+          )
+        ).rows[0].id;
+        refs.push({ incident, referral });
+      }
+      const responses = await Promise.all(
+        refs.map(({ incident, referral }) =>
+          fetch(url + "/missions/" + incident + "/accept", {
+            method: "POST",
+            headers: {
+              authorization: "Bearer " + tokens.hospital,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({ referral }),
+          }),
+        ),
+      );
+      assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
+      assert.equal((await dash("hospital")).hospitals[0].beds, 0);
     },
   );
 });

@@ -553,3 +553,65 @@ article h3 {
     padding-top: 20px;
   }
 }
+.tracking {
+  border-top: 1px solid var(--line);
+  width: 100%;
+  padding-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  justify-content: space-between;
+}
+.tracking p,
+.history,
+.actions p {
+  font-size: 14px;
+  margin: 7px 0;
+}
+.tracking div {
+  max-width: 640px;
+}
+.actions {
+  max-width: 380px;
+  min-width: 0;
+}
+.actions:empty {
+  display: none;
+}
+.history summary,
+.actions summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  margin: 14px 0;
+}
+.history ol {
+  border-left: 2px solid var(--line);
+  padding-left: 16px;
+  line-height: 1.6;
+}
+.history li {
+  margin: 10px 0;
+}
+.work section + section {
+  margin-top: 20px;
+}
+.work article {
+  flex-wrap: wrap;
+}
+.work article > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.geoMark.stale {
+  background: #97450c;
+}
+@media (max-width: 700px) {
+  .tracking {
+    display: block;
+  }
+  .work article,
+  .actions {
+    width: 100%;
+  }
+}
