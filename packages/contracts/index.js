@@ -63,3 +63,13 @@ export function covers(area, lng) {
     (area === "East" && lng >= 73.1)
   );
 }
+
+export const dispatchPolicy = {
+  target: 360,
+  minimum: 720,
+  penalty: 60,
+  maxExtra: 90,
+  matrixLimit: 50,
+  jointLimit: 8,
+  jobLimit: 12,
+};

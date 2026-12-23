@@ -1,4 +1,41 @@
 export const ur = {
+  "Position sample": "مقام کی اطلاع کا وقت",
+  "Newly outside six minutes": "اب چھ منٹ کی حد سے باہر",
+  "Forecast calls at risk": "متاثر ہونے والی متوقع کالیں",
+  "New 12-minute gaps": "بارہ منٹ کی حد سے باہر نئے علاقے",
+  "Next-call coverage": "اگلی کال کے لیے دستیابی",
+  "Fastest by road": "سڑک کے ذریعے تیز ترین",
+  "Coverage-aware choice": "علاقائی دستیابی کے لحاظ سے انتخاب",
+  "Road seconds plus 60 seconds per forecast call losing coverage. At most 90 extra travel seconds.":
+    "سفر کے وقت میں ہر متاثرہ متوقع کال کے لیے ۶۰ سیکنڈ شامل ہیں۔ اضافی سفر زیادہ سے زیادہ ۹۰ سیکنڈ ہے۔",
+  "No compatible forecast. Showing road coverage only.":
+    "موافق پیش گوئی دستیاب نہیں۔ صرف سفری وقت کے مطابق علاقے دکھائے گئے ہیں۔",
+  "Calculation time": "حساب کا وقت",
+  "Compare zone impacts": "علاقوں پر اثرات کا موازنہ",
+  "Preview dispatch of": "گاڑی بھیجنے کا جائزہ",
+  "Before dispatch": "روانگی سے پہلے",
+  "After dispatch": "روانگی کے بعد",
+  "Inspect coverage zone": "علاقائی دستیابی دیکھیں",
+  "Generic next call. Teal meets six minutes, amber meets twelve, red is beyond twelve or has no unit.":
+    "عام اگلی کال۔ سبزہ مائل نیلا چھ منٹ، زرد بارہ منٹ، سرخ بارہ منٹ سے زیادہ یا کوئی گاڑی نہیں۔",
+  "Assignment rationale": "انتخاب کی وجہ",
+  "Dispatch plan changed. Review again.":
+    "روانگی کا منصوبہ بدل گیا۔ دوبارہ جائزہ لیں۔",
+  "Road coverage unavailable": "سڑک کے ذریعے دستیابی معلوم نہیں",
+  "No eligible unit": "کوئی موزوں گاڑی نہیں",
+  "Coverage fleet limit exceeded": "دستیابی کے تجزیے کی حد سے زیادہ گاڑیاں",
+  "Joint dispatch only. Standby placement supports four units.":
+    "صرف مشترکہ روانگی۔ انتظار کے مقامات کے لیے چار گاڑیوں کی حد ہے۔",
+  "Joint planning supports eight units. Use individual dispatch.":
+    "مشترکہ منصوبہ بندی آٹھ گاڑیوں تک ہے۔ انفرادی انتخاب کریں۔",
+  "Outside first 12 slots": "پہلی بارہ درخواستوں سے باہر",
+  "No remaining crew": "کوئی عملہ باقی نہیں",
+  "No eligible road route": "کوئی موزوں راستہ نہیں",
+  "Up to eight units and twelve verified slots. Distinct incidents come first. Refresh after each confirmation.":
+    "آٹھ گاڑیاں اور بارہ تصدیق شدہ درخواستیں۔ الگ واقعات کو ترجیح ہے۔ ہر تصدیق کے بعد تازہ کریں۔",
+  "Joint plan": "مشترکہ منصوبہ",
+  "Single review": "انفرادی جائزہ",
+  "Manual dispatch": "دستی روانگی",
   "Registered account": "رجسٹرڈ اکاؤنٹ",
   "Use the password set for your simulation account.":
     "اپنے مشقی اکاؤنٹ کا پاس ورڈ استعمال کریں۔",

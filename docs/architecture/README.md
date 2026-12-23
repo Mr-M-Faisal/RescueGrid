@@ -176,7 +176,25 @@ Track mission state per vehicle in multi-unit cases. Preserve original witness r
 
 ### Dispatch decisions
 
-The dispatcher specifies exercise requirements at verification. Exclude unavailable, stale or unstaffed units and those missing any requested equipment or skill. Rank remaining units by road seconds to the incident and break ties by code. Show the presence of another idle, fresh unit within 2 km of the candidate as a straight-line coverage indicator. This indicator does not change the ordering.
+The dispatcher specifies exercise requirements at verification. Exclude unavailable, stale or unstaffed units and those missing any requested equipment or skill. Rank remaining units by road seconds to the incident and break ties by code. For each of ten representative points, retain the quickest two eligible responders by road time. When a candidate leaves, its backup takes over wherever that candidate was first. Use provider boundaries for each point. The operational map and the zone comparison serve different purposes.
+
+```mermaid
+flowchart TD
+  Scene[Verified scene and requirements] --> Eligibility[Available and eligible units]
+  Eligibility --> Fastest[OSRM scene routes]
+  Eligibility --> Zones[Zone matrix for next generic call]
+  Forecast[Latest synthetic forecast] --> Loss[Demand losing six-minute coverage]
+  Zones --> Loss
+  Loss --> Compare[Before and after for each choice]
+  Fastest --> Compare
+  Compare --> Review[Dispatcher review]
+  Review --> Recheck[Lock fleet and recompute]
+  Recheck -->|Changed| Review
+  Recheck -->|Confirmed| Commit[Assignment and decision record]
+  Commit --> Refresh[Post-commit refresh]
+```
+
+Joint matching groups the first twelve verified mission slots by original incident. All slots of a family inherit the same location and requirements. The optimizer assigns distinct units to the selected slots. With five to eight available units, the dispatcher gets joint matches without an exponential standby search. Pending standby orders exclude a unit from joint planning. Individual dispatch can still preempt such an order.
 
 The API locks the fleet in code order during confirmation and recomputes the comparison. Choosing a different unit or proceeding without a road estimate requires a reason. A reason cannot bypass exclusions. This small-fleet lock strategy trades throughput for consistency and should be revisited before load testing.
 

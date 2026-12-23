@@ -27,7 +27,7 @@ Use JSON and send Authorization with Bearer and the sign-in token. Tokens live i
 | POST /shift/end | Driver sends an empty object. Busy units receive 409. |
 | POST /incidents/:id/verify | Dispatcher confirms a reported case with an empty object. Only verified cases can be assigned. |
 | POST /reports | Citizen sends requestId UUID, category, landmark, point and integer casualties 1–99. Reuse the UUID for retries. Returns id and status. |
-| POST /incidents/:id/assign | Dispatcher supplies vehicle code, optional override reason and the dashboard's replaces value after a release. A stale replacement receives 409. |
+| POST /incidents/:id/assign | Dispatcher supplies vehicle code, the reviewed token or joint review, a reason when required and the dashboard's replaces value after a release. A stale replacement receives 409. |
 | POST /incidents/:id/acknowledge | Assigned driver sends the active assignment ID in assignment. A released assignment cannot be acknowledged. |
 | POST /assignments/:id/decline | Assigned driver declines before acknowledgement. |
 | POST /assignments/:id/breakdown | Driver reports a breakdown before reaching the scene. |
@@ -71,8 +71,10 @@ POST /shift/move accepts a simulated point, or point plus sampledAt (Unix millis
 ## Allocation
 
 - POST /registry is admin-only. Supply kind unit with code RG- plus 2 to 5 digits, skills and equipment arrays, or kind hospital with name and base landmark. The response lists generated demo addresses. See packages/contracts for allowed values.
-- POST /incidents/:id/verify accepts needs, an array of capability names. GET /plans/:id is dispatcher-only and returns ordered units with exclusions, capabilities, nearby backup indicator and optional trip in seconds, metres and longitude-latitude coordinates.
-- POST /incidents/:id/assign takes vehicle and optional reason (4 to 160 characters when overriding). A conflict requires review. No automatic assignment occurs.
+- POST /incidents/:id/verify accepts needs, an array of capability names. GET /plans/:id is dispatcher-only and returns ordered units with exclusions, capabilities, service area and optional trip in seconds, metres and longitude-latitude coordinates.
+- GET /plans/:id?impact=1 returns rows, best, forecast, impact, unavailable, expires (Unix milliseconds), token and elapsed (milliseconds). Impact includes ten baseline rows, choices keyed by unit code and the balanced suggestion. Each choice includes after, lost, gaps, risk, extra and score. Missing forecasts leave risk and score null. The road matrix is optional for individual dispatch.
+- POST /incidents/:id/assign accepts vehicle and the token for a single review. An alternative or a missing route requires a trimmed reason of 4–160 characters. Legacy manual callers without a token must always give a reason. Joint confirmation sends joint containing the original input and token from /standby/preview plus the reason alongside joint. Never combine both review modes. A stale review or unconfirmed pair returns 409. Manual reasons cannot bypass availability, capability or area restrictions.
+- Only the dispatcher receives dispatch_review on an active assignment. It includes the review source, selected vehicle, calculation time, forecast reference, coverage-aware suggestion and selected impact where available. Joint confirmations retain the batch forecast, target, lost demand, uncovered zones and waiting count separately.
 - GET /plans/:id?resource=icu lists destinations for dispatchers or the assigned paramedic. Other values are beds and ventilators. Referral creation checks capacity again.
 - Active dashboard and guest tracking responses include eta in seconds or null where unavailable. Citizen and guest responses omit route geometry. The admin dashboard includes registry entries.
 
@@ -101,7 +103,7 @@ Admin and dispatcher can GET /standby for the registry and 50 most recent study 
 | /relocation | Linked driver | order ID and outcome arrived or declined. Superseded orders return 409. Simulated arrival requires a simulated last position. |
 | /standby/study | Admin | forecast ID and requestId UUID. Requires at least four active sites. Saves the comparison and an audit record. |
 
-Joint matches use the existing incident assignment endpoint. Confirmation repeats duty, freshness, capability and availability checks. A coverage-based selection records the forecast reference in the reason. Missing travel matrices return 503. The driver and dispatcher fleet views include standby_id and standby. Socket invalidations follow commit.
+Joint previews include excluded entries with slot ID and reason, waiting including deferred requests, expires, and dispatchOnly. The live limits are eight eligible units for joint dispatch, four for standby moves, and twelve verified mission slots in ascending ID order. Joint matches use the existing incident assignment endpoint. Confirmation repeats duty, freshness, capability and availability checks. A coverage-based selection records the forecast reference in the reason. Missing travel matrices return 503. The driver and dispatcher fleet views include standby_id and standby. Socket invalidations follow commit.
 
 ## M11 reports
 

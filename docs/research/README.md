@@ -1,5 +1,17 @@
 # Evaluation protocol
 
+## Live dispatch comparison
+
+Milestone 14 adds a dispatcher aid outside the frozen policy evaluation. For each fresh, staffed, idle ambulance, use the local OSRM matrix to measure directed travel times to the ten fictional zone points. Mask destinations outside its provider area. A backup can cover a generic next call even when it lacks equipment required by the current scene. This comparison assumes no simultaneous moves, no traffic and no additional service delay.
+
+For each eligible selection, remove that vehicle. Compare each zone's quickest remaining time with its original time. A newly lost zone met the six-minute target before removal and now exceeds it or has no eligible responder. The twelve-minute warning uses the same crossing rule. Already-uncovered zones remain visible on the map and contribute no new loss.
+
+Expected calls at risk equal the sum of the newly lost zones' final next-hour estimates from the latest saved run. These are synthetic expectations, not observed missed calls. Unavailable or incompatible forecasts leave risk unknown. With no usable road matrix or more than 50 available units, omit the impact calculation and retain individual dispatch. The 50-unit limit is a bound on this query, independent of the earlier location delivery test.
+
+The exercise comparison score is road seconds plus 60 times expected calls at risk. Consider only routed candidates within 90 seconds of the fastest eligible route. Score ties retain the earlier road-time order, then vehicle code. This cap is an illustrative single-dispatch constraint. The joint optimizer keeps its existing multi-call objective and configurable coverage target. Neither rule authorizes dispatch. Calculation times measure wall-clock work on the API server, including routing. Assignment timings include fleet lock waits and revalidation. They exclude browser rendering and the final database commit. The frozen results below do not measure the new interface.
+
+## Matched study
+
 Generate 20 matched runs of 500 fictional incidents each on selected Faisalabad roads. Freeze seeds, fleet, service times, disruptions and software versions. Split training, validation and later held-out periods chronologically. The matched study and initial sensitivity checks are recorded below.
 
 ### Milestone 5 comparison

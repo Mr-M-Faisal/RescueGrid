@@ -187,6 +187,7 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
  CASE WHEN $1 IN ('driver','dispatcher') THEN a.id END assignment,
  CASE WHEN $1 IN ('driver','dispatcher') THEN a.issue END issue,
  CASE WHEN $1='dispatcher' THEN a.issue_note END issue_note,
+ CASE WHEN $1='dispatcher' AND i.status!='Closed' THEN a.decision->'review' END dispatch_review,
  CASE WHEN $1='dispatcher' THEN (SELECT max(id) FROM assignments WHERE incident=i.id AND released_by IS NOT NULL) END replaces,
  i.needs,i.created_at,r.category,
  CASE WHEN $1='dispatcher' THEN original.landmark END original_landmark,

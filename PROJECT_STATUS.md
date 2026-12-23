@@ -2,7 +2,23 @@
 
 ## Current milestone
 
-### Milestone 13 · User registration, accounts and organization access
+### Milestone 14 · Advanced dispatch intelligence and coverage impact
+
+Built on f7d85ac. The seven additions are per-candidate road coverage, forecast calls at risk, a ten-zone comparison map, a bounded coverage-aware alternative, incident-aware joint matching, stale confirmation checks and timed assignment records. The dispatcher keeps control. No schema changes or new dependencies were needed.
+
+### Results and verification
+
+- With TEST_ROADS and TEST_FORECAST enabled, `npm.cmd run check` passed lint, all 28 Node test results with zero skips and the production build. Deterministic fixtures cover tied responders, provider boundaries, missing forecasts, crossing the six- and twelve-minute thresholds and excluding excess detours. The integration run rejected outdated single and joint confirmations and exercised a five-unit joint plan with deferred slots.
+- A separate local check simulated an OSRM failure and a 51-unit fleet. Both returned unavailable coverage explicitly. The latter skipped the matrix entirely. The production dependency audit reported zero known vulnerabilities.
+- Edge over loopback HTTPS compared ten zones, switched candidates and map states, displayed the forecast alternative and inspected the rationale after an override. Lint passed again after strengthening the browser assertion.
+- The first HTTPS run timed out on the second casualty after the driver refreshed their position. The old choice could remain visible while the comparison was loading. Fleet changes now clear superseded options. The test checks the committed position timestamp on the dispatcher screen before confirming. Busy-unit motion no longer invalidates an unrelated individual comparison.
+- A subsequent run stalled in forecast selection because the test read a placeholder before the saved list refreshed. The forecast and analytics tests now wait for a selected, enabled option. Lint passed again after that test-only change.
+- The next Edge run passed multi-crew dispatch, handover, exports, six-role Urdu and cache checks, then timed out awaiting the initial GPS position in the disconnect exercise. The test now waits for a committed shift before injecting a position and checks the API response. This preserves rejection of old samples. The disconnect exercise runs first on a fresh database.
+- After the changes, the full check again passed all 28 results and the production build. Lint and the final continuous HTTPS suite passed on one temporary database, including the GPS response, one-minute offline interval, registration, guest retries, forecasts, zone comparison, two crews, hospital handover, PDF and Excel, all six Urdu roles and cache isolation. The Git snapshot scan covered 115 files and found no local secrets, key material or private artifacts.
+- The simulation adds 60 seconds per expected call losing six-minute coverage and allows at most 90 extra travel seconds for its secondary suggestion. Results describe a generic next call at a representative point. They do not validate response outcomes. Individual impact is bounded at 50 available units, joint dispatch at eight units and twelve verified slots, and standby placement at four units. The frozen study is unchanged.
+- Next evaluate the live rule using matched overlapping calls and a shifted geographic demand profile. Physical-device checks remain open.
+
+## Milestone 13 · User registration, accounts and organization access
 
 Built on 83058e5. Citizen-only signup, staff provisioning, account suspension and password changes, organization boundaries, geographic permissions, searchable administration and account settings are available through the existing six dashboards. Hospital colleagues share their facility's capacity and decisions. Crew records still require individual vehicle links. System administrators and dispatchers oversee the simulation network.
 

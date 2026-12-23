@@ -34,11 +34,18 @@ try {
   const desk = await login("dispatcher");
   const fleet = desk.locator(".control p").filter({ hasText: "RG-01" });
   await driver.getByText("Start shift", { exact: true }).click();
+  // A geolocation override is timestamped when installed. Wait until the new
+  // shift has committed so the simulator never replays a pre-shift position.
+  await driver.getByText("Share live GPS", { exact: true }).waitFor();
   await driver.context().grantPermissions(["geolocation"], { origin: base });
+  const update = driver.waitForResponse(
+    (r) => r.url().endsWith("/shift/move") && r.request().method() === "POST",
+  );
   await driver
     .context()
     .setGeolocation({ latitude: 31.42, longitude: 73.08, accuracy: 7 });
   await driver.getByText("Share live GPS").click();
+  assert.equal((await update).status(), 200, "First on-shift GPS sample");
   await fleet.filter({ hasText: /GPS .*7 m/ }).waitFor();
   await driver.context().setOffline(true);
   await driver.locator("[inert]").first().waitFor();

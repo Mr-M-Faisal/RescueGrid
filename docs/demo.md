@@ -8,6 +8,12 @@ Use fictional details only. Begin by identifying the app as an academic simulati
 2. For the live exercise, follow the [Windows setup](../README.md) and start the local application if it is stopped. Check readiness, local routing and a saved seed-42 forecast. Reserve separate tabs for each role using the sign-in page. Use only synthetic shifts and capacity in a dedicated demo environment.
 3. Confirm the demo driver is free, the hospital can publish a free bed and there are no conflicting open assignments. Do not clear an existing database to prepare the demo.
 
+## Next-call coverage rehearsal
+
+Use two fresh shifts at Clock Tower and D Ground and a fictional Canal Road collision with no special requirements. Train a synthetic forecast first. Verify the report, expand Compare zone impacts and switch the candidate. Select Clock Tower in the zone list and compare the nearest remaining unit and road time. Check whether six-minute coverage changes. A slower backup can still meet the target.
+
+Show both suggestions even when they agree. State the forecast ID, the expected calls losing coverage and the additional travel seconds. Choose an eligible alternative with a reason and inspect Assignment rationale. For the multiple-casualty exercise, analyze coverage again after each assignment. Refresh a driver's position if it goes stale. These observations are local simulation outputs.
+
 ## Accounts and access rehearsal
 
 Use the isolated HTTPS test setup or separate browser profiles for each role. Never project the sign-in values. Start with a fictional citizen alias. Sign in, change the test password and re-enter the citizen dashboard with the new password.

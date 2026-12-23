@@ -3,28 +3,41 @@ import { useTranslate } from "@/lib/locale";
 import { useState, useEffect } from "react";
 import { areas, capabilities } from "../../../packages/contracts";
 import { api } from "../lib/api";
+import { Impact, Tradeoff, useExpired } from "./impact";
 import { Button } from "./ui/button";
 
 export function usePlan(id, resource, revision) {
   const [result, set] = useState(null);
+  // Stop offering a superseded dispatch while its new road comparison loads.
+  const fleet = resource
+    ? null
+    : JSON.stringify(
+        revision.fleet.map((v) => [
+          v.code,
+          v.state,
+          v.state === "Available" ? v.located_at : null,
+        ]),
+      );
   const path = id
-    ? "/plans/" + id + (resource ? "?resource=" + resource : "")
+    ? "/plans/" + id + (resource ? "?resource=" + resource : "?impact=1")
     : null;
   useEffect(() => {
     if (!path) return;
     let active = true;
     api(path)
       .then((rows) => {
-        if (active) set({ path, rows });
+        if (active) set({ path, rows, fleet });
       })
       .catch(() => {
-        if (active) set({ path, rows: [] });
+        if (active) set({ path, fleet, rows: resource ? [] : { rows: [] } });
       });
     return () => {
       active = false;
     };
-  }, [path, revision]);
-  return path && result?.path === path ? result.rows : null;
+  }, [path, revision, fleet]);
+  return path && result?.path === path && result.fleet === fleet
+    ? result.rows
+    : null;
 }
 export function Travel({ trip }) {
   const tr = useTranslate();
@@ -77,7 +90,9 @@ export function Options({ verify = false }) {
     </fieldset>
   ));
 }
-export function Choices({ rows, change, busy, preview }) {
+export function Choices({ plan, change, busy, preview, shown }) {
+  const rows = plan?.rows;
+  const expired = useExpired(plan?.expires);
   const tr = useTranslate();
 
   const [reason, set] = useState("");
@@ -92,6 +107,10 @@ export function Choices({ rows, change, busy, preview }) {
           "Fastest eligible unit by OSRM travel time. No traffic adjustment.",
         )}
       </p>
+      {expired && (
+        <p role="alert">{tr("Dispatch plan changed. Review again.")}</p>
+      )}
+      {!!rows.length && <Impact plan={plan} shown={shown} preview={preview} />}
       {manual && (
         <label>
           {tr("Override or manual reason")}
@@ -128,13 +147,14 @@ export function Choices({ rows, change, busy, preview }) {
                 <p>
                   <Travel trip={v.trip} />
                 </p>
-                <p>
-                  {tr(
-                    v.nearby
-                      ? "Another idle unit within 2 km"
-                      : "No other idle unit within 2 km",
-                  )}
-                </p>
+                <Tradeoff choice={plan.impact?.choices[v.name]} />
+                <small>
+                  {tr("Position sample")} ·{" "}
+                  <time dateTime={v.located_at}>
+                    {new Date(v.located_at).toLocaleTimeString()}
+                  </time>
+                </small>
+                <br />
                 {v.trip && (
                   <button
                     type="button"
@@ -145,10 +165,13 @@ export function Choices({ rows, change, busy, preview }) {
                   </button>
                 )}
                 <Button
-                  disabled={busy || (override && reason.trim().length < 4)}
+                  disabled={
+                    busy || expired || (override && reason.trim().length < 4)
+                  }
                   onClick={() =>
                     change("assign", {
                       vehicle: v.name,
+                      token: plan.token,
                       reason: override ? reason : undefined,
                     })
                   }

@@ -51,10 +51,9 @@ export async function rank(rows, origin, kind) {
   return ranked;
 }
 export function summary(rows) {
-  return rows.map(({ name, blocked, trip, nearby }) => ({
+  return rows.map(({ name, blocked, trip }) => ({
     name,
     blocked,
-    nearby,
     seconds: trip?.seconds ?? null,
     meters: trip?.meters ?? null,
   }));

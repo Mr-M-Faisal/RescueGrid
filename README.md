@@ -65,6 +65,17 @@ Sign in as admin to register ambulances with crew skills and equipment, or hospi
 
 To compare units, start RG-01 at D Ground and RG-20 at Clock Tower using driver-rg-20@rescuegrid.test in a separate tab. Refresh both positions before assignment. Verify a report near Clock Tower with no requirements to compare times. Select monitor on another report to see RG-20 excluded. Use the reason field to choose a slower eligible unit. Publish free counts at both facilities to compare destinations. Travel times are fictional exercise estimates with no live traffic or response delay.
 
+## Compare dispatch choices
+
+Verify an ambulance report as dispatcher. **Next-call coverage** shows the fastest road route and a second, coverage-aware suggestion when a saved forecast and a local road matrix are available. Every eligible unit shows the extra road seconds, newly uncovered zones, expected calls at risk and any new gaps beyond twelve minutes.
+
+1. Expand **Compare zone impacts**. Choose a candidate. Switch between **Before dispatch** and **After dispatch**. Select a zone on the map or in the keyboard-accessible list to compare its nearest available vehicle and travel time.
+2. Check **Forecast #** against the latest saved synthetic run. A missing forecast leaves demand blank. The exercise adds 60 seconds per expected next-hour call losing six-minute coverage to the travel time and considers at most 90 extra travel seconds for the second suggestion. These are demonstration assumptions. The road-time list keeps its original order.
+3. Confirm the fastest eligible route, or enter a reason for a different choice or a manual assignment. Review **Assignment rationale** while the mission is active. Check the position sample time. When the fleet changes, the previous options clear until a new comparison arrives. Review the new plan before confirming. Route or forecast outages never create an estimated arrival of zero.
+4. For several incidents, use **Coverage and standby planning**. Joint matching prioritizes separate incidents, then additional casualty slots. Each confirmation is independent. Recalculate before confirming the next pair. The first twelve verified slots are considered. The panel explains unmatched and deferred slots. Five to eight eligible units allow joint dispatch only. Larger fleets use individual dispatch.
+
+See the [calculation and limitations](docs/research/README.md#live-dispatch-comparison) and [rehearsal](docs/demo.md#next-call-coverage-rehearsal).
+
 ## Coordinate multiple crews
 
 Submit two fictional reports in the same category within 150 metres and ten minutes. In **Duplicate review**, compare the location and casualty estimates. Keep independent reports separate or merge a witness into the earlier case. Undo restores the original submission. Each reporter retains their own tracking reference.

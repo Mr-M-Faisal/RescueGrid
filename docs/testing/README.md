@@ -1,10 +1,16 @@
 # Verification
 
+## Milestone 14 dispatch checks
+
+Run the [isolated workflow](#milestone-11-https-workflow) with both feature flags. Deterministic tests use ten-zone fixtures to exercise exact six-minute coverage, loss of the last backup, twelve-minute gaps, service-area boundaries, missing forecasts, a missing route, tied units and a candidate beyond the extra-travel cap. The PostGIS workflow moves a unit after preview and rejects stale single and joint confirmations, checks decision visibility and exercises five-unit joint planning with more than twelve pending slots.
+
+In the HTTPS rehearsal, the dispatcher opens the impact map, chooses an alternate vehicle and zone, checks ten keyboard controls and switches between before and after. The test then confirms a reasoned override and opens the active mission's rationale. Before a second assignment or reassignment, it waits for the dispatcher choice to show the timestamp of the driver's committed position sample. To rehearse a routing outage, use a separate local test environment without OSRM. Confirm that no road ETA is shown, coverage is unavailable and a reason is required. No real dispatch or live traffic is involved.
+
 ## Milestone 13 access checks
 
 Use the [isolated workflow](#milestone-11-https-workflow) below. No additional services or account secrets are needed. The API tests exercise attempted privilege injection, duplicate aliases, a disabled signup policy, stale settings and account changes, authentication after credential rotation, socket disconnection, rejected old tokens after restoration, protected administrators, last hospital staff protection, a second hospital account, cross-facility capacity isolation, active shift protection and geographic dispatch exclusion.
 
-The first browser exercise opens a desktop administrator and a 390 × 844 touch viewport. It creates a citizen, changes the password, suspends and restores access, checks local session clearance, creates a provider and hospital staff member, verifies facility isolation and changes the account policy. All changes are confined to the test database. The remaining tests use the same database, including the new session policy. The full suite still exercises all six roles and offline recovery. See the [manual walkthrough](../demo.md#accounts-and-access-rehearsal).
+The account browser exercise opens a desktop administrator and a 390 × 844 touch viewport. It creates a citizen, changes the password, suspends and restores access, checks local session clearance, creates a provider and hospital staff member, verifies facility isolation and changes the account policy. All changes are confined to the test database. The disconnect exercise runs first on the fresh database, waiting for shift start before injecting the GPS point. The tests following the account exercise use the new session policy. The full suite still exercises all six roles and offline recovery. See the [manual walkthrough](../demo.md#accounts-and-access-rehearsal).
 
 ## Milestone 12 review workflow
 

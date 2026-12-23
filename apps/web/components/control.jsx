@@ -7,6 +7,7 @@ import { Timeline, Tracker } from "./mission";
 import { useState } from "react";
 import Geo from "./geo";
 import { Button } from "./ui/button";
+import { DispatchRecord } from "./impact";
 import { Failures, Intake } from "./intake";
 import { areas, reviewOnly } from "../../../packages/contracts";
 
@@ -103,9 +104,15 @@ export function Control({ data, act, busy }) {
     null,
     data,
   );
-  const [shown, preview] = useState(null);
+  const [route, showRoute] = useState(null);
+  const shown = route?.id === current?.id ? route?.unit : null;
+  const preview = (unit) => showRoute({ id: current.id, unit });
   const trip =
-    current?.route ?? (plan?.find((v) => v.name === shown) || plan?.[0])?.trip;
+    current?.route ??
+    (
+      plan?.rows.find((v) => v.name === shown && !v.blocked.length) ||
+      plan?.rows[0]
+    )?.trip;
   const ready = data.fleet.filter((v) => v.state === "Available");
   const [facilities, showFacilities] = useState(true);
   const pins = [
@@ -309,12 +316,14 @@ export function Control({ data, act, busy }) {
                 {current.status === "Verified" && (
                   <Choices
                     key={"choices-" + current.id + "-" + current.replaces}
-                    rows={plan}
+                    plan={plan}
+                    shown={shown}
                     change={change}
                     busy={busy}
                     preview={preview}
                   />
                 )}
+                <DispatchRecord record={current.dispatch_review} />
                 <Eta item={current} />
                 <Recovery
                   key={"recovery-" + current.assignment}

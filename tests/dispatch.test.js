@@ -857,6 +857,23 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
         );
         assert.ok(plan.dispatch.length > 0);
       }
+      const review = () => call("dispatcher", "/plans/" + ref + "?impact=1");
+      const initial = await review();
+      assert.ok(initial.elapsed >= 0);
+      if (process.env.TEST_ROADS) {
+        assert.equal(initial.impact.baseline.length, 10);
+        assert.equal(initial.impact.choices["RG-30"].after.length, 10);
+        if (process.env.TEST_FORECAST)
+          assert.ok(initial.forecast && initial.impact.balanced);
+      }
+      await call("backup", "/shift/move", { point: [73.11, 31.407] });
+      await call(
+        "dispatcher",
+        "/incidents/" + ref + "/assign",
+        { vehicle: "RG-30", reason: "Outdated preview", token: initial.token },
+        409,
+      );
+      const latest = await review();
       const plan = await call("dispatcher", "/plans/" + ref);
       assert.equal(plan.filter((v) => !v.blocked.length).length, 2);
       if (process.env.TEST_ROADS) {
@@ -871,6 +888,7 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       await call("dispatcher", endpoint, { vehicle }, 409);
       await call("dispatcher", endpoint, {
         vehicle,
+        token: latest.token,
         reason: "Preserve local coverage",
       });
       const decision = (
@@ -880,6 +898,17 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
         )
       ).rows[0].decision;
       assert.equal(decision.reason, "Preserve local coverage");
+      assert.equal(decision.review.source, "Single review");
+      assert.ok(decision.review.elapsed >= 0);
+      assert.equal(
+        (await dash("dispatcher")).incidents.find((i) => i.id === ref)
+          .dispatch_review.vehicle,
+        vehicle,
+      );
+      assert.ok(
+        !(await dash("citizen")).incidents.find((i) => i.id === ref)
+          .dispatch_review,
+      );
       await call("citizen", "/plans/" + ref, null, 403);
       const options = await call(
         "dispatcher",
@@ -1477,6 +1506,66 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       await call("west", "/shift/start", { point: [73.08, 31.42] }, 409);
     },
   );
+  if (process.env.TEST_FORECAST && process.env.TEST_ROADS)
+    await t.test(
+      "Five-unit dispatch-only planning, excluded slots and stale joint confirmation",
+      async () => {
+        const drivers = [];
+        for (let i = 0; i < 5; i++) {
+          const code = "RG-89" + i;
+          const { accounts } = await call("admin", "/registry", {
+            kind: "unit",
+            code,
+            skills: ["basic", "advanced", "rescue"],
+            equipment: ["monitor", "oxygen", "extrication"],
+          });
+          tokens[code] = (
+            await call(null, "/login", {
+              email: accounts[0],
+              password: env.DEMO_PASSWORD,
+            })
+          ).token;
+          drivers.push(code);
+        }
+        const { id } = await call("citizen", "/reports", {
+          ...body,
+          requestId: crypto.randomUUID(),
+          point: [73.13, 31.43],
+        });
+        await call("dispatcher", "/incidents/" + id + "/verify", {
+          casualties: 13,
+        });
+        for (const code of drivers)
+          await call(code, "/shift/start", { point: [73.079, 31.418] });
+        const input = { forecast: 1, target: 6 };
+        const preview = () => call("dispatcher", "/standby/preview", input);
+        const plan = await preview();
+        assert.equal(plan.dispatchOnly, true);
+        assert.ok(
+          plan.excluded.some((x) => x.reason === "Outside first 12 slots"),
+        );
+        assert.equal(plan.waiting, plan.excluded.length);
+        const send = (p, status) =>
+          call(
+            "dispatcher",
+            "/incidents/" + p.dispatch[0].incident + "/assign",
+            {
+              vehicle: p.dispatch[0].name,
+              reason: "Review joint match",
+              joint: { token: p.token, input },
+            },
+            status,
+          );
+        await call(drivers[0], "/shift/move", { point: [73.08, 31.42] });
+        await send(plan, 409);
+        const updated = await preview();
+        await send(updated, 200);
+        const current = (await dash("dispatcher")).incidents.find(
+          (i) => i.id === updated.dispatch[0].incident,
+        );
+        assert.equal(current.dispatch_review.source, "Joint plan");
+      },
+    );
 });
 
 test("Nearer unit can have a slower road route", async () => {

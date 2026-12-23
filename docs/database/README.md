@@ -1,5 +1,9 @@
 # Storage model
 
+### Milestone 14 · Decision evidence
+
+No schema migration is required. The existing assignments.decision JSON stores the fastest eligible route, candidate times and exclusions, alternative reason and a review object. Candidate summaries include lost zones, newly opened twelve-minute gaps, expected calls at risk, extra seconds and the bounded comparison score when available. The selected review preserves before and after responders for each synthetic zone, elapsed server calculation time, forecast ID and optional joint-match summary. Precise vehicle and incident positions, route geometry and the review token are excluded. Existing decisions without review remain readable.
+
 ### Migration 011
 
 The central organization has ID 1. Each hospital gets a distinct organization with a unique hospital reference. Existing managers are linked during migration. Crew members and vehicles share composite foreign keys on user ID and organization. Citizens have no operational membership. The account_access view returns valid role and organization combinations. No password material enters the directory projection.

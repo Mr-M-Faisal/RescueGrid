@@ -72,6 +72,10 @@ try {
       await trainer.getByLabel("History seed").fill("42");
       await trainer.getByText("Train and compare").click();
       await trainer.getByText(/Outcome pending/).waitFor({ timeout: 75000 });
+      await trainer
+        .getByLabel("Saved forecasts")
+        .locator("option:checked:not([disabled])")
+        .waitFor({ state: "attached" });
       const id = await trainer.getByLabel("Saved forecasts").inputValue();
       await viewer.getByLabel("Saved forecasts").selectOption(id);
       await viewer.getByText(/Outcome pending/).waitFor();
@@ -281,6 +285,21 @@ try {
         await backup.getByText("Start shift").click();
       await backup.getByText("Update position").waitFor();
     }
+    async function refreshedChoice(tab) {
+      const moved = tab.waitForResponse(
+        (r) =>
+          r.url().endsWith("/shift/move") && r.request().method() === "POST",
+      );
+      await tab.getByText("Update position").click();
+      const response = await moved;
+      assert.ok(response.ok());
+      const {
+        fleet: [unit],
+      } = await response.json();
+      await dispatcher
+        .locator('.control time[datetime="' + unit.located_at + '"]')
+        .waitFor();
+    }
     async function dispatch(reporter, guest) {
       if (guest) {
         await reporter.route(
@@ -330,7 +349,7 @@ try {
       if (backup && !guest)
         await dispatcher.getByLabel("Confirmed casualties").fill("2");
       await dispatcher.getByText("Verify report").click();
-      await driver.getByText("Update position").click();
+      await refreshedChoice(driver);
       if (backup && !guest) {
         if (process.env.TEST_FORECAST) {
           await dispatcher.getByText("Coverage and standby planning").click();
@@ -346,6 +365,20 @@ try {
           await dispatcher.getByText("Coverage and standby planning").click();
         }
         await dispatcher.getByText("Assign RG-20").waitFor();
+        const impact = dispatcher.locator(".control .impact");
+        await impact.getByText("Compare zone impacts").click();
+        await impact.getByLabel("Preview dispatch of").selectOption("RG-01");
+        await impact.getByLabel("Inspect coverage zone").selectOption("1");
+        assert.equal(await impact.locator(".heat g[role=button]").count(), 10);
+        await impact
+          .getByRole("button", { name: "Before dispatch", exact: true })
+          .click();
+        await impact
+          .getByRole("button", { name: "After dispatch", exact: true })
+          .click();
+        if (process.env.TEST_FORECAST)
+          await impact.getByText(/Coverage-aware choice/).waitFor();
+        await impact.getByText("Compare zone impacts").click();
         await dispatcher
           .getByText("OSRM driving route", { exact: false })
           .waitFor();
@@ -361,6 +394,14 @@ try {
           fullPage: true,
         });
         await dispatcher.getByText("Override RG-01").click();
+        await dispatcher.getByText(/Assignment rationale.*RG-01/).click();
+        await dispatcher
+          .locator(".control .impact")
+          .getByText(/Single review/)
+          .waitFor();
+        console.log(
+          "Ten-zone coverage comparison, forecast alternative and reviewed override passed",
+        );
       } else {
         const button = dispatcher.getByRole("button", {
           name: /^(Assign|Override) RG-01/,
@@ -384,7 +425,7 @@ try {
           .locator(".slots button")
           .filter({ hasText: "Casualty 2" })
           .click();
-        await backup.getByText("Update position").click();
+        await refreshedChoice(backup);
         await dispatcher.getByText("Assign RG-20").click();
         await dispatcher.getByText(/2 requested .*2 active/).waitFor();
         await dispatcher
@@ -426,7 +467,7 @@ try {
           .fill("Retry after confirmation");
         await dispatcher.getByText("Confirm release RG-01").click();
         await row(driver).waitFor({ state: "detached" });
-        await driver.getByText("Update position").click();
+        await refreshedChoice(driver);
         await dispatcher.getByText("Assign RG-01", { exact: true }).click();
         await driver.locator(".dispatchInbox summary").click();
         await driver.getByText("Mark read").first().click();
@@ -582,6 +623,10 @@ try {
       }
       await btn("Generate report").click();
       await panel.locator(".reportKPIs").waitFor();
+      await panel
+        .getByLabel("My saved reports")
+        .locator("option:checked:not([disabled])")
+        .waitFor({ state: "attached" });
       const first = await panel.getByLabel("My saved reports").inputValue();
       assert.ok(first);
       if (tab === admin) {

@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { performance } from "node:perf_hooks";
+import { assess } from "./impact.js";
+import { validateJoint } from "./standby.js";
 import { pool, transaction, hash } from "./db.js";
 import { rank, summary, route } from "./routing.js";
 import { capabilities, areas, covers } from "../../packages/contracts/index.js";
@@ -101,7 +104,7 @@ async function units(db, id) {
   const incident = await scene(db, id);
   if (!incident) return [];
   const { rows } =
-    await db.query(`SELECT v.code name,o.area, EXISTS(SELECT FROM vehicles other WHERE other.code<>v.code AND other.on_duty AND other.located_at>clock_timestamp()-interval '30 seconds' AND ST_DWithin(v.position,other.position,2000) AND NOT EXISTS(SELECT FROM assignments WHERE vehicle=other.code AND released_at IS NULL)) nearby,v.skills,v.equipment,v.paramedic,v.on_duty,
+    await db.query(`SELECT v.code name,o.area,v.located_at,v.skills,v.equipment,v.paramedic,v.on_duty,
  ST_X(v.position::geometry) lng,ST_Y(v.position::geometry) lat,
  v.located_at>clock_timestamp()-interval '30 seconds' fresh,
  EXISTS(SELECT FROM assignments WHERE vehicle=v.code AND released_at IS NULL) busy FROM vehicles v JOIN organizations o ON o.id=v.organization ORDER BY v.code`);
@@ -123,9 +126,14 @@ async function units(db, id) {
   );
 }
 export async function assign(db, id, user, body, fail) {
-  const { vehicle, reason } = z
+  const start = performance.now();
+  const { vehicle, reason, token, joint } = z
     .object({
       vehicle: z.string(),
+      token: z.string().length(64).optional(),
+      joint: z
+        .object({ input: z.unknown(), token: z.string().length(64) })
+        .optional(),
       reason: z.string().trim().max(160).optional(),
     })
     .parse(body);
@@ -135,10 +143,44 @@ export async function assign(db, id, user, body, fail) {
   const chosen = rows.find((v) => v.name === vehicle);
   if (!chosen || chosen.blocked.length)
     fail(409, "Unit no longer eligible. Review the fleet.");
-  const best = rows[0]?.trip ? rows[0].name : null;
-  if (best !== vehicle && (!reason || reason.length < 4))
+  const plan = await assess(db, id, rows, start);
+  const best = plan.best;
+  if (token && token !== plan.token)
+    fail(409, "Dispatch plan changed. Review again.");
+  if (joint && token) fail(400, "Invalid fields");
+  const batch = joint
+    ? await validateJoint(db, joint, id, vehicle, fail)
+    : null;
+  if ((best !== vehicle || !token) && (!reason || reason.length < 4))
     fail(409, "Explain the alternative or manual assignment.");
-  const decision = { best, reason: reason || null, candidates: summary(rows) };
+  if ((token || batch) && plan.expires !== null && Date.now() >= plan.expires)
+    fail(409, "Dispatch plan changed. Review again.");
+  const impact = plan.impact;
+  const decision = {
+    best,
+    reason: reason || null,
+    candidates: summary(rows).map((c) => {
+      const choice = impact?.choices[c.name];
+      if (!choice) return c;
+      const { lost, gaps, risk, extra, score } = choice;
+      return { ...c, lost, gaps, risk, extra, score };
+    }),
+    review: {
+      vehicle,
+      source: batch
+        ? "Joint plan"
+        : token
+          ? "Single review"
+          : "Manual dispatch",
+      forecast: plan.forecast,
+      balanced: impact?.balanced ?? null,
+      choice: impact?.choices[vehicle] ?? null,
+      baseline: impact?.baseline ?? null,
+      unavailable: plan.unavailable,
+      batch,
+      elapsed: Math.ceil(performance.now() - start),
+    },
+  };
   const result = await db.query(
     `INSERT INTO assignments(incident,vehicle,dispatcher,decision) SELECT $1,code,$2,$4 FROM vehicles WHERE code=$3 AND on_duty AND located_at>clock_timestamp()-interval '30 seconds'`,
     [id, user.id, vehicle, decision],
@@ -235,8 +277,13 @@ export function allocation(app, { fail, io }) {
   });
   app.get("/plans/:id", async ({ params, user, query }, res) => {
     const id = z.coerce.number().int().positive().parse(params.id);
-    if (user.role === "dispatcher" && !query.resource)
-      return res.json(await units(pool, id));
+    if (user.role === "dispatcher" && !query.resource) {
+      const start = performance.now();
+      const rows = await units(pool, id);
+      return res.json(
+        query.impact === "1" ? await assess(pool, id, rows, start) : rows,
+      );
+    }
     if (!["dispatcher", "paramedic"].includes(user.role))
       fail(403, "Access denied");
     const allowed = await pool.query(

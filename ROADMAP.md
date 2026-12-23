@@ -16,6 +16,8 @@ Prioritize reproducible dispatch experiments over optional media or hosting. Fir
 
 ## Presentation follow-up
 
+Milestone 14 adds next-call road coverage, forecast demand at risk, an interactive ten-zone comparison, a bounded coverage-aware alternative, incident-aware joint matching, stale recommendation checks and timed assignment records. [Rehearse the dispatcher comparison](docs/demo.md#next-call-coverage-rehearsal).
+
 Milestone 13 adds citizen-only signup, admin staff provisioning, account lifecycle and password changes, hospital and fleet organization boundaries, geographic permissions, searchable administration and system settings. See the [account rehearsal](docs/demo.md#accounts-and-access-rehearsal).
 
 Milestone 12 covers review-only incident categories, audited location corrections, reporter clarification, hospital and station map layers, service availability, capacity age and dispatcher review of declined or expired referrals. See the [rehearsal](docs/demo.md#dispatch-and-hospital-rehearsal).

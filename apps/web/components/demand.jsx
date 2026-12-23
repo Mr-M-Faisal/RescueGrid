@@ -75,7 +75,7 @@ export function Heatmap({ rows, selected, choose, target }) {
           const label = target
             ? r.value == null
               ? "Gap"
-              : Math.ceil(r.value / 60) + " min"
+              : (r.value === 0 ? "<1" : Math.ceil(r.value / 60)) + " min"
             : display(r.value) + " calls";
           return (
             <g

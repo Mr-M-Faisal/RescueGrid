@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import { covers } from "../../packages/contracts/index.js";
+import { scopedTimes } from "./impact.js";
+import { coverage } from "../../services/simulation/optimizer.js";
+import { covers, dispatchPolicy } from "../../packages/contracts/index.js";
 import { z } from "zod";
 import { pool, transaction } from "./db.js";
 import { audit } from "./coordination.js";
@@ -40,49 +42,86 @@ async function preview(db, input, fail) {
     "SELECT * FROM standby_sites WHERE enabled ORDER BY id",
   );
   const { rows: units } =
-    await db.query(`SELECT v.code name,o.area,v.driver,v.skills,v.equipment,s.id shift,
+    await db.query(`SELECT v.code name,o.area,v.located_at,v.driver,v.skills,v.equipment,s.id shift,
  ST_X(v.position::geometry) lng,ST_Y(v.position::geometry) lat,
  (SELECT count(*)::int FROM standby_orders WHERE shift=s.id AND outcome IS DISTINCT FROM 'declined') moves
  FROM vehicles v JOIN organizations o ON o.id=v.organization JOIN shifts s ON s.vehicle=v.code AND s.ended_at IS NULL
  WHERE v.on_duty AND v.paramedic IS NOT NULL AND v.located_at>clock_timestamp()-interval '30 seconds'
  AND NOT EXISTS(SELECT FROM assignments WHERE vehicle=v.code AND released_at IS NULL)
  AND NOT EXISTS(SELECT FROM standby_orders WHERE vehicle=v.code AND outcome IS NULL) ORDER BY v.code`);
-  if (units.length > 4)
-    fail(409, "Planner supports up to four available units");
+  if (units.length > dispatchPolicy.jointLimit)
+    fail(409, "Joint planning supports eight units. Use individual dispatch.");
+  const dispatchOnly = units.length > 4;
+  if (dispatchOnly && Object.keys(input.fixed).length)
+    fail(409, "Fleet changed. Refresh coverage.");
   if (
     Object.keys(input.fixed).some((name) => !units.some((u) => u.name === name))
   )
     fail(409, "Fleet changed. Refresh coverage.");
-  const { rows: jobs } = await db.query(
-    `SELECT i.id,i.needs,ST_X(r.location::geometry) lng,ST_Y(r.location::geometry) lat FROM incidents i JOIN mission_reports r ON i.id=r.incident WHERE i.status='Verified' ORDER BY i.id LIMIT 12`,
+  const { rows: queue } = await db.query(
+    `SELECT i.id,coalesce(i.parent_id,i.id) AS root,i.needs,ST_X(r.location::geometry) lng,ST_Y(r.location::geometry) lat FROM incidents i JOIN mission_reports r ON i.id=r.incident WHERE i.status='Verified' ORDER BY i.id`,
   );
+  const jobs = queue.slice(0, dispatchPolicy.jobLimit);
   const roads = units.length
     ? (await matrix(sites, units, jobs, fail)).slice(sites.length)
     : [];
   units.forEach((u, i) => {
-    u.times = roads[i].times;
+    u.times = scopedTimes(roads[i].times, u.area);
     u.options = roads[i].options
       .filter((m) => covers(u.area, sites[m.site].lng))
-      .map((m) => ({ ...m, site: sites[m.site].id }));
+      .map((m) => ({
+        ...m,
+        times: scopedTimes(m.times, u.area),
+        site: sites[m.site].id,
+      }));
     u.fixed = input.fixed[u.name];
   });
-  const plan = optimize(units, weights, rules);
-  const dispatch = joint(
-    units,
-    jobs.map((job, j) => ({
-      slots: 1,
+  const before = coverage(units, weights, rules);
+  const plan = dispatchOnly
+    ? { before, after: before, moves: [], feasible: false }
+    : optimize(units, weights, rules);
+  const families = Array.from(Map.groupBy(jobs, (j) => j.root).values());
+  const requests = families.map((group) => {
+    const job = group[0],
+      j = jobs.indexOf(job);
+    return {
+      slots: group.length,
       times: units.map((u, i) =>
         covers(u.area, job.lng) &&
         job.needs.every((item) => [...u.skills, ...u.equipment].includes(item))
           ? roads[i].jobs[j]
           : null,
       ),
-    })),
-    weights,
-    rules,
-  );
+    };
+  });
+  const dispatch = joint(units, requests, weights, rules);
+  const consumed = families.map(() => 0);
+  const matches = dispatch.pairs.map((p) => ({
+    incident: families[p.j][consumed[p.j]++].id,
+    name: units[p.i].name,
+    seconds: p.seconds,
+  }));
+  const excluded = queue.flatMap((job, i) => {
+    if (i >= jobs.length)
+      return [{ id: job.id, reason: "Outside first 12 slots" }];
+    if (matches.some((m) => m.incident === job.id)) return [];
+    const request = requests[families.findIndex((f) => f.includes(job))];
+    return [
+      {
+        id: job.id,
+        reason: request.times.some((t) => t != null)
+          ? "No remaining crew"
+          : "No eligible road route",
+      },
+    ];
+  });
   const report = {
     ...plan,
+    dispatchOnly,
+    excluded,
+    expires: units.length
+      ? Math.min(...units.map((u) => new Date(u.located_at).getTime() + 30000))
+      : null,
     zones,
     points: Object.values(locations),
     sites,
@@ -92,12 +131,8 @@ async function preview(db, input, fail) {
       shift: u.shift,
       options: u.options.map((o) => o.site),
     })),
-    dispatch: dispatch.pairs.map((p) => ({
-      incident: jobs[p.j].id,
-      name: units[p.i].name,
-      seconds: p.seconds,
-    })),
-    waiting: jobs.length - dispatch.pairs.length,
+    dispatch: matches,
+    waiting: excluded.length,
     lost: dispatch.lost,
     uncovered: dispatch.remaining.rows.flatMap((r, i) =>
       plan.before.rows[i].seconds != null &&
@@ -108,9 +143,27 @@ async function preview(db, input, fail) {
     ),
   };
   const token = createHash("sha256")
-    .update(JSON.stringify([input, report]))
+    .update(
+      JSON.stringify([input, report, units.map((u) => u.located_at), jobs]),
+    )
     .digest("hex");
   return { ...report, token };
+}
+export async function validateJoint(db, review, id, vehicle, fail) {
+  const input = config.parse(review.input);
+  const plan = await preview(db, input, fail);
+  if (
+    plan.token !== review.token ||
+    !plan.dispatch.some((p) => p.incident === id && p.name === vehicle)
+  )
+    fail(409, "Plan changed. Review a fresh preview.");
+  return {
+    forecast: input.forecast,
+    target: input.target,
+    lost: plan.lost,
+    uncovered: plan.uncovered,
+    waiting: plan.waiting,
+  };
 }
 export function standby(app, { io, fail }) {
   app.use("/standby", (req, res, next) => {

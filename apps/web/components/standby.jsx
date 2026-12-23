@@ -3,6 +3,7 @@ import { useTranslate } from "@/lib/locale";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "./ui/button";
 import { api } from "../lib/api";
+import { useExpired } from "./impact";
 import { Heatmap } from "./demand";
 const labels = {
   median: "Median arrival (s)",
@@ -140,7 +141,9 @@ const travel = (r) =>
   r.seconds == null
     ? "No unit"
     : r.unit + " / " + Math.ceil(r.seconds / 60) + " min";
-function Preview({ plan, input, modify, decide, disabled, assign }) {
+function Preview({ plan, input, modify, decide, disabled: locked, assign }) {
+  const expired = useExpired(plan.expires);
+  const disabled = locked || expired;
   const tr = useTranslate();
 
   const [selected, pick] = useState(0),
@@ -175,7 +178,15 @@ function Preview({ plan, input, modify, decide, disabled, assign }) {
         {number(total)} {tr("expected calls within")} {tr(input.target)}{" "}
         {tr("min")}
       </h3>
-      {!plan.feasible && (
+      {expired && (
+        <p role="alert">{tr("Plan changed. Review a fresh preview.")}</p>
+      )}
+      {plan.dispatchOnly && (
+        <p>
+          {tr("Joint dispatch only. Standby placement supports four units.")}
+        </p>
+      )}
+      {!plan.dispatchOnly && !plan.feasible && (
         <p role="alert">
           {tr(
             "No feasible move. Keep current positions. Check the 12-minute minimum, move limits and pinned sites.",
@@ -241,74 +252,83 @@ function Preview({ plan, input, modify, decide, disabled, assign }) {
           </p>
         </div>
         <div>
-          <h3>{tr("Standby recommendations")}</h3>
-          <p>
-            {tr(
-              "At most two moves per shift. Approval requests a simulated move. Only driver confirmation changes the position.",
-            )}
-          </p>
-          {plan.units.map((u) => {
-            const move = plan.moves.find((m) => m.name === u.name);
-            return (
-              <div className="candidate" key={u.name}>
-                <strong>
-                  {tr(u.name)} · {tr(move ? site(move.site) : "Stay")} ·{" "}
-                  {u.moves}
-                  {tr("/2 used")}
-                </strong>
-                {move && (
-                  <p>
-                    {number(move.meters / 1000)} {tr("km ·")}{" "}
-                    {Math.ceil(move.seconds / 60)} {tr("min")}
-                  </p>
+          {!plan.dispatchOnly && (
+            <>
+              <h3>{tr("Standby recommendations")}</h3>
+              <p>
+                {tr(
+                  "At most two moves per shift. Approval requests a simulated move. Only driver confirmation changes the position.",
                 )}
-                <label>
-                  {tr("Destination for")} {tr(u.name)}
-                  <select
-                    disabled={disabled || u.moves >= 2}
-                    value={
-                      input.fixed[u.name] === null
-                        ? "stay"
-                        : (input.fixed[u.name] ?? "")
-                    }
-                    onChange={(e) => modify(u.name, e.target.value)}
-                  >
-                    <option value="">{tr("Optimize")}</option>
-                    <option value="stay">{tr("Stay here")}</option>
-                    {u.options.map((id) => (
-                      <option value={id} key={id}>
-                        {tr(site(id))}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              </p>
+              {plan.units.map((u) => {
+                const move = plan.moves.find((m) => m.name === u.name);
+                return (
+                  <div className="candidate" key={u.name}>
+                    <strong>
+                      {tr(u.name)} · {tr(move ? site(move.site) : "Stay")} ·{" "}
+                      {u.moves}
+                      {tr("/2 used")}
+                    </strong>
+                    {move && (
+                      <p>
+                        {number(move.meters / 1000)} {tr("km ·")}{" "}
+                        {Math.ceil(move.seconds / 60)} {tr("min")}
+                      </p>
+                    )}
+                    <label>
+                      {tr("Destination for")} {tr(u.name)}
+                      <select
+                        disabled={disabled || u.moves >= 2}
+                        value={
+                          input.fixed[u.name] === null
+                            ? "stay"
+                            : (input.fixed[u.name] ?? "")
+                        }
+                        onChange={(e) => modify(u.name, e.target.value)}
+                      >
+                        <option value="">{tr("Optimize")}</option>
+                        <option value="stay">{tr("Stay here")}</option>
+                        {u.options.map((id) => (
+                          <option value={id} key={id}>
+                            {tr(site(id))}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                );
+              })}
+              <div className="flex gap-2 flex-wrap">
+                <Button
+                  disabled={disabled || !plan.feasible || !plan.moves.length}
+                  onClick={() => decide("approve")}
+                >
+                  {tr("Approve moves")}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={disabled}
+                  onClick={() => decide("reject")}
+                >
+                  {tr("Reject plan")}
+                </Button>
               </div>
-            );
-          })}
-          <div className="flex gap-2 flex-wrap">
-            <Button
-              disabled={disabled || !plan.feasible || !plan.moves.length}
-              onClick={() => decide("approve")}
-            >
-              {tr("Approve moves")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={disabled}
-              onClick={() => decide("reject")}
-            >
-              {tr("Reject plan")}
-            </Button>
-          </div>
+            </>
+          )}
         </div>
       </div>
       <h3>{tr("Joint dispatch review")}</h3>
       <p>
         {tr(
-          "Alternative to standby moves for the first 12 verified missions. Each confirmation rechecks availability.",
+          "Up to eight units and twelve verified slots. Distinct incidents come first. Refresh after each confirmation.",
         )}{" "}
         {tr(plan.waiting)} {tr("without a match.")}
       </p>
+      {plan.excluded.map((r) => (
+        <p key={r.id}>
+          #{r.id} · {tr(r.reason)}
+        </p>
+      ))}
       {!!plan.dispatch.length && (
         <p>
           {tr("Forecast calls losing target coverage ·")} {number(plan.lost)}
@@ -477,6 +497,7 @@ export function Standby({ role, live, latest, act, busy, data }) {
               assign={(p) => {
                 act("/incidents/" + p.incident + "/assign", {
                   vehicle: p.name,
+                  joint: { input: preview.input, token: preview.plan.token },
                   replaces: data.incidents.find((i) => i.id === p.incident)
                     ?.replaces,
                   reason:

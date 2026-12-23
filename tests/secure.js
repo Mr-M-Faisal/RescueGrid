@@ -43,11 +43,11 @@ try {
   });
   console.log("TLS chain and IP verified against local test certificate");
   for (const file of [
+    "disconnect",
     "accounts",
     "reliability",
     "browser",
     "bilingual",
-    "disconnect",
   ]) {
     const child = fork("tests/" + file + ".js", [], {
       env: { ...env, NODE_EXTRA_CA_CERTS: ".local/tls/server.crt" },
