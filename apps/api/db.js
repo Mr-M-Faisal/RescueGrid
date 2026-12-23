@@ -2,11 +2,21 @@ import "dotenv/config";
 import pg from "pg";
 import { promisify } from "node:util";
 import { scrypt, randomBytes, createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 const env = process.env;
+export const hosted = env.RG_DEPLOYMENT === "production";
+export function secret(name) {
+  const value = readFileSync("/run/secrets/" + name, "utf8").trim();
+  if (!/^[a-f0-9]{64}$/.test(value)) throw Error("Invalid mounted secret");
+  return value;
+}
+const owner = hosted && process.argv[1]?.endsWith("/scripts/provision.js");
 export const pool = new pg.Pool({
-  host: "127.0.0.1",
-  user: env.POSTGRES_USER,
-  password: env.POSTGRES_PASSWORD,
+  host: hosted ? "db" : "127.0.0.1",
+  user: hosted ? (owner ? "rg_owner" : "rg_api") : env.POSTGRES_USER,
+  password: hosted
+    ? secret(owner ? "owner" : "runtime")
+    : env.POSTGRES_PASSWORD,
   database: env.POSTGRES_DB,
   connectionTimeoutMillis: 5000,
 });

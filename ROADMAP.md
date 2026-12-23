@@ -2,7 +2,7 @@
 
 ## Delivery record
 
-All 16 planned software milestones are implemented and verified on the local test setup. This table links the milestones to repeatable release checks. Phone installation, OS lock behavior and radio recovery require physical devices and remain separate from the browser results.
+The 16 original software milestones are followed by a private deployment rehearsal in Milestone 17. This table links the milestones to repeatable release checks. Phone installation, OS lock behavior and radio recovery require physical devices and remain separate from the browser results.
 
 | Milestones | Delivered capability | Verification |
 |---|---|---|
@@ -14,6 +14,7 @@ All 16 planned software milestones are implemented and verified on the local tes
 | 11–12 | Shared HTTPS, recovery, clarification and service confirmation | Disconnect, reassignment, corrected pin, review-only reports and expired referrals |
 | 13–14 | Account lifecycle, organizations and next-call impact | Suspension, hospital boundaries, scoped vehicles, coverage map and stale confirmation |
 | 15–16 | Extended evaluation, presentation, fallback and final rehearsal | 500 policy runs, nine-page briefing, delayed reads, two-call replay and marker timing |
+| 17 | Backup and recovery, file secrets, containers, domain proxy, TLS and WSS, access controls and release automation | [Private release drill](docs/deployment/release.md) with six roles, monitoring and rollback |
 
 See [release checks](docs/testing/README.md#release-checks) and the [evidence log](PROJECT_STATUS.md). The original schedule below records the order of delivery.
 

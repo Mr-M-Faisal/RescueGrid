@@ -2,6 +2,29 @@
 
 ## Current milestone
 
+### Milestone 17 · Production deployment and security hardening
+
+Built on d36c7bc. The [operator runbook](docs/deployment/release.md) covers an isolated single-host release for fictional simulations. No public deployment, paid resources or real emergency connections.
+
+1. Restored the development archive to a fresh database and rehearsed 008 through 011 before migrating the original. Counts stayed at 9 users, 39 incidents, 33 reports and 33 assignments.
+2. Added exclusive local credential generation, mounted secrets, canonical origin and certificate preflight. Docker build inputs are allowlisted.
+3. Built a non-root Next.js image and a non-root API image containing the Python forecast worker. The private stack uses its own PostGIS volume, ephemeral Redis and the local read-only OSRM graph.
+4. Published only Nginx on loopback port 8443. The runbook documents the separate domain configuration.
+5. Verified server identity, HTTPS, HSTS, the Socket.IO handshake and authenticated WSS forecast delivery.
+6. Separated migration and runtime access, restricted grants, disabled signup initially, removed demo password fallback from hosted accounts and limited login attempts.
+7. Exercised tagged release, readiness checks, log rotation configuration, restore verification, rollback and return to the latest tag.
+
+### Milestone 17 evidence and issues
+
+- With roads and forecasting enabled, `npm.cmd run check` passed lint, all 31 tests with zero skips and the optimized build. A concurrent Docker unpack previously pushed the integration suite past its 120-second deadline. The rerun took 72.3 seconds with the original limit. Final lint passed separately.
+- The first Linux build excluded locale.jsx. Its addition to the Docker allowlist fixed compilation. The first browser run timed out on plan rejection. The browser test now waits for the position update and verifies the decision HTTP response before checking the displayed confirmation.
+- The isolated deployment test verified authorization denials, restricted SQL privileges, all six dashboards, dispatch through handover and closure, guest retries, tracking, logout, log checks and a pinned mobile admin sign-in. Upgrade restored 11 migrations, 6 accounts, 2 incidents, 2 reports and 1 assignment. Both backup checksums matched. Release m17-rc1, upgrade to m17, rollback to m17-rc1 and return to m17 each passed readiness checks. These tags exercise the same application revision. Schema downgrade was intentionally excluded.
+- The complete HTTPS suite passed after synchronization, including network recovery, standby decisions, analytics exports, GPS, referral handling, waiting worker, offline recovery, Urdu and all six roles. Repeating the container workflow after rollback exposed a reused synthetic handover reference. The database correctly refused the duplicate. The test now derives the reference from the incident ID. The repeat passed against retained records, including the mobile sign-in. The interrupted fictional case remains in this private test volume.
+- The npm production audit found zero known vulnerabilities. This does not assess operating-system images or Python packages. Container port bindings, runtime users, secret mounts and metadata were checked. Local credentials, certificates, archives, restored databases and synthetic records remain private.
+- Next task is an operator-approved environment review. Rotate the rehearsal admin credential before sharing, arrange independent security and image review, encrypted external backups, alert delivery, DNS and trusted certificate renewal. Validate installation, background GPS and device locking on physical phones. No public endpoint has been provisioned.
+
+## Previous milestone
+
 ### Milestone 16 · Final reliability, proposal compliance and presentation readiness
 
 Built on 3a0850d. All exercises remain fictional. No new dependencies, database migrations or external messaging. The [demonstration guide](docs/demo.md#two-call-rehearsal) and [test protocol](docs/testing/README.md#milestone-16-verification) describe the workflow.

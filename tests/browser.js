@@ -162,9 +162,21 @@ try {
         await driver.locator(".duty").waitFor();
         if (await driver.getByText("Start shift").count())
           await driver.getByText("Start shift").click();
+        // Plan tokens include the last committed fleet position.
+        const moved = driver.waitForResponse(
+          (r) =>
+            r.url().endsWith("/shift/move") && r.request().method() === "POST",
+        );
         await driver.getByText("Update position").click();
+        assert.equal((await moved).status(), 200);
         await viewer.getByText("Analyze coverage").click();
+        const decision = viewer.waitForResponse(
+          (r) =>
+            r.url().endsWith("/standby/decision") &&
+            r.request().method() === "POST",
+        );
         await viewer.getByText("Reject plan").click();
+        assert.equal((await decision).status(), 200);
         await viewer.getByText(/Plan rejected/).waitFor();
         await viewer.getByText("Analyze coverage").click();
         await viewer

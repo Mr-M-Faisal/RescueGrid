@@ -1,4 +1,4 @@
-import { locations } from "../../services/simulation/replay.js";
+import { router, locations } from "../../services/simulation/replay.js";
 export async function matrix(sites, units, jobs, fail) {
   const zones = Object.values(locations);
   const sources = [...sites, ...units];
@@ -9,7 +9,8 @@ export async function matrix(sites, units, jobs, fail) {
   ];
   try {
     const response = await fetch(
-      "http://127.0.0.1:5050/table/v1/driving/" +
+      router +
+        "/table/v1/driving/" +
         points.map((p) => [p.lng, p.lat].join(",")).join(";") +
         "?annotations=duration,distance&radiuses=" +
         points.map(() => 500).join(";"),

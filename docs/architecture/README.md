@@ -1,5 +1,23 @@
 # One application for Faisalabad
 
+## Milestone 17 · Single-host release
+
+```mermaid
+flowchart LR
+  Browser -->|HTTPS and WSS| Nginx
+  Nginx -->|pages and assets| Next
+  Nginx -->|API and Socket.IO| Express
+  Express -->|rg_api| PostGIS
+  Express --> Redis
+  Express --> OSRM
+  Express -->|subprocess| Forecast[Python forecast worker]
+  Migration[One-shot migration] -->|rg_owner| PostGIS
+  PostGIS -->|pg_dump| Archive[Private backup]
+  Archive -->|pg_restore| Clone[Verification database]
+```
+
+Only the proxy publishes a host port. The browser uses one origin. The worker shares the API image and receives filtered environment variables. A single API replica owns Socket.IO rooms. Multi-host failover and distributed socket delivery are outside this configuration.
+
 ## Milestone 16 · Reliability and rehearsal
 
 ```mermaid

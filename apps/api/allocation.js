@@ -2,7 +2,7 @@ import { z } from "zod";
 import { performance } from "node:perf_hooks";
 import { assess } from "./impact.js";
 import { validateJoint } from "./standby.js";
-import { pool, transaction, hash } from "./db.js";
+import { hosted, pool, transaction, hash } from "./db.js";
 import { rank, summary, route } from "./routing.js";
 import { capabilities, areas, covers } from "../../packages/contracts/index.js";
 const skills = z.array(z.enum(capabilities.skills)).min(1);
@@ -36,13 +36,31 @@ export async function hospitalOrg(db, id) {
 export async function register(db, input) {
   const data = z.discriminatedUnion("kind", [unit, facility]).parse(input);
   const accounts = [];
+  const password = z
+    .string()
+    .min(12)
+    .max(128)
+    .refine((v) => v.trim().length >= 12);
+  const passwords = hosted
+    ? data.kind === "unit"
+      ? z
+          .object({ driver: password, paramedic: password })
+          .refine((p) => p.driver !== p.paramedic)
+          .parse(input.passwords)
+      : z.object({ hospital: password }).parse(input.passwords)
+    : null;
   async function account(role, tag, org = data.organization) {
     const email = role + "-" + tag + "@rescuegrid.test";
     const {
       rows: [user],
     } = await db.query(
       "INSERT INTO users(email,role,password_hash,organization) VALUES($1,$2,$3,$4) RETURNING id",
-      [email, role, await hash(process.env.DEMO_PASSWORD), org],
+      [
+        email,
+        role,
+        await hash(hosted ? passwords[role] : process.env.DEMO_PASSWORD),
+        org,
+      ],
     );
     accounts.push(email);
     return user.id;
@@ -281,7 +299,7 @@ export function allocation(app, { fail, io }) {
       const created = await register(db, body);
       await db.query(
         "INSERT INTO audit_log(actor,action,details) VALUES($1,'Registered simulation resource',$2)",
-        [user.id, { name: body.code || body.name }],
+        [user.id, { name: body.kind === "unit" ? body.code : body.name }],
       );
       return created;
     });

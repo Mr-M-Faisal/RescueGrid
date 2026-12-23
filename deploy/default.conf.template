@@ -1,0 +1,51 @@
+limit_req_zone $binary_remote_addr zone=readiness:1m rate=2r/s;
+log_format minimal '$request_method $status $request_time';
+access_log /dev/stdout minimal;
+error_log /dev/stderr crit;
+server_tokens off;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_certificate /etc/nginx/tls/server.crt;
+ssl_certificate_key /etc/nginx/tls/server.key;
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    return 421;
+}
+server {
+    listen 443 ssl;
+    server_name ${RG_HOST};
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api api:4000;
+    set $web web:3000;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Frame-Options DENY always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;
+    client_max_body_size 16k;
+    proxy_http_version 1.1;
+    proxy_read_timeout 80s;
+    proxy_hide_header X-Powered-By;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host $http_host;
+    location = /api/health/ready {
+        limit_req zone=readiness burst=6 nodelay;
+        limit_req_status 429;
+        proxy_pass http://$api/health/ready;
+    }
+    location /api/ {
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass http://$api;
+    }
+    location /socket.io/ {
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_pass http://$api;
+    }
+    location / {
+        proxy_pass http://$web;
+    }
+}

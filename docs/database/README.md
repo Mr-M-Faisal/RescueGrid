@@ -1,5 +1,9 @@
 # Storage model
 
+### Milestone 17 · Hosted roles
+
+The deployment uses the same 001–011 migration ledger and transaction lock as development. The one-shot job authenticates as rg_owner, applies pending SQL, grants the API role access to explicitly named application relations and provisions only an empty user table. The rg_api login cannot create roles, databases or public schema objects. It has sequence usage, read-only projection views, append and read access to events and audit_log, and no DELETE or migration writes. The API never receives the owner password. The [recovery drill](../deployment/release.md#recovery) restores to separate databases.
+
 ### Milestone 16 · Recovery and confirmation
 
 No migration. Event IDs identify updates. Alerts reuse the unique recipient and source pair. Crew contact uses assignment and user ID. A capacity request locks the hospital row, checks its revision and freshness, then queues one alert per enabled hospital account. Publishing resolves alerts for that revision in the same transaction. Rehearsal frames stay in memory.

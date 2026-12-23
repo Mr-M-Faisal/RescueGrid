@@ -1,3 +1,4 @@
+import { network } from "../../services/simulation/replay.js";
 import { intake, deskReview } from "./intake.js";
 import { reviewOnly } from "../../packages/contracts/index.js";
 import { recovery, inbox, notify } from "./recovery.js";
@@ -21,7 +22,7 @@ import { Server } from "socket.io";
 import { createClient } from "redis";
 import { z } from "zod";
 import pino from "pino";
-import { pool, transaction, random, sessionKey } from "./db.js";
+import { hosted, secret, pool, transaction, random, sessionKey } from "./db.js";
 import { publicRoutes, submit, fleet, shifts } from "./operations.js";
 const log = pino(),
   app = express();
@@ -29,18 +30,23 @@ const { server, origin, host, port } = process.argv.includes("--secure")
   ? await (await import("./secure.js")).secureServer(app)
   : {
       server: createServer(app),
-      origin: "http://127.0.0.1:3000",
-      host: "127.0.0.1",
+      origin: hosted ? process.env.RG_ORIGIN : "http://127.0.0.1:3000",
+      host: hosted ? "0.0.0.0" : "127.0.0.1",
       port: Number(process.env.API_PORT || 4000),
     };
+if (hosted) {
+  if (!origin?.startsWith("https://") || new URL(origin).origin !== origin)
+    throw Error("Canonical HTTPS origin required");
+  app.set("trust proxy", 1);
+}
 const io = new Server(server, {
   cors: { origin },
   allowRequest: (req, done) =>
     done(null, !req.headers.origin || req.headers.origin === origin),
 });
 const redis = createClient({
-  socket: { host: "127.0.0.1" },
-  password: process.env.REDIS_PASSWORD,
+  socket: { host: hosted ? "redis" : "127.0.0.1" },
+  password: hosted ? secret("cache") : process.env.REDIS_PASSWORD,
   disableOfflineQueue: true,
 });
 redis.on("error", (e) => log.error(e.code));
@@ -67,7 +73,7 @@ app.use(
         method: req.method,
         status: res.statusCode,
         route: req.route?.path,
-        user: req.user?.id,
+        user: hosted ? undefined : req.user?.id,
       }),
     );
     if (req.headers.origin && req.headers.origin !== origin)
@@ -84,7 +90,13 @@ app.get("/health/ready", async (_, res) => {
   const { rows } = await pool.query(
     "SELECT postgis_version() AS postgis, current_database() AS database",
   );
-  res.json({ ...rows[0], redis: await redis.ping() });
+  const ping = await redis.ping();
+  if (hosted) {
+    await pool.query("SELECT id FROM account_access LIMIT 1");
+    await network();
+    return res.json({ ready: ping === "PONG" });
+  }
+  res.json({ ...rows[0], redis: ping });
 });
 signup(app, { redis, io, fail });
 app.post("/login", async (req, res) => {
@@ -94,15 +106,22 @@ app.post("/login", async (req, res) => {
   const key = "attempt:" + process.env.POSTGRES_DB + ":" + req.ip;
   const n = await redis.incr(key);
   if (n === 1) await redis.expire(key, 60);
-  if (n > 60) fail(429, "Try again in one minute");
+  if (n > (hosted ? 10 : 60)) fail(429, "Try again in one minute");
   const {
     rows: [u],
   } = await pool.query(
     "SELECT a.*,u.password_hash,s.hours FROM account_access a JOIN users u USING(id) CROSS JOIN account_settings s WHERE lower(a.email)=lower($1) AND a.enabled",
     [email],
   );
-  if (!u || !(await matches(password, u.password_hash)))
-    fail(401, "Check your demo password");
+  const valid = await matches(
+    password,
+    u?.password_hash ?? "0".repeat(48) + ":" + "0".repeat(128),
+  );
+  if (!u || !valid)
+    fail(
+      401,
+      hosted ? "Invalid account or password" : "Check your demo password",
+    );
   const token = random(),
     user = {
       id: u.id,

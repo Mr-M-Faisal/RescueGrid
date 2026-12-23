@@ -1,0 +1,183 @@
+import fs from "node:fs";
+import { randomBytes, X509Certificate, createPrivateKey } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { get } from "node:https";
+import { setTimeout as delay } from "node:timers/promises";
+import { parse } from "dotenv";
+const [action, tag] = process.argv.slice(2);
+const base = ".local/production/";
+const settings = base + "settings.env";
+if (action === "init") {
+  fs.mkdirSync(base, { recursive: true, mode: 0o700 });
+  const create = (path, value) =>
+    fs.writeFileSync(path, value, { flag: "wx", mode: 0o600 });
+  create(settings, "RG_HOST=127.0.0.1\nRG_PORT=8443\nRG_BIND=127.0.0.1\n");
+  for (const key of ["owner", "runtime", "cache", "bootstrap"])
+    create(base + key, randomBytes(32).toString("hex"));
+  console.log(
+    "Private settings created. Preserve them and limit access to the deployment account.",
+  );
+  process.exit(0);
+}
+const env = parse(fs.readFileSync(settings));
+if (
+  Object.keys(env).some((k) => !["RG_HOST", "RG_BIND", "RG_PORT"].includes(k))
+)
+  throw Error("Unexpected deployment setting");
+const secrets = ["owner", "runtime", "cache", "bootstrap"].map((name) =>
+  fs.readFileSync(base + name, "utf8").trim(),
+);
+if (
+  !secrets.every((v) => /^[0-9a-f]{64}$/.test(v)) ||
+  new Set(secrets).size !== 4
+)
+  throw Error("Invalid or repeated secret");
+const { RG_HOST: host, RG_BIND: bind, RG_PORT: port } = env;
+if (
+  !/^[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9]+(?:[a-z0-9-]*[a-z0-9])?)+$/.test(
+    host,
+  ) ||
+  !["127.0.0.1", "0.0.0.0"].includes(bind) ||
+  !(/^[1-9]\d{0,4}$/.test(port) && Number(port) <= 65535) ||
+  (bind === "0.0.0.0" && (host === "127.0.0.1" || port !== "443"))
+)
+  throw Error("Invalid deployment settings");
+const suffix = port === "443" ? "" : ":" + port;
+const origin = "https://" + host + suffix;
+const cert = fs.readFileSync(".local/tls/server.crt");
+const leaf = new X509Certificate(cert);
+if (
+  !leaf.checkPrivateKey(
+    createPrivateKey(fs.readFileSync(".local/tls/server.key")),
+  ) ||
+  !(host === "127.0.0.1" ? leaf.checkIP(host) : leaf.checkHost(host)) ||
+  Date.parse(leaf.validTo) < Date.now() + 86400000 ||
+  Date.parse(leaf.validFrom) > Date.now()
+)
+  throw Error("Check TLS key, host and expiry");
+const ca = host === "127.0.0.1" ? cert : undefined;
+async function health() {
+  for (const path of [
+    "/api/health/ready",
+    "/login",
+    "/socket.io/?EIO=4&transport=polling",
+  ]) {
+    await new Promise((resolve, reject) => {
+      const req = get(origin + path, { ca, timeout: 6000 }, (res) => {
+        let body = "";
+        res.on("data", (chunk) => (body += chunk));
+        res.on("end", () =>
+          res.statusCode === 200 &&
+          res.headers["strict-transport-security"] &&
+          (path.startsWith("/api")
+            ? body === '{"ready":true}'
+            : path.startsWith("/socket")
+              ? body.startsWith("0{")
+              : body.includes("<html"))
+            ? resolve()
+            : reject(Error("Unexpected HTTPS response " + res.statusCode)),
+        );
+      });
+      req
+        .on("timeout", () => req.destroy(Error("Health timeout")))
+        .on("error", reject);
+    });
+  }
+  console.log("HTTPS, app, database, Redis and Socket.IO ready", origin);
+}
+if (action === "health") await health();
+else {
+  if (
+    !["release", "rollback", "prepare"].includes(action) ||
+    !/^[a-z0-9][a-z0-9.-]{0,63}$/.test(tag || "")
+  )
+    throw Error("Specify a release tag");
+  const options = {
+    stdio: "inherit",
+    env: { ...process.env, ...env, RG_SUFFIX: suffix, RG_TAG: tag },
+  };
+  const compose = (...args) =>
+    execFileSync(
+      "docker",
+      [
+        "compose",
+        "--env-file",
+        settings,
+        "-f",
+        "compose.production.yaml",
+        ...args,
+      ],
+      options,
+    );
+  compose("config", "--quiet");
+  const history = base + "history.log";
+  const released =
+    fs.existsSync(history) &&
+    fs
+      .readFileSync(history, "utf8")
+      .split("\n")
+      .some((row) => row.endsWith(" release " + tag));
+  if (action === "rollback" && !released)
+    throw Error("Rollback requires a previously verified release");
+  if (action === "release") {
+    if (released) throw Error("Choose a new release tag");
+    compose("build", "api", "web");
+  }
+  if (action === "rollback")
+    for (const service of ["api", "web"])
+      execFileSync(
+        "docker",
+        ["image", "inspect", "rescuegrid-" + service + ":" + tag],
+        { stdio: "ignore" },
+      );
+  compose("up", "-d", "--wait", "db", "redis", "routing");
+  if (action !== "prepare") {
+    if (action === "release") {
+      const existing = execFileSync(
+        "docker",
+        [
+          "compose",
+          "--env-file",
+          settings,
+          "-f",
+          "compose.production.yaml",
+          "exec",
+          "-T",
+          "db",
+          "psql",
+          "-U",
+          "rg_owner",
+          "-d",
+          "rescuegrid",
+          "-XAtc",
+          "select to_regclass('public.migrations')",
+        ],
+        { ...options, stdio: "pipe" },
+      )
+        .toString()
+        .trim();
+      if (existing)
+        execFileSync(
+          process.execPath,
+          ["scripts/backup.js", "--production"],
+          options,
+        );
+      compose("run", "--rm", "--no-deps", "migrate");
+    }
+    compose("up", "-d", "--no-build", "--wait", "api", "web");
+    compose("up", "-d", "--no-deps", "--force-recreate", "--wait", "proxy");
+    for (let i = 0; ; i++)
+      try {
+        await health();
+        break;
+      } catch (err) {
+        if (i >= 8) throw err;
+        await delay(2000);
+      }
+
+    fs.appendFileSync(
+      base + "history.log",
+      new Date().toISOString() + " " + action + " " + tag + "\n",
+    );
+  }
+}

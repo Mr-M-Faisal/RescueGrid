@@ -2,6 +2,10 @@
 
 A local academic simulation of ambulance coordination in Faisalabad, Pakistan. Use fictional data only. **This app cannot summon help.**
 
+## Milestone 17 deployment
+
+The [release runbook](docs/deployment/release.md) covers backup verification, a separate Compose stack, restricted credentials, HTTPS and WSS, health checks and rollback. Use the default private loopback bind for rehearsal. The commands below still run the original development setup. A public domain, real emergency use and physical device validation are outside this rehearsal.
+
 ## Milestone 16 presentation rehearsal
 
 Open **Simulation lab · Replay and analytics** as dispatcher or administrator. Select **Compare two calls** with seed 42. Switch the first crew and use **Next event** to show a lost signal, stale position, capacity change and referral. Open **Isolate standby placement** to compare the same two calls under C and D. The [rehearsal guide](docs/demo.md#two-call-rehearsal) explains the two separate comparisons. The map uses local OSRM.

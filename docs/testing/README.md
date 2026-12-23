@@ -1,5 +1,9 @@
 # Verification
 
+## Milestone 17 container checks
+
+Run the existing release checks separately from resource-intensive image builds. Follow [release and verify](../deployment/release.md#release-and-verify) on an isolated, unshared loopback stack. Run `node tests/deployment.js` before rotating its private bootstrap password. Check access denials, SQL grants, forecast delivery over WSS, distinct crew credentials, all six roles through handover and closure, guest retry and tracking, logout, log redaction and pinned mobile HTTPS. The test persists synthetic records. Verify a second tagged release, the backup count comparison and rollback to a compatible tag. Check that only the proxy publishes a port and the other stack has its own volume. Never run this scenario on a shared domain.
+
 ## Release checks
 
 Use the [local installation](../../README.md#run-in-windows-powershell), the forecast environment, working loopback certificate and healthy PostGIS, Redis and OSRM services. Stop development servers first. The browser and render suites create isolated databases and require exclusive access to port 3443. From the repository root use PowerShell 7. Stop on a failed command and inspect the result before continuing.

@@ -246,6 +246,11 @@ export function Registry({ rows, act, busy, organizations }) {
   const tr = useTranslate();
 
   const [kind, set] = useState("unit");
+  const fields = process.env.NEXT_PUBLIC_HOSTED
+    ? kind === "unit"
+      ? ["driver", "paramedic"]
+      : ["hospital"]
+    : [];
   return (
     <section className="panel">
       <div className="eyebrow">{tr("Simulation only")}</div>
@@ -272,17 +277,28 @@ export function Registry({ rows, act, busy, organizations }) {
           onSubmit={(e) => {
             e.preventDefault();
             const form = new FormData(e.currentTarget);
+            const passwords = Object.fromEntries(
+              fields.map((role) => [role, form.get(role)]),
+            );
+            for (const role of fields)
+              e.currentTarget.elements.namedItem(role).value = "";
             act(
               "/registry",
               kind === "unit"
                 ? {
                     kind,
                     code: form.get("code"),
+                    passwords,
                     organization: Number(form.get("organization")),
                     skills: form.getAll("skills"),
                     equipment: form.getAll("equipment"),
                   }
-                : { kind, name: form.get("name"), base: form.get("base") },
+                : {
+                    kind,
+                    passwords,
+                    name: form.get("name"),
+                    base: form.get("base"),
+                  },
             );
           }}
         >
@@ -337,10 +353,31 @@ export function Registry({ rows, act, busy, organizations }) {
               </label>
             </>
           )}
+          {fields.map((role) => (
+            <label key={role}>
+              {tr(
+                {
+                  driver: "Driver password",
+                  paramedic: "Paramedic password",
+                  hospital: "Hospital password",
+                }[role],
+              )}
+              <input
+                type="password"
+                autoComplete="new-password"
+                name={role}
+                minLength={12}
+                maxLength={128}
+                required
+              />
+            </label>
+          ))}
           <Button disabled={busy}>{tr("Register resource")}</Button>
           <p>
             {tr(
-              "Sign in with the listed demo address and local demo password. New units start off duty. New hospitals must publish capacity.",
+              fields.length
+                ? "Set separate passwords of at least 12 characters."
+                : "Sign in with the listed demo address and local demo password. New units start off duty. New hospitals must publish capacity.",
             )}
           </p>
         </form>

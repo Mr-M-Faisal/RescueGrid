@@ -1,5 +1,11 @@
 # Local interface
 
+## Hosted simulation
+
+The proxy publishes only HTTPS. Express accepts the configured origin, checks the current database account on every authenticated request and trusts one forwarding hop behind Nginx. Hosted login allows ten attempts per minute per client IP and uses a generic 401 response. The hosted readiness response is `{"ready":true}` after PostGIS, account access, Redis and routing succeed. Dependency outages return a failure. Responses use no-store. Socket.IO still needs a valid session.
+
+Hosted `POST /api/registry` requires the existing unit or hospital properties and a `passwords` object. Use distinct `driver` and `paramedic` values for a unit or a `hospital` value for a facility. Each must contain at least twelve characters after trimming and at most 128 total. The response only lists addresses. Credentials are excluded from registry audit details. The development-only fallback remains available for local demo seeds.
+
 Use JSON and send Authorization with Bearer and the sign-in token. Tokens live in sessionStorage per tab. Development uses http://127.0.0.1:4000 with the browser origin http://127.0.0.1:3000. In HTTPS mode prefix REST paths with /api on the same origin. Socket.IO uses /socket.io on that origin.
 
 ## Milestone 16 additions

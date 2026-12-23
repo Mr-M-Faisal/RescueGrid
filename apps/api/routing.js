@@ -1,9 +1,10 @@
-// Routing stays on loopback. Never send private coordinates to a hosted router.
+import { router } from "../../services/simulation/replay.js";
 export async function route(from, to) {
   if (!from || !to || ![...from, ...to].every(Number.isFinite)) return null;
   try {
     const response = await fetch(
-      "http://127.0.0.1:5050/route/v1/driving/" +
+      router +
+        "/route/v1/driving/" +
         from.join(",") +
         ";" +
         to.join(",") +

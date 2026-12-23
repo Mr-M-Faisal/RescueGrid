@@ -24,7 +24,8 @@ export default function Workspace({ role }) {
   const login = role === "login";
   const [signup, register] = useState(false),
     [address, fill] = useState("");
-  const [selected, select] = useState("citizen"),
+  const hosted = process.env.NEXT_PUBLIC_HOSTED;
+  const [selected, select] = useState(hosted ? "registered" : "citizen"),
     [data, set] = useState(null),
     [error, warn] = useState(""),
     [busy, lock] = useState(false),
@@ -38,7 +39,7 @@ export default function Workspace({ role }) {
   useEffect(() => {
     if (login) {
       const query = new URLSearchParams(location.search).get("role");
-      if (Object.hasOwn(roles, query)) select(query);
+      if (!hosted && Object.hasOwn(roles, query)) select(query);
       return;
     }
     if (!sessionStorage.token) {
@@ -238,17 +239,19 @@ export default function Workspace({ role }) {
         >
           <div className="eyebrow">{tr("Local simulation")}</div>
           <h2>{tr("Sign in")}</h2>
-          <label>
-            {tr("Demo account")}
-            <select value={selected} onChange={(e) => select(e.target.value)}>
-              <option value="registered">{tr("Registered account")}</option>
-              {Object.entries(roles).map(([k, v]) => (
-                <option value={k} key={k}>
-                  {tr(v)}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!hosted && (
+            <label>
+              {tr("Demo account")}
+              <select value={selected} onChange={(e) => select(e.target.value)}>
+                <option value="registered">{tr("Registered account")}</option>
+                {Object.entries(roles).map(([k, v]) => (
+                  <option value={k} key={k}>
+                    {tr(v)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {selected === "registered" && (
             <label>
               {tr("Demo address")}

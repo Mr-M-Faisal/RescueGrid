@@ -1,5 +1,9 @@
 import { areas } from "../../packages/contracts/index.js";
 
+export const router =
+  process.env.RG_DEPLOYMENT === "production"
+    ? "http://routing:5000"
+    : "http://127.0.0.1:5050";
 export const bases = [
   [73.073, 31.425],
   [73.108, 31.422],
@@ -20,7 +24,8 @@ export async function network() {
   const points = [...bases, ...Object.values(locations)];
   const coords = points.map((p) => p.join(",")).join(";");
   const response = await fetch(
-    "http://127.0.0.1:5050/table/v1/driving/" +
+    router +
+      "/table/v1/driving/" +
       coords +
       "?annotations=duration,distance&radiuses=" +
       points.map(() => 500).join(";"),

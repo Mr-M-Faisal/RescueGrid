@@ -1,4 +1,9 @@
 export const ur = {
+  "Driver password": "ڈرائیور کا پاس ورڈ",
+  "Paramedic password": "پیرامیڈک کا پاس ورڈ",
+  "Hospital password": "ہسپتال کا پاس ورڈ",
+  "Invalid account or password": "اکاؤنٹ یا پاس ورڈ غلط ہے",
+  "Set separate passwords of at least 12 characters.": "کم از کم 12 حروف کے الگ پاس ورڈ مقرر کریں۔",
   "Case updates":"واقعے کی تازہ اطلاعات",
   "Same map pin. Verify arrival manually.":"نقشے پر ایک ہی مقام ہے۔ آمد کی خود تصدیق کریں۔",
   "Last case update": "واقعے کی آخری اطلاع",
