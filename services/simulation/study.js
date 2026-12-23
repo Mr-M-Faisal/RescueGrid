@@ -1,9 +1,10 @@
 import { performance } from "node:perf_hooks";
 import { joint, optimize } from "./optimizer.js";
+import { compare } from "./comparison.js";
 import { zones } from "./replay.js";
 
 export const policies = ["A", "B", "C", "D"];
-function random(seed) {
+export function random(seed) {
   let x = seed;
   return () => (x = (Math.imul(x, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
@@ -30,13 +31,14 @@ export function scenario(seed) {
   }
   return calls.slice(0, 500);
 }
-const percentile = (sorted, p) =>
+export const percentile = (sorted, p) =>
   sorted.length ? sorted[Math.ceil(p * sorted.length) - 1] : null;
 export function trial(
   policy,
   calls,
   { sites, roads, forecast, rules },
   condition = "Baseline",
+  observe,
 ) {
   const blocked = (t) => condition === "Closure" && t < 21600;
   const start = performance.now();
@@ -99,6 +101,7 @@ export function trial(
     const batch = [calls[n++]];
     while (n < calls.length && calls[n].minute * 60 === now)
       batch.push(calls[n++]);
+    const started = observe ? performance.now() : 0;
     const units = idle(now);
     const jobs = batch.map((c) => ({
       slots: c.slots,
@@ -119,9 +122,44 @@ export function trial(
           available.delete(i);
         }
       });
+    } else if (policy === "E") {
+      // Replay the dispatcher suggestion one slot at a time, in arrival order.
+      const available = new Set(units.keys());
+      batch.forEach((call, j) => {
+        for (let slot = 0; slot < call.slots && available.size; slot++) {
+          const candidates = [...available].sort(
+            (a, b) => jobs[j].times[a] - jobs[j].times[b] || a - b,
+          );
+          const rows = candidates.map((i) => ({
+            name: String(units[i].name),
+            area: "Citywide",
+            blocked: [],
+            trip: { seconds: jobs[j].times[i] },
+          }));
+          const result = compare(
+            rows,
+            candidates.map((i) => units[i]),
+            demand(now),
+          );
+          const i = candidates.find(
+            (k) => String(units[k].name) === result.balanced,
+          );
+          if (i === undefined) throw Error("Missing exercise recommendation");
+          available.delete(i);
+          pairs.push({ i, j, seconds: jobs[j].times[i] });
+        }
+      });
     } else pairs = joint(units, jobs, demand(now), rules).pairs;
+    if (observe) observe.batch(performance.now() - started);
     batch.forEach((call, j) => {
       const assigned = pairs.filter((p) => p.j === j);
+      if (observe)
+        observe.call(
+          n - batch.length + j,
+          call,
+          assigned.map((p) => [units[p.i].name, now + p.seconds]),
+          batch.length > 1,
+        );
       missing += call.slots - assigned.length;
       byZone[call.z].total++;
       if (!assigned.length) return;
@@ -159,14 +197,18 @@ export function trial(
   };
 }
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+export function stream(seed, condition) {
+  const calls = scenario(seed);
+  // Concentrate the first six hours into three without changing call identities.
+  if (condition === "Surge")
+    for (const call of calls)
+      call.minute =
+        call.minute < 360 ? Math.floor(call.minute / 2) : call.minute - 180;
+  return calls;
+}
 export function study(inputs, condition = "Baseline") {
   const runs = inputs.seeds.map((seed) => {
-    const calls = scenario(seed);
-    // Concentrate the first six hours into three without changing call identities.
-    if (condition === "Surge")
-      for (const call of calls)
-        call.minute =
-          call.minute < 360 ? Math.floor(call.minute / 2) : call.minute - 180;
+    const calls = stream(seed, condition);
     return {
       seed,
       ...Object.fromEntries(

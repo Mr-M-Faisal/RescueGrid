@@ -1,5 +1,11 @@
 # Verification
 
+## Milestone 15 research checks
+
+Run `npm.cmd run test:research` with Edge installed. This regenerates the study twice and compares the six deterministic artifacts byte for byte. Offline Edge checks all seven slides in every condition at 1440 and 360 pixels, arrow navigation, print layout switching, overflow, script errors and external requests. Timings vary by run.
+
+With the local stack healthy, run `npm.cmd run check` with TEST_ROADS and TEST_FORECAST set to 1. The suite checks the ordered trace, paired differences, shifted calls, labelled scores and the actual PostGIS view for all 1,000 pairs. Run `npm.cmd run test:https` for the six-role production workflow. Keep physical device validation separate.
+
 ## Milestone 14 dispatch checks
 
 Run the [isolated workflow](#milestone-11-https-workflow) with both feature flags. Deterministic tests use ten-zone fixtures to exercise exact six-minute coverage, loss of the last backup, twelve-minute gaps, service-area boundaries, missing forecasts, a missing route, tied units and a candidate beyond the extra-travel cap. The PostGIS workflow moves a unit after preview and rejects stale single and joint confirmations, checks decision visibility and exercises five-unit joint planning with more than twelve pending slots.

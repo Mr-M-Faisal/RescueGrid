@@ -19,6 +19,8 @@
     "db:migrate": "node scripts/manage.js migrate",
     "db:seed": "node scripts/manage.js seed",
     "load": "node tests/load.js",
+    "research": "node scripts/research.js",
+    "test:research": "npm run research && node tests/research-browser.js",
     "evaluate": "node scripts/evaluate.js",
     "test": "node --test tests/*.test.js",
     "lint": "eslint apps packages scripts tests services/simulation",

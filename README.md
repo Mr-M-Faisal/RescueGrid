@@ -2,6 +2,10 @@
 
 A local academic simulation of ambulance coordination in Faisalabad, Pakistan. Use fictional data only. **This app cannot summon help.**
 
+## Milestone 15 research briefing
+
+Run `npm.cmd run research` and open `.local/research/defense.html` for seven offline slides, five policies, five conditions and the duplicate study. Use the arrow keys or print all slides for the selected condition. The [presentation guide](docs/demo.md#offline-research-briefing) connects the six dashboards to the [four research questions](docs/research/final-report.md#answers-to-the-four-research-questions).
+
 ## Reproduce the local study
 
 Run `npm.cmd run evaluate` with Node 22.13 or later to generate a standalone interactive comparison, Markdown summary and three CSV files in `.local/evaluation`. Open `comparison.html` in a browser. The frozen study runs without a database, credentials or live routing. See the [final report](docs/research/final-report.md), [demonstration](docs/demo.md) and [reproduction notes](docs/research/README.md).

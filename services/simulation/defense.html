@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>RescueGrid · Research briefing</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      padding: 3vh 5vw;
+      max-width: 1200px;
+      background: #0b1e2b;
+      color: #f5f6ed;
+      font: clamp(16px, 1.5vw, 21px)/1.42 system-ui;
+      font-variant-numeric: tabular-nums;
+    }
+    header,
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid #406070;
+      padding-bottom: 1rem;
+    }
+    footer {
+      border-top: 1px solid #406070;
+      border-bottom: none;
+      padding-top: 1rem;
+    }
+    strong,
+    small {
+      color: #74ebcb;
+    }
+    small {
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+    strong,
+    #number {
+      margin-right: auto;
+    }
+    button,
+    select {
+      background: #183b4d;
+      color: inherit;
+      border: 1px solid #7494a4;
+      border-radius: 6px;
+      font: inherit;
+      padding: 0.4em 0.7em;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    main {
+      min-height: 69vh;
+      padding: 4vh 0;
+    }
+    h1 {
+      font-size: clamp(30px, 4vw, 57px);
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+      margin: 0.45em 0;
+      max-width: 28ch;
+    }
+    p {
+      max-width: 80ch;
+      color: #c7dce3;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1em 0;
+    }
+    th,
+    td {
+      text-align: right;
+      padding: 0.45em 0.2em;
+      border-bottom: 1px solid #406070;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    .zone {
+      display: grid;
+      grid-template-columns: 10em 1fr 5em;
+      align-items: center;
+      gap: 0.4em;
+      margin: 0.22em 0;
+    }
+    .zone b {
+      text-align: right;
+    }
+    .track {
+      background: linear-gradient(
+        90deg,
+        transparent 49.8%,
+        #7795a4 49.8% 50.2%,
+        transparent 50.2%
+      );
+      padding: 0.2em 0;
+    }
+    i {
+      display: block;
+      height: 0.65em;
+    }
+    code {
+      overflow-wrap: anywhere;
+      font-size: 0.78em;
+    }
+    @media (max-width: 650px) {
+      body {
+        padding: 16px;
+      }
+      table,
+      .zone {
+        font-size: 13px;
+      }
+      .zone {
+        grid-template-columns: 8em 1fr 4em;
+      }
+      header,
+      footer {
+        font-size: 15px;
+      }
+      main {
+        min-height: 0;
+      }
+      th,
+      td {
+        padding: 0.5em 0.12em;
+      }
+    }
+    @media print {
+      body {
+        background: white;
+        color: black;
+        print-color-adjust: exact;
+      }
+      header,
+      footer {
+        display: none;
+      }
+      small,
+      p,
+      strong {
+        color: black;
+      }
+      section {
+        break-after: page;
+      }
+    }
+  </style>
+  <header>
+    <strong>✚ RescueGrid</strong> Fictional simulation · Faisalabad
+    <select aria-label="Demand condition" id="scenario"></select>
+  </header>
+  <main aria-live="polite"></main>
+  <footer>
+    <span id="number"></span><button id="back">← Back</button
+    ><button id="next">Next →</button><button id="full">Full screen</button
+    ><button id="print">Print all</button>
+  </footer>
+  <script type="application/json" id="data">
+    /*DATA*/
+  </script>
+  <script>
+    const data = JSON.parse(document.querySelector("#data").textContent),
+      pick = document.querySelector("#scenario"),
+      main = document.querySelector("main");
+    for (const r of data.results) pick.add(new Option(r.condition));
+    let index = 0,
+      slides = [];
+    const n = (x) => x.toFixed(2),
+      sign = (x) => (x > 0 ? "+" : "") + n(x),
+      ci = (x) =>
+        sign(x.estimate) + " (" + sign(x.low) + " to " + sign(x.high) + ")";
+    const table = (head, rows) =>
+      "<table><thead><tr>" +
+      head.map((h) => "<th>" + h + "</th>").join("") +
+      "</tr></thead><tbody>" +
+      rows
+        .map(
+          (row) =>
+            "<tr>" + row.map((x) => "<td>" + x + "</td>").join("") + "</tr>",
+        )
+        .join("") +
+      "</tbody></table>";
+    const names = [
+      "A · Distance",
+      "B · Road time",
+      "C · Joint",
+      "D · Joint + moves",
+      "E · Coverage risk",
+    ];
+    function draw() {
+      const r = data.results[pick.selectedIndex],
+        v = r.values,
+        { BA, DC, EB } = r.effects,
+        d = data.duplicates;
+      const page = (label, title, body) =>
+        "<section><small>Simulation / " +
+        r.condition +
+        " / " +
+        label +
+        "</small><h1>" +
+        title +
+        "</h1>" +
+        body +
+        "</section>";
+      const scale = Math.max(...r.geography.map((z) => Math.abs(z.delta)), 1);
+      const zones = r.geography
+        .slice()
+        .sort((a, b) => b.delta - a.delta)
+        .map((z) => {
+          const w = (50 * Math.abs(z.delta)) / scale;
+          return (
+            '<div class="zone"><span>' +
+            z.name +
+            '</span><span class="track"><i style="margin-left:' +
+            (z.delta < 0 ? 50 - w : 50) +
+            "%;width:" +
+            w +
+            "%;background:" +
+            (z.delta < 0 ? "#ffac83" : "#74ebcb") +
+            '"></i></span><b>' +
+            sign(z.delta) +
+            "</b></div>"
+          );
+        })
+        .join("");
+      slides = [
+        page(
+          "01 · Design",
+          "Which calls get a crew in six minutes?",
+          "<p>Four ambulances serve ten zones. Each policy faces the same 500 calls per seed across 20 seeds. " +
+            (r.changed
+              ? r.changed + " calls moved away from forecast hotspots."
+              : "Select Shift to test unexpected demand.") +
+            "</p>" +
+            table(
+              ["Dispatch rule", "Timely %", "Unserved %", "P90 s"],
+              names.map((name, i) => {
+                const x = v["ABCDE"[i]];
+                return [name, n(x.reached), n(x.unserved), n(x.p90)];
+              }),
+            ) +
+            "<p>Timely and unserved rates include every call. P90 measures first arrivals among served calls only. Each row averages 20 runs.</p>",
+        ),
+        page(
+          "RQ1 · Overlap",
+          "Does road time beat distance?",
+          "<p>" +
+            r.overlap +
+            " calls shared an arrival minute with another call. B selects the quickest road trip. A selects the closest vehicle in a straight line.</p>" +
+            table(
+              ["B minus A", "Change (95% interval)"],
+              [
+                ["Timely, points", ci(BA.overlapTimely)],
+                ["Unserved, points", ci(BA.overlapUnserved)],
+                ["P90, seconds", ci(BA.overlapP90)],
+              ],
+            ) +
+            "<p>" +
+            (BA.overlapTimely.high < 0
+              ? "Road time reduced timely coverage."
+              : BA.overlapTimely.low > 0
+                ? "Road time increased timely coverage."
+                : "The timely coverage interval includes zero.") +
+            " Intervals use 2,000 paired resamples of seeds.</p>",
+        ),
+        page(
+          "RQ2 · Standby reviews",
+          "Does repositioning reduce long waits?",
+          "<p>D reviews standby positions every 30 minutes. C keeps the same joint dispatch rule at fixed sites.</p>" +
+            table(
+              ["D minus C", "Change (95% interval)"],
+              [
+                ["P90, seconds", ci(DC.p90)],
+                ["Timely, points", ci(DC.reached)],
+                ["Unserved, points", ci(DC.unserved)],
+                ["Empty km per run", ci(DC.empty)],
+              ],
+            ) +
+            "<p>" +
+            (DC.p90.high < 0
+              ? "P90 fell in this condition."
+              : DC.p90.low > 0
+                ? "P90 increased."
+                : "The P90 interval includes zero. A faster tail remains unproven.") +
+            "</p>",
+        ),
+        page(
+          "RQ3 · Geography",
+          "Which zones lose coverage?",
+          zones +
+            "<p>D minus C in percentage points, pooled across seeds. Bars share a scale within each condition. Check local losses before approving moves.</p>",
+        ),
+        page(
+          "RQ4 · Separate matching study",
+          "Should reports merge automatically?",
+          "<p>Across all conditions we use one fixed set of 1,000 labelled pairs. Half describe a shared incident.</p>" +
+            table(
+              ["Detector", "Same incident", "Different"],
+              [
+                ["Flagged", d.tp, d.fp],
+                ["Unflagged", d.fn, d.tn],
+              ],
+            ) +
+            "<p>Precision " +
+            n(d.precision * 100) +
+            "% · Recall " +
+            n(d.recall * 100) +
+            "% · F1 " +
+            n(d.f1) +
+            "</p><p>" +
+            d.falseLinks +
+            " of " +
+            d.lookalikes +
+            " unrelated same-road pairs triggered a flag. Keep a dispatcher in control of merges.</p>",
+        ),
+        page(
+          "Extension · Milestone 14",
+          "What does protecting the next call cost?",
+          "<p>E weighs lost forecast coverage within a " +
+            data.dispatchPolicy.maxExtra +
+            "-second detour limit. B takes the fastest trip. Both fill one slot at a time.</p>" +
+            table(
+              ["E minus B", "Change (95% interval)"],
+              [
+                ["Timely, points", ci(EB.reached)],
+                ["Unserved, points", ci(EB.unserved)],
+                ["P90, seconds", ci(EB.p90)],
+                ["Empty km per run", ci(EB.empty)],
+              ],
+            ) +
+            "<p>These comparisons are exploratory. A small effect in a simulated fleet cannot establish clinical benefit.</p>",
+        ),
+        page(
+          "Reproduction",
+          "How fast is the selection step?",
+          table(
+            ["Batch", "P50 ms", "P95 ms", "P99 ms"],
+            data.timings
+              .filter((t) => t.condition === r.condition)
+              .map((t) => [
+                t.policy,
+                ...[t.p50_ms, t.p95_ms, t.p99_ms].map((x) => x.toFixed(4)),
+              ]),
+          ) +
+            "<p>Local compute per arrival minute with calls. Excludes repositioning, network, database and rendering. Times vary by machine.</p><p>Ordered replay fingerprint across all conditions</p><code>" +
+            data.trace +
+            "</code><p>Keep assignments, moves and report merges subject to human review.</p>",
+        ),
+      ];
+      main.innerHTML = slides[index];
+      document.querySelector("#number").textContent =
+        index + 1 + " / " + slides.length;
+      document.querySelector("#back").disabled = index === 0;
+      document.querySelector("#next").disabled = index === slides.length - 1;
+    }
+    pick.onchange = draw;
+    for (const [id, step] of [
+      ["back", -1],
+      ["next", 1],
+    ])
+      document.querySelector("#" + id).onclick = () => {
+        index += step;
+        draw();
+        scrollTo(0, 0);
+      };
+    document.onkeydown = (e) => {
+      if (e.target === pick) return;
+      if (e.key === "ArrowRight") document.querySelector("#next").click();
+      if (e.key === "ArrowLeft") document.querySelector("#back").click();
+    };
+    document.querySelector("#full").onclick = () =>
+      document.fullscreenElement
+        ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen();
+    document.querySelector("#print").onclick = () => print();
+    window.onbeforeprint = () => (main.innerHTML = slides.join(""));
+    window.onafterprint = draw;
+    draw();
+  </script>
+</html>

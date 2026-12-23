@@ -1,5 +1,23 @@
 # One application for Faisalabad
 
+## Milestone 15 · Offline study
+
+```mermaid
+flowchart LR
+  Input[Pinned fictional fixture] --> Study[Matched trial runner]
+  Compare[Pure coverage comparison] --> Study
+  Compare --> API[Dispatcher API]
+  Study --> Replay[Ordered traces and paired outcomes]
+  Labels[Generated incident pairs] --> Scores[Matching scores]
+  Labels --> Test[Disposable PostGIS verification]
+  Scores --> Report[Offline briefing and tables]
+  Replay --> Report
+  Study --> Timing[Local batch timings]
+  Timing --> Report
+```
+
+The shared comparison has no database or network dependency. The API owns record access and confirmations. The study cannot write assignments. Only the test harness checks the generated pairs against a database.
+
 ## Milestone 13 · Account authority
 
 ```mermaid

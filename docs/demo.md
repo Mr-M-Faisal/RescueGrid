@@ -2,6 +2,31 @@
 
 Use fictional details only. Begin by identifying the app as an academic simulation. Never display the credentials file, private tracking links, local sign-in secrets or identifiable records to an audience.
 
+## Offline research briefing
+
+Run `npm.cmd run research` before presenting. Open `.local/research/defense.html` in Edge, choose Baseline and use Full screen. Navigate with Back and Next or the arrow keys when the condition selector is unfocused. Print all creates a paper or PDF fallback for the selected condition. Keep a copy of the generated HTML offline if the application or routing service is unavailable.
+
+1. **Design, 30 seconds.** Show the four-vehicle bottleneck. Explain why roughly half of calls receive no unit.
+2. **Overlap, 30 seconds.** Compare A and B only on calls sharing an arrival minute.
+3. **Standby, 30 seconds.** Separate timely coverage across all calls from P90 among those served.
+4. **Geography, 45 seconds.** Find Clock Tower. Switch to Shift and compare the local loss with added empty travel on the previous slide. Return to Baseline.
+5. **Matching, 30 seconds.** Show the same-road false alarms and explain reversible dispatcher review.
+6. **Next call, 30 seconds.** Compare E with B. Explain the 90-second limit and the uncertainty around the small gain.
+7. **Reproduction, 15 seconds.** Show the ordered replay fingerprint. Identify the timing exclusions and finish with the limits of a simulation.
+
+### Six-role rehearsal
+
+| Role | Action | Evidence to show |
+|---|---|---|
+| System administrator | Prepare fictional staff and organization access | Authorized dashboard and service status |
+| Citizen | Submit one fictional collision and follow status | Receipt with private link hidden |
+| Dispatcher | Review a second witness, verify casualties, compare and confirm crews | Coverage change and assignment rationale |
+| Driver | Accept work, update location and mark arrival | Updated mission and position age |
+| Paramedic | Request an appropriate destination and record handover | Referral and patient mission status |
+| Hospital administrator | Refresh capacity, respond to referral and confirm receipt | Reservation and release history |
+
+Follow the [architecture and incident lifecycle](architecture/README.md) if asked how authorization and state changes work. Keep the local evidence files private. Demonstrate the live sequence below only with fictional accounts.
+
 ## Before the demonstration
 
 1. Run `npm.cmd run evaluate` from the repository root. Open `.local/evaluation/comparison.html` in a browser. It is self-contained and works without network access.

@@ -16,6 +16,8 @@ Prioritize reproducible dispatch experiments over optional media or hosting. Fir
 
 ## Presentation follow-up
 
+Milestone 15 delivers the matched overlap analysis, geographic demand shift, coverage-aware policy replay, labelled duplicate evaluation, ordered replay checks, decision timing and [offline presentation package](docs/demo.md#offline-research-briefing). Next validate larger fleets, geographic safeguards and real-device behavior.
+
 Milestone 14 adds next-call road coverage, forecast demand at risk, an interactive ten-zone comparison, a bounded coverage-aware alternative, incident-aware joint matching, stale recommendation checks and timed assignment records. [Rehearse the dispatcher comparison](docs/demo.md#next-call-coverage-rehearsal).
 
 Milestone 13 adds citizen-only signup, admin staff provisioning, account lifecycle and password changes, hospital and fleet organization boundaries, geographic permissions, searchable administration and system settings. See the [account rehearsal](docs/demo.md#accounts-and-access-rehearsal).

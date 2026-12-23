@@ -1,5 +1,18 @@
 # Evaluation protocol
 
+## Milestone 15 protocol
+
+Run `npm.cmd run research` from the root. The pinned Milestone 10 fixture supplies the fleet, matrix, forecast and 20 seeds (7001–7020). Five conditions × five rules × 20 seeds produce 500 runs of 500 calls. This offline process reads no operational records and issues no dispatch orders.
+
+- **Overlap** includes every call in a minute with at least two calls. A single multi-slot call alone does not qualify. Membership is independent of which vehicles remain busy. Compare B minus A within each seed. A and B use the same arrival order and actual road times for outcomes.
+- **Shift** ranks zones each hour by frozen forecast, breaking ties by zone index. Count arrivals in the three highest ranked zones across the run. For every second qualifying arrival map rank 1 to 10, 2 to 9 or 3 to 8 if demand is strictly lower. Preserve service, time and crew requirements. This is a deliberate sensitivity test.
+- **E** applies the same coverage comparison function as dispatch. It recomputes after each slot, using available citywide units, the frozen hourly demand, a 90-second maximum detour and a 60-second penalty per expected call at risk. Compare E minus B. Provider restrictions, equipment differences and human overrides are outside this fixture.
+- **Intervals** resample the 20 within-seed differences 2,000 times with replacement, taking nearest-rank 2.5% and 97.5% limits. Restart the original generator at 7020 for each contrast and condition in the original metric order. Missing crew slots are counts, empty and relocation distances are km, response times are seconds and rate differences are percentage points. Pool counts for zone rates.
+- **Matching** uses 50 isolated pairs per seed. Identity establishes truth before drawing distances, delays and category agreement. The shared-incident, unrelated same-road and remaining unrelated groups have distance bounds of 190, 115 and 450 metres, delays up to 690, 840 and 1,200 seconds, and category match probabilities of 94%, 85% and 40%. Half-metre offsets avoid projection rounding at the boundary. A flag needs matching categories within 150 metres and 600 seconds. The integration test checks the PostGIS view in rolled-back transactions. These are generated labels with artificial prevalence.
+- **Timing** starts at fleet availability filtering and stops after the assignment list for each occupied arrival minute, including batches with no idle units. Report pooled P50, P95 and P99 per rule and condition. This excludes standby optimization, route acquisition, API, storage and user interaction.
+
+In `.local/research`, inspect `runs.csv`, `zones.csv`, `intervals.csv`, `labels.csv` and `traces.csv`. Each SHA-256 trace covers ordered call index, minute, zone, slots, assigned unit IDs and absolute arrival seconds, plus the relocation sequence. Empty assignments stay visible. `evidence.json` contains the combined trace hash, input, forecast and label hashes, settings and summaries. Only `timing.csv` and the briefing embedding its timings vary between runs. Preserve the original four-policy exports with `npm.cmd run evaluate`.
+
 ## Live dispatch comparison
 
 Milestone 14 adds a dispatcher aid outside the frozen policy evaluation. For each fresh, staffed, idle ambulance, use the local OSRM matrix to measure directed travel times to the ten fictional zone points. Mask destinations outside its provider area. A backup can cover a generic next call even when it lacks equipment required by the current scene. This comparison assumes no simultaneous moves, no traffic and no additional service delay.

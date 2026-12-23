@@ -2,7 +2,20 @@
 
 ## Current milestone
 
-### Milestone 14 · Advanced dispatch intelligence and coverage impact
+### Milestone 15 · Advanced research evaluation and presentation readiness
+
+Built on 09d9a55. Delivered seven items covering simultaneous arrivals, shifted geography, replay of the coverage-aware recommendation, labelled duplicates, ordered trace verification, batch timing and a seven-slide offline briefing with a six-role guide. The [final report](docs/research/final-report.md) answers the four research questions. No new dependencies, migrations or live assignment changes.
+
+### Evidence and issue log
+
+- The initial check hit a refused PostgreSQL connection. Started Docker Desktop and verified healthy PostGIS, Redis and routing containers. With TEST_ROADS and TEST_FORECAST enabled, `npm.cmd run check` passed lint, all 31 tests with zero skips and the production build. PostGIS agreed on all 1,000 generated candidate decisions.
+- `npm.cmd run test:https` passed on loopback with Edge and a disposable database. The suite covered a one-minute disconnect, accounts, guest retries, forecasting, ten-zone review and override, two crews, reassignment, referrals, handover, no transport, exports, all six Urdu roles and public cache isolation.
+- `npm.cmd run evaluate` produced the original 320 runs. All eight shared outcome measures matched their counterparts in the 500-run extension. Baseline D minus C timely coverage improved by 3.58 points and by 2.50 under Shift. Baseline P90 improvement remains unproven. Matching precision was 66.17% with 62.20% recall.
+- A shell file filter yielded an empty comparison set. The permanent replay test now names all six deterministic files. Fixed the browser Event reference flagged by lint. Final lint, both focused experiment tests and `npm.cmd run test:research` passed. Two runs matched byte for byte, including the combined ordered trace starting ddef0bd9ca67. Offline Edge passed all conditions at 1440 and 360 pixels including navigation and print switching. In one local run E selection P95 was 0.0437 ms across 8,827 baseline batches. Timings exclude I/O and vary by run.
+- The production dependency audit reported zero known vulnerabilities. Generated reports, browser captures, TLS material and local settings stay outside Git.
+- Next test more fleet sizes and zone safeguards. Physical installation, locking and radio recovery remain unverified. Use the offline briefing as a presentation fallback. The fictional study does not validate clinical performance.
+
+## Milestone 14 · Advanced dispatch intelligence and coverage impact
 
 Built on f7d85ac. The seven additions are per-candidate road coverage, forecast calls at risk, a ten-zone comparison map, a bounded coverage-aware alternative, incident-aware joint matching, stale confirmation checks and timed assignment records. The dispatcher keeps control. No schema changes or new dependencies were needed.
 

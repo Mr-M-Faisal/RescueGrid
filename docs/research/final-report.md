@@ -1,10 +1,23 @@
 # RescueGrid | Final engineering and evaluation report
 
-**Academic simulation in Faisalabad, Pakistan · 22 December 2026**
+**Academic simulation in Faisalabad, Pakistan · 23 December 2026**
 
 ## Decision
 
 Keep standby relocation under dispatcher review. In the baseline replay, adding standby reviews to joint dispatch raised the share of calls reached within six minutes from **26.12% to 29.70%**. The gain came with 55.08 additional empty kilometres per 500 calls on average. Clock Tower lost 18.91 percentage points of timely coverage. A dispatcher should inspect the zone breakdown and the number of unserved calls before approving a move.
+
+## Answers to the four research questions
+
+1. **Does road time help overlapping calls?** Among 2,237 baseline calls sharing a minute, B reached 15.10% within six minutes versus 16.60% for A, averaging seed rates. B minus A was −1.50 points (95% interval −2.76 to −0.34). Served-call P90 changed by +8.30 seconds (−25.30 to +40.25) and unserved by +0.99 points (−0.42 to +2.45). A faster individual trip can leave different crews available for the next assignment.
+2. **Does forecast repositioning shorten long waits?** Baseline D minus C was +2.25 seconds for served-call P90 (−18.95 to +23.25). The evidence supports higher six-minute coverage. It leaves the direction of the P90 effect uncertain.
+3. **Who loses when demand shifts?** Moving 2,972 of 10,000 arrivals away from predicted hotspots reduced the observed D minus C gain to +2.50 points (+1.39 to +3.64). Empty travel rose 56.94 km per run and unserved calls rose 0.11 points (−0.27 to +0.50). P90 changed by −5.10 seconds (−28.00 to +16.30). Clock Tower lost 16.42 points, Sector 3 lost 12.12, Canal Road lost 12.00 and Sector 1 lost 3.48. These are pooled zone differences within Shift.
+4. **Can duplicate flags be trusted?** Of 500 true pairs the detector flagged 311 and missed 189. It also flagged 159 of 500 unrelated pairs, including 141 of 260 same-road examples. Precision was 66.17%, recall 62.20% and F1 0.641. The nine boundary examples below serve a separate regression purpose. The larger study supports retaining human review. Real prevalence would affect precision.
+
+### Coverage-aware dispatch and replay
+
+The extended experiment adds E, the Milestone 14 coverage-aware recommendation, to the four policies below. Baseline E reached 26.60% within six minutes versus 26.27% for B. The difference of +0.33 points (−0.25 to +0.90) is inconclusive. Served-call P90 changed by +1.25 seconds (−2.75 to +5.20). Use E as an option for review. The original table below keeps its four conditions for reproducibility.
+
+The [extended protocol](README.md#milestone-15-protocol) specifies the paired analysis, generated labels, timing boundaries and ordered fingerprints. Run `npm.cmd run research` for the complete offline tables and briefing.
 
 ## System delivered
 

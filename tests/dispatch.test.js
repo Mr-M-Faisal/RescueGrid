@@ -7,6 +7,7 @@ import { once } from "node:events";
 import { io } from "socket.io-client";
 import { pool, hash } from "../apps/api/db.js";
 import pg from "pg";
+import { pairsFor } from "../services/simulation/experiments.js";
 import { roles } from "../packages/contracts/index.js";
 
 test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
@@ -1217,6 +1218,42 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       t.diagnostic(
         "Nine labelled pairs. Precision " + precision + ", recall " + recall,
       );
+    },
+  );
+  await t.test(
+    "PostGIS matches all 1000 synthetic pair decisions",
+    async () => {
+      for (let seed = 7001; seed <= 7020; seed++) {
+        const pairs = pairsFor(seed).map((p, idx) => ({ ...p, idx }));
+        await alternate.query("BEGIN");
+        try {
+          await alternate.query(
+            `WITH sample AS MATERIALIZED (
+          SELECT *,500000+idx*2+side AS num FROM jsonb_to_recordset($1::jsonb)
+          AS p(idx int,meters float8,delay int,category bool) CROSS JOIN generate_series(0,1) AS side
+        ), added AS (
+          INSERT INTO incidents(id,created_at)
+          SELECT num,'2015-01-01 00:00:00+00'::timestamptz+(idx*3600+side*delay)*interval '1 second' FROM sample RETURNING id
+        ) INSERT INTO reports(id,incident,citizen,category,landmark,location,casualties)
+          SELECT gen_random_uuid(),a.id,(SELECT id FROM users WHERE role='citizen' ORDER BY id LIMIT 1),
+          CASE WHEN side=1 AND NOT category THEN 'Injury' ELSE 'Road collision' END,'Synthetic pair',
+          ST_Project(ST_SetSRID(ST_MakePoint(73.09,31.42),4326)::geography,side*meters,0::float8),1
+          FROM added a JOIN sample s ON a.id=s.num`,
+            [JSON.stringify(pairs)],
+          );
+          const { rows } = await alternate.query(
+            "SELECT witness FROM possible_duplicates WHERE witness>=500000 ORDER BY witness",
+          );
+          assert.deepEqual(
+            rows.map((r) => Number(r.witness)),
+            pairs
+              .filter((p) => p.category && p.meters <= 150 && p.delay <= 600)
+              .map((p) => 500001 + p.idx * 2),
+          );
+        } finally {
+          await alternate.query("ROLLBACK");
+        }
+      }
     },
   );
   await t.test(
