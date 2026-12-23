@@ -17,7 +17,7 @@ const report = z.object({
   casualties: z.number().int().min(1).max(99),
   point: point.optional(),
 });
-const digest = (key) =>
+export const digest = (key) =>
   createHash("sha256")
     .update(
       z
@@ -46,10 +46,11 @@ export function publicRoutes(app, { fail, change, redis }) {
     const {
       rows: [row],
     } = await pool.query(
-      "SELECT i.id,i.public_status status FROM reports r JOIN case_progress i ON i.id=r.incident WHERE tracking_hash=$1 AND expires_at>now()",
+      `SELECT i.id,i.public_status status,(c.requested_at IS NOT NULL AND c.answer IS NULL AND i.root=i.id AND i.public_status='Reported') clarification FROM reports r JOIN case_progress i ON i.id=r.incident LEFT JOIN report_reviews c ON c.incident=r.incident WHERE tracking_hash=$1 AND expires_at>now()`,
       [digest(req.body?.key)],
     );
     if (!row) fail(404, "Invalid or expired tracking link");
+    if (!row.clarification) delete row.clarification;
     await publicEta(row);
     res.json(row);
   });

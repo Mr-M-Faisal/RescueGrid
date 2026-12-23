@@ -49,7 +49,7 @@ async function operations(db, f) {
     `WITH roots AS (
  SELECT i.id,i.created_at,cp.public_status status,r.category,cp.requested,cp.outstanding,
  (SELECT z.key FROM jsonb_each($6::jsonb) z ORDER BY ST_Distance(r.location,ST_SetSRID(ST_MakePoint((z.value->>0)::float,(z.value->>1)::float),4326)::geography),z.key LIMIT 1) zone
- FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN reports r ON r.incident=i.id
+ FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN mission_reports r ON r.incident=i.id
  WHERE i.merged_into IS NULL AND i.parent_id IS NULL AND i.created_at>=$1 AND i.created_at<$2
  AND ($3::text IS NULL OR r.category=$3) AND ($4::text IS NULL OR cp.public_status=$4))
  SELECT * FROM roots WHERE $5::text IS NULL OR zone=$5 ORDER BY created_at DESC,id DESC`,

@@ -219,6 +219,15 @@ try {
       dispatcher = await login("dispatcher"),
       driver = await login("driver");
 
+    await dispatcher.locator(".geoMark.facility").first().waitFor();
+    await dispatcher.locator(".geoMark.station").first().waitFor();
+    await dispatcher
+      .getByLabel("Show hospitals and standby stations")
+      .uncheck();
+    await dispatcher
+      .locator(".geoMark.station")
+      .first()
+      .waitFor({ state: "detached" });
     await driver.locator(".duty").waitFor();
     if (await driver.getByText("Start shift").count())
       await driver.getByText("Start shift").click();
@@ -445,6 +454,33 @@ try {
           .getByLabel("Decline reason")
           .fill("Exercise intake paused");
         await press(hospital, "Decline referral");
+        await dispatcher
+          .locator(".failures")
+          .getByText("Exercise intake paused")
+          .waitFor();
+        await dispatcher
+          .locator(".failures")
+          .getByText("Mark reviewed")
+          .first()
+          .click();
+        await dispatcher
+          .locator(".failures")
+          .getByText("Exercise intake paused")
+          .waitFor({ state: "detached" });
+        await row(medic)
+          .getByText(/Capacity age/)
+          .first()
+          .waitFor();
+        const intake = hospital.locator("[name=services][value=beds]");
+        await intake.uncheck();
+        await hospital.getByText("Publish capacity").click();
+        await row(medic)
+          .getByText("Service unavailable here")
+          .first()
+          .waitFor();
+        assert.ok(await row(medic).getByText("Request referral").isDisabled());
+        await intake.check();
+        await hospital.getByText("Publish capacity").click();
         await press(medic, "Request referral");
         await row(hospital).getByText("Accept referral").waitFor();
         await hospital.screenshot({
@@ -501,6 +537,27 @@ try {
     );
     await page.screenshot({ path: dir + "guest.png", fullPage: true });
     await dispatch(page, true);
+    if (process.env.TEST_HTTPS) {
+      await page.goto(base + "/report");
+      await page.locator("[name=category]").selectOption("Fire");
+      await page.getByText("Submit test report").click();
+      await page.getByText("Track incident").click();
+      await dispatcher.getByText("Ask reporter for landmark").click();
+      await page
+        .getByLabel("Dispatcher asks which landmark is closest")
+        .selectOption("D Ground");
+      await page.getByText("Send landmark").click();
+      await dispatcher.getByText(/Reporter suggests/).waitFor();
+      await dispatcher.getByText("Correct location", { exact: true }).click();
+      await dispatcher.getByText("Apply location correction").click();
+      await dispatcher.getByText(/Originally reported/).waitFor();
+      assert.equal(await dispatcher.getByText("Verify report").count(), 0);
+      await dispatcher.getByText("Close without dispatch").click();
+      await page.getByText(/Closed/).waitFor();
+      console.log(
+        "Facility layers, services, capacity age, referral review and guest clarification, correction and review-only closure passed",
+      );
+    }
     await driver.getByText("End shift").click();
     await dispatcher.getByText("RG-01 · Off duty").waitFor();
     await medic.close();

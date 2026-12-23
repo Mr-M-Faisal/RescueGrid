@@ -14,6 +14,7 @@ import { io } from "socket.io-client";
 import { roles } from "../../../packages/contracts";
 import { Button } from "./ui/button";
 import { base, api, secure } from "../lib/api";
+import { Clarification } from "./intake";
 import { Report } from "./report";
 import { Control, Driver } from "./control";
 export default function Workspace({ role }) {
@@ -324,6 +325,9 @@ export default function Workspace({ role }) {
                                   i.requested,
                           )}
                         </p>
+                      )}
+                      {role === "citizen" && (
+                        <Clarification item={i} act={act} busy={busy} />
                       )}
                       <Eta item={i} />
                       {role === "citizen" && i.requested > 1 && (

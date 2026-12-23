@@ -12,8 +12,10 @@
 | 17–18 | Milestone 8 delivered M11 analytics, historical reports, PDF and Excel exports and disruption comparisons. Milestone 9 adds English and Urdu, RTL, accessible mobile navigation, installation guidance, offline recovery, load and security checks. Physical device validation remains open. |
 | 19–20 | Milestone 10 locally reproduces the four conditions, checks the published effects, and supplies an offline comparison, final report and guided demonstration. Physical device testing and audience review remain. |
 
-Prioritize reproducible dispatch experiments over optional media or hosting. Fire, flood and industrial cases will be review-only outside exercises.
+Prioritize reproducible dispatch experiments over optional media or hosting. Fire, flood and industrial reports are review-only.
 
 ## Presentation follow-up
+
+Milestone 12 covers review-only incident categories, audited location corrections, reporter clarification, hospital and station map layers, service availability, capacity age and dispatcher review of declined or expired referrals. See the [rehearsal](docs/demo.md#dispatch-and-hospital-rehearsal).
 
 Milestone 11 covers shared HTTPS, reliable guest polling and retry identity, crew refusal and breakdown, dispatcher-controlled reassignment, persistent inbox alerts and linked-case estimates. The acceptance procedure separates automated browser emulation from [physical device checks](docs/testing/README.md#physical-device-checklist).

@@ -2,7 +2,19 @@
 
 ## Current milestone
 
-### Milestone 11 · Critical fixes and reliability
+### Milestone 12 · Dispatcher review and hospital coordination
+
+Built on ba1d79a. The presentation review and finalized proposal informed seven additions. Fire, flood and industrial reports have a review-only closure. Dispatchers can request a landmark, apply an audited correction and toggle hospital and standby markers. Hospital managers publish enabled services. Paramedics see capacity age. Dispatchers review declined and expired referrals independently from inbox alerts.
+
+### Results and verification
+
+- With TEST_ROADS and TEST_FORECAST enabled, `npm.cmd run check` passed ESLint, all 23 Node test results with zero skips and the production build. The disposable database exercised migration 010 and repeat seeding. Tests covered guest-key isolation, unauthorized replies, a stale correction, a paused service before request and acceptance, hold expiry and duplicate acknowledgements.
+- Local HTTPS Edge completed the guest Fire exercise, map toggle, service pause and restoration, capacity age, referral review, ordinary handover, no transport and report downloads. The production dependency audit found zero known vulnerabilities.
+- The full `npm.cmd run test:https` run passed, including Urdu navigation across six roles, offline recovery, cache isolation and a one-minute emulated driver disconnect with stale alert, fresh recovery and sign-out. The Git index scan covered 108 files and found no matching local secrets or private artifacts.
+- The reporter can answer one structured question per report. Correction uses one of the four simulated landmarks before verification. Service availability covers emergency beds, ICU and ventilators. Pausing a service preserves existing reservations. The review queue includes outstanding decisions even if crew actions have progressed.
+- Physical-device acceptance remains open. Next rehearse the [review workflow](docs/demo.md#dispatch-and-hospital-rehearsal) on trusted devices. The recommended next software milestone is citizen signup and staff administration with organization and geographic permissions.
+
+## Milestone 11 · Critical fixes and reliability
 
 The production PWA, API and sockets now share a [private HTTPS origin](docs/deployment/README.md#shared-https-demonstration). Guest tracking waits for each response and preserves retry identity after an uncertain submission. Linked reports use the active response estimate across crews. Drivers can decline before acknowledgement or report a pre-scene breakdown. Dispatchers retain control of release and reassignment. Migration 009 retains the assignment history and adds persistent local alerts. Driver actions require the current assignment ID.
 

@@ -146,6 +146,7 @@ export function Capacity({ hospital: h, act, busy }) {
           const form = new FormData(e.currentTarget);
           act("/capacity", {
             revision: h.revision,
+            services: form.getAll("services"),
             ...Object.fromEntries(
               Object.keys(resources).map((k) => [k, Number(form.get(k))]),
             ),
@@ -167,9 +168,38 @@ export function Capacity({ hospital: h, act, busy }) {
             </label>
           ))}
         </div>
+        <fieldset>
+          <legend>{tr("Services accepting referrals")}</legend>
+          {Object.entries(resources).map(([k, title]) => (
+            <label className="serviceChoice" key={k}>
+              <input
+                type="checkbox"
+                name="services"
+                value={k}
+                defaultChecked={h.services.includes(k)}
+              />
+              {tr(title)}
+            </label>
+          ))}
+        </fieldset>
         <Button disabled={busy}>{tr("Publish capacity")}</Button>
       </form>
     </section>
+  );
+}
+function Age({ row }) {
+  const tr = useTranslate();
+  return (
+    <small>
+      {row.age_seconds == null ? (
+        tr("No recent inventory.")
+      ) : (
+        <>
+          {tr("Capacity age")} · {Math.floor(row.age_seconds / 60)} {tr("min")}{" "}
+          {row.age_seconds % 60} {tr("sec")}
+        </>
+      )}
+    </small>
   );
 }
 export function Inventory({ hospitals }) {
@@ -181,12 +211,15 @@ export function Inventory({ hospitals }) {
       {hospitals.map((h) => (
         <div key={h.id}>
           <p>
-            {h.name} · {tr(h.fresh ? "Current" : "Needs confirmation")}
+            {h.name} · {tr(h.fresh ? "Current" : "Needs confirmation")}{" "}
+            <Age row={h} />
           </p>
           <div className="stats">
             {Object.entries(resources).map(([k, title]) => (
               <div key={k}>
-                <strong>{tr(h[k])}</strong>
+                <strong>
+                  {h.services.includes(k) ? tr(h[k]) : tr("Paused")}
+                </strong>
                 {tr(title)}
               </div>
             ))}
@@ -280,7 +313,7 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
           <h3>{tr("Scene to hospital")}</h3>
           {options?.map((row, n) => (
             <div key={row.id} className="candidate">
-              <strong>{row.name}</strong>
+              <strong>{row.name}</strong> <Age row={row} />
               <p>
                 {row.blocked.length ? (
                   row.blocked.map(tr).join(", ")
@@ -322,7 +355,12 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
             </select>
           </label>
           <Button
-            disabled={busy || !h?.fresh || !h[resource]}
+            disabled={
+              busy ||
+              !h?.fresh ||
+              !h.services.includes(resource) ||
+              !h[resource]
+            }
             onClick={() => run("refer", { hospital, resource })}
           >
             {tr("Request referral")}
@@ -349,12 +387,19 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
       {role === "hospital" && i.status === "Referral pending" && (
         <>
           <Button
-            disabled={busy || !h?.fresh || !h[i.resource]}
+            disabled={
+              busy ||
+              !h?.fresh ||
+              !h.services.includes(i.resource) ||
+              !h[i.resource]
+            }
             onClick={() => run("accept")}
           >
             {tr("Accept referral")}
           </Button>
-          {(!h?.fresh || !h[i.resource]) && (
+          {(!h?.fresh ||
+            !h.services.includes(i.resource) ||
+            !h[i.resource]) && (
             <p>{tr("Confirm available capacity before accepting.")}</p>
           )}
           <label>

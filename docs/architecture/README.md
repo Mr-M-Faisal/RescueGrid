@@ -1,5 +1,28 @@
 # One application for Faisalabad
 
+## Milestone 12 · Dispatcher review
+
+```mermaid
+flowchart LR
+  Report[Original report] --> Desk[Dispatcher review]
+  Desk -->|Ask once| Reply[Citizen or private guest reply]
+  Reply -->|Suggestion| Desk
+  Desk -->|Confirmed correction| Point[Effective location]
+  Point --> Routes[Duplicate check, routing and zone analysis]
+  Desk -->|Review only| Closed[Closed without dispatch]
+  Desk -->|Ambulance category| Verify[Verify and assign]
+  Verify --> Crew[Paramedic at scene]
+  Crew --> Gate{Service enabled, fresh and free}
+  Gate -->|Yes| Request[Referral]
+  Gate -->|No| Crew
+  Request -->|Decline or expiry| Queue[Dispatcher review queue]
+  Request -->|Recheck and reserve| Transport[Accepted]
+  Transport -->|Hold expires| Queue
+  Queue -->|Coordinate with crew| Crew
+```
+
+Express locks the incident for intake changes. The review queue is independent of inbox read state. Marking an entry reviewed records the operator and time without changing the mission or inventory. The dispatcher map uses the enabled standby registry and registered facility coordinates.
+
 ## Milestone 10 · Local evaluation
 
 ```mermaid
@@ -66,7 +89,7 @@ Solid lines are implemented. Development uses two loopback ports. HTTPS mode run
 | Route | Read scope | Allowed now | Planned authority |
 |---|---|---|---|
 | /citizen | Own reports | Submit and track | Citizen-only registration |
-| /report and /track | One guest link | Submit, status and approximate travel time | Private notifications |
+| /report and /track | One guest link | Submit, status, landmark answer and approximate travel time | Private notifications |
 | /dispatcher | Single demo area | Review duplicates and alerts, verify, assign and release each casualty, replay exercises, inspect forecasts, review coverage, confirm moves and export reports | Multiple areas |
 | /driver | Own vehicle missions | Shift, foreground GPS, simulation, mission transitions, standby decisions, refusal and breakdown reports | Post-scene assistance |
 | /paramedic | Linked ambulance | Referrals, no transport and simulated handover | Multiple crews |

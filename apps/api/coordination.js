@@ -4,7 +4,8 @@ import { summary } from "./routing.js";
 import { z } from "zod";
 import { pool, transaction } from "./db.js";
 
-const resources = z.enum(["beds", "icu", "ventilators"]);
+import { hospitalServices } from "../../packages/contracts/index.js";
+const resources = z.enum(hospitalServices);
 const workflow = {
   depart: ["driver", "Acknowledged", "En route"],
   scene: ["driver", "En route", "At scene"],
@@ -35,7 +36,8 @@ export async function overview(user) {
   }
   if (!["dispatcher", "paramedic", "hospital"].includes(user.role)) return {};
   const { rows } = await pool.query(
-    `SELECT h.*,coalesce(updated_at>now()-interval '15 minutes',false) fresh,
+    `SELECT h.*,ST_X(h.location::geometry) lng,ST_Y(h.location::geometry) lat,
+ floor(extract(epoch FROM now()-h.updated_at))::int age_seconds,coalesce(updated_at>now()-interval '15 minutes',false) fresh,
  (SELECT count(*) FROM referrals WHERE hospital=h.id AND status IN ('Accepted','Transporting')) reserved
  FROM hospitals h WHERE $1!='hospital' OR manager=$2 ORDER BY h.id`,
     [user.role, user.id],
@@ -52,13 +54,25 @@ export function coordinate(app, { io, fail, change }) {
         beds: number,
         icu: number,
         ventilators: number,
+        services: z
+          .array(resources)
+          .max(3)
+          .refine((s) => new Set(s).size === s.length)
+          .optional(),
         revision: z.number().int().nonnegative(),
       })
       .parse(body);
     await transaction(async (db) => {
       const result = await db.query(
-        "UPDATE hospitals SET beds=$1,icu=$2,ventilators=$3,updated_at=now(),revision=revision+1 WHERE manager=$4 AND revision=$5",
-        [data.beds, data.icu, data.ventilators, user.id, data.revision],
+        "UPDATE hospitals SET beds=$1,icu=$2,ventilators=$3,services=coalesce($6,services),updated_at=now(),revision=revision+1 WHERE manager=$4 AND revision=$5",
+        [
+          data.beds,
+          data.icu,
+          data.ventilators,
+          user.id,
+          data.revision,
+          data.services,
+        ],
       );
       if (!result.rowCount)
         fail(409, "Capacity changed. Reload and review current counts.");
@@ -107,7 +121,7 @@ export function coordinate(app, { io, fail, change }) {
         const best = choices[0]?.trip ? choices[0].name : null;
         const result = await db.query(
           `INSERT INTO referrals(incident,hospital,resource,requested_by,status,expires_at,recommendation)
- SELECT $1,id,$2,$3,'Pending',now()+interval '10 minutes',$5 FROM hospitals WHERE id=$4 AND updated_at>clock_timestamp()-interval '15 minutes' AND ${data.resource}>0`,
+ SELECT $1,id,$2,$3,'Pending',now()+interval '10 minutes',$5 FROM hospitals WHERE id=$4 AND updated_at>clock_timestamp()-interval '15 minutes' AND ${data.resource}>0 AND $2=ANY(services) FOR SHARE`,
           [
             id,
             data.resource,
@@ -156,7 +170,7 @@ export function coordinate(app, { io, fail, change }) {
           if (accepted) {
             const key = resources.parse(ref.resource);
             const held = await db.query(
-              `UPDATE hospitals SET ${key}=${key}-1,revision=revision+1 WHERE id=$1 AND ${key}>0 AND updated_at>clock_timestamp()-interval '15 minutes'`,
+              `UPDATE hospitals SET ${key}=${key}-1,revision=revision+1 WHERE id=$1 AND '${key}'=ANY(services) AND ${key}>0 AND updated_at>clock_timestamp()-interval '15 minutes'`,
               [ref.hospital],
             );
             if (!held.rowCount)
@@ -245,7 +259,7 @@ async function expire(id) {
       );
     }
     await db.query(
-      "UPDATE referrals SET status='Expired',expires_at=null WHERE id=$1",
+      "UPDATE referrals SET status='Expired',expired_at=now(),expires_at=null WHERE id=$1",
       [ref.id],
     );
     await db.query("UPDATE incidents SET status='At scene' WHERE id=$1", [id]);

@@ -466,14 +466,51 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       const first = await request();
       await move("driver", "transport", first, 409);
       await move("hospital", "decline", { ...first, reason: "Test closure" });
+      const desk = await dash("dispatcher");
+      assert.equal(desk.failures[0].id, first.referral);
+      assert.equal(desk.failures[0].reason, "Test closure");
+      assert.ok(desk.stations.length);
+      assert.ok(Number.isFinite(desk.hospitals[0].lng));
+      assert.ok(desk.hospitals[0].age_seconds >= 0);
+      const review = "/referrals/" + first.referral + "/review";
+      await call("hospital", review, {}, 403);
+      await call("dispatcher", review, {});
+      await call("dispatcher", review, {});
+      assert.equal((await dash("dispatcher")).failures.length, 0);
+      await call("hospital", "/capacity", {
+        ...capacity,
+        revision: 1,
+        services: ["beds"],
+      });
+      await move("paramedic", "refer", target, 409);
+      await call("hospital", "/capacity", {
+        ...capacity,
+        revision: 2,
+        services: ["icu"],
+      });
       await move("paramedic", "refer", target);
       const second = await request();
+      await call("hospital", "/capacity", {
+        ...capacity,
+        revision: 3,
+        services: [],
+      });
+      await move("hospital", "accept", second, 409);
+      await call("hospital", "/capacity", {
+        ...capacity,
+        revision: 4,
+        services: ["icu"],
+      });
       await move("hospital", "accept", first, 409);
       await alternate.query(
         "UPDATE hospitals SET updated_at=now()-interval '20 minutes'",
       );
       await move("hospital", "accept", second, 409);
-      await call("hospital", "/capacity", { ...capacity, revision: 1 });
+      await call("hospital", "/capacity", {
+        ...capacity,
+        revision: 5,
+        services: ["beds", "icu", "ventilators"],
+      });
       await move("hospital", "accept", second);
       assert.equal((await hospital()).icu, 0);
       await alternate.query(
@@ -483,6 +520,7 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       for (let n = 0; n < 65 && (await hospital()).icu === 0; n++)
         await new Promise((resolve) => globalThis.setTimeout(resolve, 100));
       assert.equal((await hospital()).icu, 1);
+      assert.equal((await dash("dispatcher")).failures[0].status, "Expired");
       await move("paramedic", "refer", target);
       const last = await request();
       await move("hospital", "accept", last);
@@ -1150,6 +1188,83 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       t.diagnostic(
         "Nine labelled pairs. Precision " + precision + ", recall " + recall,
       );
+    },
+  );
+  await t.test(
+    "Original location, scoped replies and review-only categories",
+    async () => {
+      const { id } = await call("citizen", "/reports", {
+        ...body,
+        requestId: crypto.randomUUID(),
+        landmark: "Clock Tower",
+        point: [73.08, 31.42],
+      });
+      const path = "/intake/" + id + "/";
+      const place = { landmark: "D Ground" };
+      await call("citizen", path + "ask", {}, 403);
+      await call("dispatcher", path + "close", {}, 409);
+      await call("dispatcher", path + "ask", {});
+      await call("othercitizen", path + "answer", place, 404);
+      await call("citizen", path + "answer", place);
+      await call("citizen", path + "answer", place);
+      await call("citizen", path + "correct", place, 403);
+      await call("dispatcher", path + "correct", place);
+      await call(
+        "dispatcher",
+        path + "correct",
+        { landmark: "Canal Road" },
+        409,
+      );
+      const current = (await dash("dispatcher")).incidents.find(
+        (i) => i.id === id,
+      );
+      assert.equal(current.original_lng, 73.08);
+      assert.equal(current.lng, 73.11);
+      assert.equal(current.answer, "D Ground");
+      assert.equal(current.timeline.length, 4);
+      await call("dispatcher", "/incidents/" + id + "/verify", {});
+      await call(
+        "dispatcher",
+        path + "correct",
+        { landmark: "Canal Road", previous: "D Ground" },
+        409,
+      );
+      for (const category of ["Fire", "Industrial accident", "Flood"]) {
+        const key = crypto.randomUUID().replaceAll("-", "").repeat(2);
+        const receipt = await call(null, "/guest/reports", {
+          ...body,
+          category,
+          key,
+          requestId: crypto.randomUUID(),
+        });
+        const path = "/intake/" + receipt.id + "/";
+        await call("dispatcher", path + "ask", {});
+        assert.deepEqual(await call(null, "/guest/track", { key }), {
+          ...receipt,
+          clarification: true,
+        });
+        const reply = { key, id: receipt.id, ...place };
+        await call(
+          null,
+          "/guest/answer",
+          { ...reply, key: "a".repeat(64) },
+          404,
+        );
+        await call(null, "/guest/answer", reply);
+        assert.deepEqual(await call(null, "/guest/track", { key }), receipt);
+        await call(
+          "dispatcher",
+          "/incidents/" + receipt.id + "/verify",
+          {},
+          409,
+        );
+        await call("dispatcher", path + "close", {});
+        await call("dispatcher", path + "close", {});
+        assert.equal(
+          (await call(null, "/guest/track", { key })).status,
+          "Closed",
+        );
+      }
     },
   );
 });

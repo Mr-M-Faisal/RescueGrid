@@ -7,7 +7,7 @@ export async function reviewQueue() {
  LEFT JOIN duplicate_reviews r USING(witness,original)
  UNION ALL SELECT w.id,o.id,round(ST_Distance(a.location,b.location))::int,
  round(extract(epoch from w.created_at-o.created_at))::int,a.category,a.landmark,b.landmark,a.casualties,b.casualties,'merge'
- FROM incidents w JOIN reports a ON a.incident=w.id JOIN incidents o ON o.id=w.merged_into JOIN reports b ON b.incident=o.id
+ FROM incidents w JOIN mission_reports a ON a.incident=w.id JOIN incidents o ON o.id=w.merged_into JOIN mission_reports b ON b.incident=o.id
  ORDER BY witness DESC`);
   return rows;
 }

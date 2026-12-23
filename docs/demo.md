@@ -8,6 +8,12 @@ Use fictional details only. Begin by identifying the app as an academic simulati
 2. For the live exercise, follow the [Windows setup](../README.md) and start the local application if it is stopped. Check readiness, local routing and a saved seed-42 forecast. Reserve separate tabs for each role using the sign-in page. Use only synthetic shifts and capacity in a dedicated demo environment.
 3. Confirm the demo driver is free, the hospital can publish a free bed and there are no conflicting open assignments. Do not clear an existing database to prepare the demo.
 
+## Dispatch and hospital rehearsal
+
+Use a separate fictional Fire report. Keep its guest tracking link off the presentation screen. Ask for a landmark, reply with D Ground, then apply the correction from the dispatcher tab. Compare the original and corrected locations and close without dispatch. Hide the station and hospital markers to inspect overlapping pins.
+
+For a separate ambulance case at scene, publish a positive bed count but pause emergency beds. Show the exclusion and capacity age on the paramedic dashboard. Reopen beds, request a referral and decline it with a fictional reason. Open the case from Referral review. Mark the entry reviewed and show that the crew must still choose a destination. Resume the normal request and handover.
+
 ## Eight-minute walkthrough
 
 | Time | Demonstration | Evidence to point out |

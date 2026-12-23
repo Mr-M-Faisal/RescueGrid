@@ -1,5 +1,11 @@
 # Verification
 
+## Milestone 12 review workflow
+
+Use the same commands below. The isolated API tests check citizen ownership, guest key scope, duplicate replies, original coordinates, stale corrections, review-only verification denial and closure for all three categories. The referral exercise checks a pause before request and another before acceptance, stale counts, hold expiry, release and duplicate reviewer acknowledgement.
+
+The HTTPS test uses a private guest tab to complete the Fire rehearsal. Edge also checks the dispatcher facility markers and toggle, referral review, paused and restored service, recommendation age and subsequent handover. The one-minute driver disconnect and the six-role Urdu exercise run against the same temporary database. See the [rehearsal guide](../demo.md#dispatch-and-hospital-rehearsal).
+
 ## Milestone 11 HTTPS workflow
 
 Use Windows PowerShell, Docker Desktop, Edge and Git for Windows. Follow the [setup instructions](../../README.md) including `npm.cmd run setup`, `npm.cmd run routing:setup` and `npm.cmd run forecast:setup` on a fresh checkout. Stop other RescueGrid servers before building. Keep port 3443 free.

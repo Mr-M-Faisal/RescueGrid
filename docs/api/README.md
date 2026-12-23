@@ -10,6 +10,12 @@ Use JSON and send Authorization with Bearer and the sign-in token. Tokens live i
 | POST /logout | Invalidate this token and disconnect its sockets, 204 |
 | GET /dashboard/:role | Authorized incidents and role-scoped fleet including duty and availability |
 | POST /guest/reports | Public report payload plus a random 32-byte key encoded as 64 lowercase hex digits. Repeat both key and UUID on retry. Limit 20 attempts per IP per minute. |
+| POST /intake/:id/ask | Dispatcher requests one landmark clarification on a reported, unmerged incident. |
+| POST /intake/:id/answer | Owning citizen supplies landmark from the shared areas list. |
+| POST /guest/answer | Supply id, key and landmark. The key must match the unexpired guest receipt. No reporter session required. |
+| POST /intake/:id/correct | Dispatcher supplies landmark and previous (current correction or null). An outdated change receives 409. |
+| POST /intake/:id/close | Dispatcher closes a review-only report. No ambulance or referral is created. |
+| POST /referrals/:id/review | Dispatcher acknowledges a declined or expired referral by referral ID. Repeating the acknowledgement retains the first reviewer. |
 | POST /guest/track | Public JSON body containing key. Returns the original receipt id, public status and optional eta in seconds and etaTarget for 24 hours. The next poll starts three seconds after the last attempt finishes. |
 | POST /shift/start or /shift/move | Driver sends a simulated point as [longitude, latitude]. Changes trigger fleet refresh. |
 | POST /shift/end | Driver sends an empty object. Busy units receive 409. |
@@ -21,6 +27,10 @@ Use JSON and send Authorization with Bearer and the sign-in token. Tokens live i
 | POST /assignments/:id/breakdown | Driver reports a breakdown before reaching the scene. |
 | POST /assignments/:id/release | Dispatcher releases a pre-scene assignment and reopens the same verified mission. A breakdown ends the shift and clears the current position. |
 | POST /notifications/:id/read | Recipient marks one notification read. Repeat returns 204. Foreign or missing IDs return 404. |
+
+Fire, Flood and Industrial accident are review-only. Verification and assignment are blocked. During review a citizen or guest sees `clarification: true` for a pending landmark request. Only the dispatcher receives the proposed landmark, current correction and original coordinates together. The change is explicit. Verification, linking or closure ends the opportunity to answer while the report is outside the open review state. Repeating a saved reply has no further effect.
+
+The dispatcher dashboard includes enabled stations and unreviewed referral failures, including the stage, resource, decision time and optional decline reason. Each hospital and destination recommendation includes `age_seconds` at read time (null before publication) and a `services` array. POST /capacity accepts any unique subset of beds, icu and ventilators. An empty list pauses all services. Omitting the field preserves the list. Requests and acceptance require an enabled service, fresh inventory and a free slot.
 
 All three recovery actions require a reason of 4–160 trimmed characters. Repeating the same action, assignment and reason by the same actor is idempotent. Driver actions on /missions/:id/:action must include the active assignment ID in assignment. Recovery is available only before the scene event. No transport or handover is silently reversed.
 
@@ -42,7 +52,7 @@ The old dispatcher close shortcut is removed. POST /missions/:id/:action advance
 
 POST /capacity takes free counts beds, icu and ventilators (0 to 999) and the current integer revision. Publishing replaces free counts. Exclude already held or occupied slots. Acceptance consumes one free resource and increments the revision. Counts need reconfirmation after 15 minutes. Pending referrals and pre-transport holds each expire after ten minutes. The API checks every five seconds, returning expired holds and reopening scene review. Receipt keeps the slot occupied until staff publish a new inventory.
 
-POST /shift/move accepts a simulated point, or point plus sampledAt (Unix milliseconds), accuracy (metres) and shift ID for a GPS update. The server rejects samples outside the active shift, older than 30 seconds, in the future or out of order. The current point is overwritten. Assignment always checks freshness in the database. Staff refresh on socket signals and every five seconds. Audit and incident history exclude driver coordinates. Citizen timelines omit staff notes and guest links expose status only.
+POST /shift/move accepts a simulated point, or point plus sampledAt (Unix milliseconds), accuracy (metres) and shift ID for a GPS update. The server rejects samples outside the active shift, older than 30 seconds, in the future or out of order. The current point is overwritten. Assignment always checks freshness in the database. Staff refresh on socket signals and every five seconds. Audit and incident history exclude driver coordinates. Citizen timelines omit staff notes and guest links expose only public progress, estimates and an optional clarification flag.
 
 ## Allocation
 

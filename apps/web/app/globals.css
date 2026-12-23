@@ -462,6 +462,37 @@ article h3 {
   white-space: nowrap;
   box-shadow: 0 3px 9px #1235;
 }
+.geoMark.station,
+.geoMark.facility {
+  background: #504099;
+  font-size: 11px;
+  margin-top: 32px;
+  pointer-events: none;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.geoMark.facility {
+  background: #145793;
+}
+.serviceChoice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.6rem 0;
+}
+.serviceChoice input[type="checkbox"] {
+  width: 1.2rem;
+  height: 1.2rem;
+  min-height: 0;
+}
+.failures {
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.failures button {
+  margin-inline-end: 0.6rem;
+}
 .geoMark.incident {
   background: #bd412c;
 }

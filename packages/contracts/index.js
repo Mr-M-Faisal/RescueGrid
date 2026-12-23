@@ -12,7 +12,14 @@ export const areas = {
   "D Ground": [73.11, 31.407],
   "University Road": [73.07, 31.44],
 };
-export const categories = ["Road collision", "Medical emergency", "Injury"];
+export const reviewOnly = ["Fire", "Industrial accident", "Flood"];
+export const categories = [
+  "Road collision",
+  "Medical emergency",
+  "Injury",
+  ...reviewOnly,
+];
+export const hospitalServices = ["beds", "icu", "ventilators"];
 
 export const bounds = [72.95, 31.3, 73.27, 31.56];
 

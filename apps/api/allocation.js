@@ -139,16 +139,18 @@ export async function assign(db, id, user, body, fail) {
 export async function destinations(db, id, resource) {
   const origin = await scene(db, id);
   const { rows } = await db.query(
-    `SELECT id,name,beds,icu,ventilators,updated_at>now()-interval '15 minutes' fresh,ST_X(location::geometry) lng,ST_Y(location::geometry) lat FROM hospitals`,
+    `SELECT id,name,beds,icu,ventilators,services,floor(extract(epoch FROM now()-updated_at))::int age_seconds,updated_at>now()-interval '15 minutes' fresh,ST_X(location::geometry) lng,ST_Y(location::geometry) lat FROM hospitals`,
   );
   return rank(
     rows.map((h) => ({
       ...h,
-      blocked: !h.fresh
-        ? ["Confirm capacity"]
-        : !h[resource]
-          ? ["No capacity"]
-          : [],
+      blocked: !h.services.includes(resource)
+        ? ["Service unavailable here"]
+        : !h.fresh
+          ? ["Confirm capacity"]
+          : !h[resource]
+            ? ["No capacity"]
+            : [],
     })),
     [origin.lng, origin.lat],
     "hospital",

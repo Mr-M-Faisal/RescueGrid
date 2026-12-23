@@ -1,3 +1,5 @@
+import { intake, deskReview } from "./intake.js";
+import { reviewOnly } from "../../packages/contracts/index.js";
 import { recovery, inbox, notify } from "./recovery.js";
 import { analytics } from "./analytics.js";
 import { standby } from "./standby.js";
@@ -137,11 +139,13 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => clearInterval(timer));
 });
 publicRoutes(app, { fail, change, redis });
+intake(app, { fail, io, guest: true });
 app.use(async (req, res, next) => {
   req.token = /^Bearer ([a-f0-9]{48})$/.exec(req.headers.authorization)?.[1];
   req.user = await authenticate(req.token);
   next();
 });
+intake(app, { fail, io });
 recovery(app, { io, fail });
 analytics(app, { io, fail });
 standby(app, { io, fail });
@@ -168,6 +172,12 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
  CASE WHEN $1='dispatcher' THEN a.issue_note END issue_note,
  CASE WHEN $1='dispatcher' THEN (SELECT max(id) FROM assignments WHERE incident=i.id AND released_by IS NOT NULL) END replaces,
  i.needs,i.created_at,r.category,
+ CASE WHEN $1='dispatcher' THEN original.landmark END original_landmark,
+ CASE WHEN $1='dispatcher' THEN ST_X(original.location::geometry) END original_lng,
+ CASE WHEN $1='dispatcher' THEN ST_Y(original.location::geometry) END original_lat,
+ CASE WHEN $1='dispatcher' THEN c.landmark END correction,
+ CASE WHEN $1='dispatcher' THEN c.answer END answer,
+ ($1 IN ('citizen','dispatcher') AND c.requested_at IS NOT NULL AND c.answer IS NULL AND i.merged_into IS NULL AND i.status='Reported') clarification,
  CASE WHEN $1!='hospital' THEN r.landmark END landmark,r.casualties,a.vehicle,
  CASE WHEN $1!='hospital' THEN ST_X(r.location::geometry) END lng,
  CASE WHEN $1!='hospital' THEN ST_Y(r.location::geometry) END lat,
@@ -183,6 +193,8 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
  FROM events e LEFT JOIN users u ON u.id=e.actor WHERE e.incident=i.id) timeline
  FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN mission_reports r ON r.incident=i.id LEFT JOIN assignments a ON a.incident=i.id AND a.released_by IS NULL LEFT JOIN vehicles v ON v.code=a.vehicle
  LEFT JOIN LATERAL (SELECT * FROM referrals WHERE incident=i.id ORDER BY id DESC LIMIT 1) f ON true
+ LEFT JOIN reports original ON original.incident=coalesce(i.parent_id,i.id)
+ LEFT JOIN report_reviews c ON c.incident=original.incident
  LEFT JOIN hospitals h ON h.id=f.hospital LEFT JOIN handovers t ON t.referral=f.id
  WHERE ($1='dispatcher' AND i.merged_into IS NULL) OR ($1='citizen' AND i.parent_id IS NULL AND r.citizen=$2) OR ($1='driver' AND v.driver=$2)
  OR ($1='paramedic' AND v.paramedic=$2) OR ($1='hospital' AND h.manager=$2 AND f.status NOT IN ('Declined','Expired'))
@@ -206,7 +218,9 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
   res.json({
     incidents: rows,
     ...(await inbox(user)),
-    ...(user.role === "dispatcher" ? { reviews: await reviewQueue() } : {}),
+    ...(user.role === "dispatcher"
+      ? { reviews: await reviewQueue(), ...(await deskReview()) }
+      : {}),
     fleet: await fleet(user),
     ...(await overview(user)),
   });
@@ -279,7 +293,7 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
   await change(res, user, async (db) => {
     const current = (
       await db.query(
-        "SELECT status FROM incidents WHERE id=$1 AND merged_into IS NULL FOR UPDATE",
+        "SELECT i.status,r.category FROM incidents i JOIN mission_reports r ON r.incident=i.id WHERE i.id=$1 AND i.merged_into IS NULL FOR UPDATE OF i",
         [id],
       )
     ).rows[0];
@@ -294,6 +308,8 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
     )
       fail(409, "Case changed. Check the queue.");
     let detail = null;
+    if (reviewOnly.includes(current.category))
+      fail(409, "Review only. No ambulance dispatch.");
     if (action === "verify") {
       await db.query(
         "UPDATE incidents SET verified_by=$2,verified_at=now(),needs=$3 WHERE id=$1",

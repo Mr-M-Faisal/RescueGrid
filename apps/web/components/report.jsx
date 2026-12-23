@@ -3,7 +3,8 @@ import { useTranslate } from "@/lib/locale";
 
 import { Eta } from "./allocation";
 import { useState, useEffect, useRef } from "react";
-import { areas, categories } from "../../../packages/contracts";
+import { Clarification } from "./intake";
+import { areas, categories, reviewOnly } from "../../../packages/contracts";
 import { Button } from "./ui/button";
 import Geo, { within } from "./geo";
 import { api } from "../lib/api";
@@ -90,7 +91,11 @@ export function Report({ refresh }) {
       {link ? (
         <div className="receipt">
           <h3>{tr("Save your private link")}</h3>
-          <p>{tr("Anyone with this link can see the status for 24 hours.")}</p>
+          <p>
+            {tr(
+              "Anyone with the link can view status and answer a landmark request for 24 hours.",
+            )}
+          </p>
           <input
             aria-label={tr("Private tracking link")}
             readOnly
@@ -156,6 +161,9 @@ export function Report({ refresh }) {
                 {categories.map((c) => (
                   <option value={c} key={c}>
                     {tr(c)}
+                    {reviewOnly.includes(c)
+                      ? " · " + tr("Review only. No ambulance dispatch.")
+                      : ""}
                   </option>
                 ))}
               </select>
@@ -260,6 +268,7 @@ export function Tracking() {
           )}
         </div>
         {data && error && <p role="alert">{tr(error)}</p>}
+        {data && !error && <Clarification key={data.id} item={data} />}
         {data && !error && <Eta item={data} />}
         <p>
           {tr("Updates every three seconds. No real help is being dispatched.")}

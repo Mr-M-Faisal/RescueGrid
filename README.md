@@ -28,6 +28,16 @@ Choose **اردو** or **English** in the header. The interface changes directio
 
 If the connection drops, leave the tab open. The dashboard pauses actions until it can fetch a fresh authorized view. A report whose receipt is uncertain must be retried in the original form. Closing or reloading the tab discards unsent entries. Private records are never available from the offline page. User-entered content, identifiers, audit details and generated PDF and Excel documents retain their original language.
 
+### Review a report and coordinate referrals
+
+Run `npm.cmd run db:migrate` before restarting an existing installation. Milestone 12 adds migration 010 and keeps the six dashboard routes.
+
+1. Report a fictional **Fire**, **Flood** or **Industrial accident** for review. Dispatchers can close these cases without sending an ambulance. Other categories retain the normal verification workflow.
+2. Before verification, choose **Ask reporter for landmark**. The citizen can reply in Mission records. A guest can use the private link for up to 24 hours. Anyone holding that link can answer the question, so keep it private.
+3. Check the proposed landmark. Expand **Correct location**, pick a confirmed exercise landmark and apply it. The dispatcher sees the original and corrected points. A reply alone never moves the pin. Toggle **Show hospitals and standby stations** to reduce map clutter.
+4. As hospital staff, publish free counts and select the services taking referrals. A paused service can retain a positive count. Paramedics see the age of each capacity report, including excluded destinations. Refresh inventory before 15 minutes elapse.
+5. Dispatchers can open **Referral review** after a decline or expiry. Check the incident and coordinate with the crew before marking the entry reviewed. The paramedic chooses whether to request another destination.
+
 ### Recover a mission
 
 If a driver cannot accept a new mission, open **Unable to respond**, enter a fictional reason and choose **Decline mission**. **Report breakdown** also works after acknowledgement and before arrival at the scene. The mission remains reserved and cannot advance while the issue is open.
@@ -117,6 +127,7 @@ All six roles have dedicated controls or read-only views. To install, use the do
 | lint | Check JavaScript and JSX with ESLint |
 | build | Compile production Next.js routes |
 | check | Lint, integration tests and build, stopping on failure |
+| test:https | Run the [isolated HTTPS browser workflow](docs/testing/README.md#milestone-11-https-workflow) after building |
 | stop | Stop processes launched by dev. Infrastructure stays available |
 
 Use Ctrl+C to end foreground development. Run infra:down separately to conserve RAM. Express starts short-lived Python workers on demand. No additional web service is required.

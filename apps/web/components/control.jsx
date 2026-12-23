@@ -7,7 +7,8 @@ import { Timeline, Tracker } from "./mission";
 import { useState } from "react";
 import Geo from "./geo";
 import { Button } from "./ui/button";
-import { areas } from "../../../packages/contracts";
+import { Failures, Intake } from "./intake";
+import { areas, reviewOnly } from "../../../packages/contracts";
 
 export function Driver({ fleet, act, busy }) {
   const tr = useTranslate();
@@ -106,7 +107,22 @@ export function Control({ data, act, busy }) {
   const trip =
     current?.route ?? (plan?.find((v) => v.name === shown) || plan?.[0])?.trip;
   const ready = data.fleet.filter((v) => v.state === "Available");
+  const [facilities, showFacilities] = useState(true);
   const pins = [
+    ...(facilities
+      ? [
+          ...data.stations.map((s) => ({
+            pos: [s.lng, s.lat],
+            kind: "station",
+            name: tr("Station") + " · " + tr(s.name),
+          })),
+          ...data.hospitals.map((h) => ({
+            pos: [h.lng, h.lat],
+            kind: "facility",
+            name: tr("Hospital") + " · " + tr(h.name),
+          })),
+        ]
+      : []),
     ...roots.map((i) => ({
       pos: [i.lng, i.lat],
       kind: "incident",
@@ -143,6 +159,7 @@ export function Control({ data, act, busy }) {
           document.getElementById("queue-title")?.focus();
         }}
       />
+      <Failures rows={data.failures} act={act} busy={busy} choose={choose} />
       <Reviews data={data.reviews} act={act} busy={busy} />
       <div className="stats">
         {[
@@ -161,6 +178,14 @@ export function Control({ data, act, busy }) {
       </div>
       <div className="control">
         <div>
+          <label className="serviceChoice">
+            <input
+              type="checkbox"
+              checked={facilities}
+              onChange={(e) => showFacilities(e.target.checked)}
+            />
+            {tr("Show hospitals and standby stations")}
+          </label>
           <Geo
             line={trip?.line}
             pins={pins}
@@ -215,6 +240,13 @@ export function Control({ data, act, busy }) {
               <p>
                 {current.lat.toFixed(5)}, {current.lng.toFixed(5)}
               </p>
+              {current.correction && (
+                <p>
+                  {tr("Originally reported")} · {tr(current.original_landmark)}{" "}
+                  · {current.original_lat.toFixed(5)},{" "}
+                  {current.original_lng.toFixed(5)}
+                </p>
+              )}
               {current.requested > 1 && (
                 <Ledger
                   current={current}
@@ -224,41 +256,56 @@ export function Control({ data, act, busy }) {
               )}
               <div className="mt-5">
                 {current.status === "Reported" && (
-                  <>
-                    <p>
-                      {tr(
-                        "Review the location and report details before confirming.",
-                      )}
-                    </p>
-                    <form
-                      key={"verify-" + current.id}
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        change("verify", {
-                          casualties: Number(e.currentTarget.casualties.value),
-                          needs: new FormData(e.currentTarget).getAll("needs"),
-                        });
-                      }}
-                    >
-                      <label>
-                        {tr("Confirmed casualties")}
-                        <input
-                          type="number"
-                          name="casualties"
-                          min="1"
-                          max="99"
-                          required
-                          defaultValue={current.casualties}
-                        />
-                      </label>
-                      <p>
-                        {tr("One independent ambulance mission per casualty.")}
-                      </p>
-                      <Options verify />
-                      <Button disabled={busy}>{tr("Verify report")}</Button>
-                    </form>
-                  </>
+                  <Intake
+                    key={"intake-" + current.id}
+                    item={current}
+                    act={act}
+                    busy={busy}
+                  />
                 )}
+                {current.status === "Reported" &&
+                  !reviewOnly.includes(current.category) && (
+                    <>
+                      <p>
+                        {tr(
+                          "Review the location and report details before confirming.",
+                        )}
+                      </p>
+                      <form
+                        key={"verify-" + current.id}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          change("verify", {
+                            casualties: Number(
+                              e.currentTarget.casualties.value,
+                            ),
+                            needs: new FormData(e.currentTarget).getAll(
+                              "needs",
+                            ),
+                          });
+                        }}
+                      >
+                        <label>
+                          {tr("Confirmed casualties")}
+                          <input
+                            type="number"
+                            name="casualties"
+                            min="1"
+                            max="99"
+                            required
+                            defaultValue={current.casualties}
+                          />
+                        </label>
+                        <p>
+                          {tr(
+                            "One independent ambulance mission per casualty.",
+                          )}
+                        </p>
+                        <Options verify />
+                        <Button disabled={busy}>{tr("Verify report")}</Button>
+                      </form>
+                    </>
+                  )}
                 {current.status === "Verified" && (
                   <Choices
                     key={"choices-" + current.id + "-" + current.replaces}

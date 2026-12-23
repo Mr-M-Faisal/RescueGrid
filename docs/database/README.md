@@ -1,5 +1,19 @@
 # Storage model
 
+### Migration 010
+
+`report_reviews` records one clarification request and answer per original incident, plus the current dispatcher correction. The incident lock serializes these writes. Timestamped events retain prior correction landmarks and actors. Original report coordinates stay unchanged. The `mission_reports` view resolves a correction for the root and every casualty. Duplicate candidates exclude child missions. New analytics snapshots use the effective location. Saved reports retain their historical results.
+
+Hospital service codes default to all three existing resource types. Pausing a service preserves free counts and reservations. A partial index covers unreviewed declined and expired referrals. New expiries store their own time. For earlier records the queue falls back to the decision or request time.
+
+```mermaid
+erDiagram
+  INCIDENTS ||--o| REPORT_REVIEWS : clarifies
+  USERS ||--o{ REPORT_REVIEWS : reviews
+  HOSPITALS ||--o{ REFERRALS : receives
+  USERS o|--o{ REFERRALS : acknowledges_failure
+```
+
 The first migration creates users, vehicles, incidents, reports, assignments and events. The runner owns migrations. PostGIS supplies spatial_ref_sys. Each report uses a client UUID and a WGS84 geography point from a fictional landmark. An advisory lock serializes retries. Assignment locks the case, checks duty and relies on a partial unique vehicle index until release. Events and state commit together. Redis sessions expire after eight hours.
 
 ### Migration 002
