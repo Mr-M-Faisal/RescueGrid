@@ -1,6 +1,26 @@
-# RescueGrid milestone report · 23 December 2026
+# RescueGrid milestone report · 24 December 2026
 
 ## Current milestone
+
+### Milestone 18 · AWS deployment configuration
+
+#### 24 December readiness review
+
+Ready for a restricted staging attempt once the account prerequisites are confirmed. Public readiness remains unverified. Added a read-only CloudShell preflight, validated IPv4 octets, checked the static DNS target before certificate issuance, serialized image builds and scanned archive inputs for private material. The preflight tests simulate AWS responses. The workstation has no configured AWS CLI or AWS profile.
+
+The new 113-file archive passed checksum verification and Bash syntax checks. A root extraction missed the expected file-mode assertion. Extracting as the intended Ubuntu UID 1000 with umask 022 gave mode 644 for code and graph data and 600 for credentials. An isolated Docker rehearsal used the packaged configuration, fresh secrets, a synthetic hostname on loopback and the existing m17 application images. Six roles, forecast over WSS, handover, logout, guest retry, log checks and mobile-sized admin sign-in passed. Backup restoration matched 11 migrations, 6 users, 2 incidents, 2 reports and 1 assignment. The review containers were stopped and their data retained.
+
+The Mumbai CloudFormation lint and original private HTTPS health check passed. The first full check lacked the development database on port 5432. After starting the existing development Compose services, `npm.cmd run check` passed lint, all 34 tests with zero skips and the production build with routing and forecasting enabled. Remaining external work includes account validation, an authorized fresh host build, public DNS and certificate tests, external access checks, backup storage and monitoring delivery.
+
+#### Initial configuration
+
+Prepared a [Lightsail deployment](docs/deployment/aws.md) for one Ubuntu host with a static IPv4, SSH restricted to a presenter /32, HTTPS initially limited to that address and standalone certificate validation on TCP 80. The template retains the host and IP to protect state. Retained resources can continue to incur charges. There is no public installation.
+
+CloudFormation lint passed offline for ap-south-1. The full check with roads and forecasting passed all 33 tests, lint and the optimized build. The 113-file archive passed its SHA-256 check, shell syntax tests and offline Linux extraction. The demo hostname probe verified SNI, Host and certificate checks with synthetic responses. The local deployment passed its separate health check. The first local probe produced a Node warning about IP-based SNI, corrected by limiting the override to DNS names.
+
+The AWS CLI is absent locally. No infrastructure, account, DNS or certificate authority changes were made. Ubuntu installation, actual region availability, server capacity, certificate issuance, renewal and external phone access remain unverified. Next, review pricing and authorization with the owner, choose an existing hostname and Lightsail key pair, then stage privately and repeat the six-role rehearsal before considering public access.
+
+## Previous release
 
 ### Milestone 17 · Production deployment and security hardening
 

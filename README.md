@@ -2,6 +2,10 @@
 
 A local academic simulation of ambulance coordination in Faisalabad, Pakistan. Use fictional data only. **This app cannot summon help.**
 
+## Milestone 18 AWS configuration
+
+Use the [Lightsail staging guide](docs/deployment/aws.md) to prepare the private archive and review the CloudFormation template. Creating resources can incur charges. HTTPS starts restricted to the presenter's IP. The AWS instructions require a separate hostname and fresh credentials on the server.
+
 ## Milestone 17 deployment
 
 The [release runbook](docs/deployment/release.md) covers backup verification, a separate Compose stack, restricted credentials, HTTPS and WSS, health checks and rollback. Use the default private loopback bind for rehearsal. The commands below still run the original development setup. A public domain, real emergency use and physical device validation are outside this rehearsal.

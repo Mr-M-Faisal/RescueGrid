@@ -1,5 +1,11 @@
 # Verification
 
+## AWS staging checks
+
+Validate the [Lightsail template](../../deploy/aws/lightsail.json) with cfn-lint and run `node --test tests/aws.test.js`. These tests use simulated AWS CLI results. Complete the [CloudShell check](../deployment/aws.md#2-review-a-stack-before-creating-it) separately.
+
+For an isolated local rehearsal only, extract the reviewed private archive under `.local/aws-review`. From that directory initialize `node scripts/deploy.js init demo.localhost` with a matching disposable test certificate and key in its own `.local/tls`. Use a separate Compose project named `rg-aws-review`, the production Compose file and its private settings file. Override RG_BIND to 127.0.0.1, RG_PORT to 9443, RG_SUFFIX to :9443 and RG_TAG to the reviewed local application tag. Check the resolved binding before starting any services. Start the infrastructure, run the one-shot migration job and start the API, web and proxy. From the repository root run `node tests/deployment.js --aws-loopback`. It pins the hostname and certificate to loopback, creates synthetic records and verifies the six-role flow. Stop only the rehearsal project afterward. Never use live credentials in this test.
+
 ## Milestone 17 container checks
 
 Run the existing release checks separately from resource-intensive image builds. Follow [release and verify](../deployment/release.md#release-and-verify) on an isolated, unshared loopback stack. Run `node tests/deployment.js` before rotating its private bootstrap password. Check access denials, SQL grants, forecast delivery over WSS, distinct crew credentials, all six roles through handover and closure, guest retry and tracking, logout, log redaction and pinned mobile HTTPS. The test persists synthetic records. Verify a second tagged release, the backup count comparison and rollback to a compatible tag. Check that only the proxy publishes a port and the other stack has its own volume. Never run this scenario on a shared domain.

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { parse } from "dotenv";
+import { parseEnv } from "node:util";
 
 const production = process.argv.includes("--production");
 if (production) process.env.RG_TAG ??= "maintenance";
@@ -15,7 +15,7 @@ const compose = production
   : [];
 const { POSTGRES_USER: user, POSTGRES_DB: source } = production
   ? { POSTGRES_USER: "rg_owner", POSTGRES_DB: "rescuegrid" }
-  : parse(fs.readFileSync(".env"));
+  : parseEnv(fs.readFileSync(".env", "utf8"));
 const run = (args, stdio) =>
   execFileSync("docker", ["compose", ...compose, "exec", "-T", "db", ...args], {
     stdio,

@@ -3,15 +3,26 @@ import { randomBytes, X509Certificate, createPrivateKey } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { get } from "node:https";
 import { setTimeout as delay } from "node:timers/promises";
-import { parse } from "dotenv";
+import { parseEnv } from "node:util";
 const [action, tag] = process.argv.slice(2);
 const base = ".local/production/";
 const settings = base + "settings.env";
 if (action === "init") {
+  if (
+    tag &&
+    (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(tag) ||
+      tag.length > 253)
+  )
+    throw Error("Expected a lowercase DNS hostname without scheme or port");
   fs.mkdirSync(base, { recursive: true, mode: 0o700 });
   const create = (path, value) =>
     fs.writeFileSync(path, value, { flag: "wx", mode: 0o600 });
-  create(settings, "RG_HOST=127.0.0.1\nRG_PORT=8443\nRG_BIND=127.0.0.1\n");
+  create(
+    settings,
+    tag
+      ? `RG_HOST=${tag}\nRG_PORT=443\nRG_BIND=0.0.0.0\n`
+      : "RG_HOST=127.0.0.1\nRG_PORT=8443\nRG_BIND=127.0.0.1\n",
+  );
   for (const key of ["owner", "runtime", "cache", "bootstrap"])
     create(base + key, randomBytes(32).toString("hex"));
   console.log(
@@ -19,7 +30,7 @@ if (action === "init") {
   );
   process.exit(0);
 }
-const env = parse(fs.readFileSync(settings));
+const env = parseEnv(fs.readFileSync(settings, "utf8"));
 if (
   Object.keys(env).some((k) => !["RG_HOST", "RG_BIND", "RG_PORT"].includes(k))
 )
@@ -63,21 +74,34 @@ async function health() {
     "/socket.io/?EIO=4&transport=polling",
   ]) {
     await new Promise((resolve, reject) => {
-      const req = get(origin + path, { ca, timeout: 6000 }, (res) => {
-        let body = "";
-        res.on("data", (chunk) => (body += chunk));
-        res.on("end", () =>
-          res.statusCode === 200 &&
-          res.headers["strict-transport-security"] &&
-          (path.startsWith("/api")
-            ? body === '{"ready":true}'
-            : path.startsWith("/socket")
-              ? body.startsWith("0{")
-              : body.includes("<html"))
-            ? resolve()
-            : reject(Error("Unexpected HTTPS response " + res.statusCode)),
-        );
-      });
+      // Retain the public Host header, SNI and certificate checks behind a restricted firewall.
+      const target =
+        host !== "127.0.0.1" && process.argv.includes("--local-probe")
+          ? {
+              hostname: "127.0.0.1",
+              servername: host,
+              headers: { Host: host + suffix },
+            }
+          : {};
+      const req = get(
+        origin + path,
+        { ca, timeout: 6000, ...target },
+        (res) => {
+          let body = "";
+          res.on("data", (chunk) => (body += chunk));
+          res.on("end", () =>
+            res.statusCode === 200 &&
+            res.headers["strict-transport-security"] &&
+            (path.startsWith("/api")
+              ? body === '{"ready":true}'
+              : path.startsWith("/socket")
+                ? body.startsWith("0{")
+                : body.includes("<html"))
+              ? resolve()
+              : reject(Error("Unexpected HTTPS response " + res.statusCode)),
+          );
+        },
+      );
       req
         .on("timeout", () => req.destroy(Error("Health timeout")))
         .on("error", reject);
@@ -121,7 +145,9 @@ else {
     throw Error("Rollback requires a previously verified release");
   if (action === "release") {
     if (released) throw Error("Choose a new release tag");
-    compose("build", "api", "web");
+    // Keep the Next.js compiler and Python dependency installation apart on small hosts.
+    compose("build", "api");
+    compose("build", "web");
   }
   if (action === "rollback")
     for (const service of ["api", "web"])

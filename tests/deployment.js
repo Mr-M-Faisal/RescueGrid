@@ -1,21 +1,39 @@
 // Exercise only a fresh, private loopback deployment with synthetic records.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { request } from "node:https";
-import { randomBytes, randomUUID } from "node:crypto";
+import { request, Agent } from "node:https";
+import {
+  randomBytes,
+  randomUUID,
+  X509Certificate,
+  createHash,
+} from "node:crypto";
 import { once } from "node:events";
 import { execFileSync, spawnSync } from "node:child_process";
 import { io } from "socket.io-client";
 import { chromium } from "playwright-core";
-const origin = "https://127.0.0.1:8443";
-const ca = readFileSync(".local/tls/server.crt");
-const password = readFileSync(".local/production/bootstrap", "utf8").trim();
+const review = process.argv.includes("--aws-loopback");
+const project = review ? "rg-aws-review" : "rescuegrid-production";
+const base = review ? ".local/aws-review/.local/" : ".local/";
+const origin = review
+  ? "https://demo.localhost:9443"
+  : "https://127.0.0.1:8443";
+const ca = readFileSync(base + "tls/server.crt");
+const password = readFileSync(base + "production/bootstrap", "utf8").trim();
+const agent = new Agent({
+  ca,
+  family: 4,
+  lookup(_host, _options, callback) {
+    callback(null, "127.0.0.1", 4);
+  },
+});
 const random = () => randomBytes(32).toString("hex");
 function api(path, body, token, status = 200, from = origin) {
   return new Promise((resolve, reject) => {
     const req = request(
       origin + "/api" + path,
       {
+        agent,
         ca,
         method: body ? "POST" : "GET",
         timeout: 80000,
@@ -49,7 +67,7 @@ function api(path, body, token, status = 200, from = origin) {
 }
 const db = execFileSync("docker", [
   "exec",
-  "rescuegrid-production-db-1",
+  project + "-db-1",
   "psql",
   "-XAt",
   "-U",
@@ -69,6 +87,7 @@ await api("/dashboard/admin", undefined, token);
 await api("/dashboard/driver", undefined, token, 403);
 await api("/register", { alias: "fictional", password: random() }, null, 403);
 const socket = io(origin, {
+  agent,
   ca,
   extraHeaders: { Origin: origin },
   auth: { token },
@@ -214,7 +233,7 @@ try {
   for (const service of ["proxy", "api", "db"]) {
     const output = spawnSync(
       "docker",
-      ["logs", "rescuegrid-production-" + service + "-1"],
+      ["logs", project + "-" + service + "-1"],
       { encoding: "utf8" },
     );
     assert.equal(output.status, 0);
@@ -232,8 +251,16 @@ try {
 } finally {
   socket.disconnect();
 }
-process.env.TEST_HTTPS = "1";
-const { args } = await import("./browser-origin.js");
+const cert = new X509Certificate(ca);
+assert(review ? cert.checkHost("demo.localhost") : cert.checkIP("127.0.0.1"));
+const pin = createHash("sha256")
+  .update(cert.publicKey.export({ type: "spki", format: "der" }))
+  .digest("base64");
+const args = [
+  "--enable-unsafe-swiftshader",
+  "--ignore-certificate-errors-spki-list=" + pin,
+];
+if (review) args.push("--host-resolver-rules=MAP demo.localhost 127.0.0.1");
 const browser = await chromium.launch({
   channel: "msedge",
   headless: true,

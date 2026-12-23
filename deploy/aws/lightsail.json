@@ -1,0 +1,138 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "RescueGrid single-host fictional presentation. Billable Lightsail resources. HTTPS initially operator-only.",
+  "Parameters": {
+    "OperatorCidr": {
+      "Type": "String",
+      "Description": "Presenter public IPv4 followed by /32. No broader network allowed.",
+      "AllowedPattern": "(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/32"
+    },
+    "SshKeyName": {
+      "Type": "String",
+      "MinLength": 1,
+      "Description": "Existing Lightsail SSH key pair name in this region. Never paste a private key."
+    },
+    "Blueprint": {
+      "Type": "String",
+      "Default": "ubuntu_24_04",
+      "AllowedValues": [
+        "ubuntu_24_04"
+      ]
+    },
+    "Bundle": {
+      "Type": "String",
+      "Default": "medium_3_0",
+      "AllowedValues": [
+        "medium_3_0",
+        "large_3_0"
+      ],
+      "Description": "Verify the regional public IPv4 Linux plan and monthly price before creating."
+    },
+    "Audience": {
+      "Type": "String",
+      "AllowedValues": [
+        "Operator",
+        "Public"
+      ],
+      "Default": "Operator"
+    }
+  },
+  "Conditions": {
+    "Publish": {
+      "Fn::Equals": [
+        {
+          "Ref": "Audience"
+        },
+        "Public"
+      ]
+    }
+  },
+  "Resources": {
+    "Host": {
+      "Type": "AWS::Lightsail::Instance",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "InstanceName": {
+          "Fn::Sub": "${AWS::StackName}-host"
+        },
+        "BlueprintId": {
+          "Ref": "Blueprint"
+        },
+        "BundleId": {
+          "Ref": "Bundle"
+        },
+        "KeyPairName": {
+          "Ref": "SshKeyName"
+        },
+        "Networking": {
+          "Ports": [
+            {
+              "Protocol": "tcp",
+              "FromPort": 22,
+              "ToPort": 22,
+              "Cidrs": [
+                {
+                  "Ref": "OperatorCidr"
+                }
+              ]
+            },
+            {
+              "Protocol": "tcp",
+              "FromPort": 80,
+              "ToPort": 80,
+              "Cidrs": [
+                "0.0.0.0/0"
+              ]
+            },
+            {
+              "Protocol": "tcp",
+              "FromPort": 443,
+              "ToPort": 443,
+              "Cidrs": [
+                {
+                  "Fn::If": [
+                    "Publish",
+                    "0.0.0.0/0",
+                    {
+                      "Ref": "OperatorCidr"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "Address": {
+      "Type": "AWS::Lightsail::StaticIp",
+      "DependsOn": "Host",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "StaticIpName": {
+          "Fn::Sub": "${AWS::StackName}-ipv4"
+        },
+        "AttachedTo": {
+          "Fn::Sub": "${AWS::StackName}-host"
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "DnsARecord": {
+      "Value": {
+        "Fn::GetAtt": [
+          "Address",
+          "IpAddress"
+        ]
+      }
+    },
+    "HostName": {
+      "Value": {
+        "Fn::Sub": "${AWS::StackName}-host"
+      }
+    }
+  }
+}
