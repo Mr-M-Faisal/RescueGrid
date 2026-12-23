@@ -51,13 +51,15 @@ def mae(actual, estimates):
     return fmean(abs(a-b) for a, b in zip(actual, estimates, strict=True))
 
 
-def evaluate(counts, seed):
+def evaluate(counts, seed, *, fitted=None):
     means = [fmean(counts[h:TRAIN:WEEK]) for h in range(WEEK)]
     model = HistGradientBoostingRegressor(
         max_iter=60, max_leaf_nodes=10, learning_rate=0.08,
         early_stopping=False, random_state=seed)
     model.fit([features(counts, t) for t in range(WEEK, TRAIN)],
               counts[WEEK:TRAIN])
+    if fitted is not None:
+        fitted.append({"average": means, "boost": model})
     times = range(TRAIN, END + 1)
     predictions = {
         "average": [means[t % WEEK] for t in times],

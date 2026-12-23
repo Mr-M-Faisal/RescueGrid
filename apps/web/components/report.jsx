@@ -20,30 +20,51 @@ export function Report({ refresh }) {
     [link, save] = useState(""),
     [gps, status] = useState("");
   const pending = useRef(null);
+  const request = useRef(0);
+  const [candidate, preview] = useState(null);
+  const preset =
+    Object.keys(areas).find(
+      (k) => areas[k][0] === point[0] && areas[k][1] === point[1],
+    ) || "";
+  function cancelGPS() {
+    request.current++;
+    preview(null);
+    status("");
+  }
   function choose(pos, text) {
     if (pending.current) return;
+    cancelGPS();
     pin(pos);
     label(text);
     status("");
   }
   function locate() {
     if (!navigator.geolocation) return status("GPS unavailable. Choose a pin.");
+    cancelGPS();
+    const version = request.current;
     status("Locating…");
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
+        if (version !== request.current || pending.current) return;
         const pos = [coords.longitude, coords.latitude];
         if (!within(pos))
           return status(
             "Outside the Faisalabad exercise area. Choose a test pin.",
           );
-        choose(pos, "GPS pin");
+        status("");
+        preview(pos);
       },
-      () => status("Location unavailable. Choose a pin instead."),
+      () => {
+        if (version === request.current)
+          status("Location unavailable. Choose a pin instead.");
+      },
       { timeout: 8000 },
     );
   }
   async function send(e) {
     e.preventDefault();
+    if (candidate || gps === "Locating…" || busy) return;
+    cancelGPS();
     const form = Object.fromEntries(new FormData(e.currentTarget));
     if (!pending.current)
       pending.current = {
@@ -128,12 +149,33 @@ export function Report({ refresh }) {
               {tr("Use my GPS")}
             </Button>{" "}
             <span role="status">{tr(gps)}</span>
+            {gps === "Locating…" && (
+              <Button type="button" variant="outline" onClick={cancelGPS}>
+                {tr("Keep selected pin")}
+              </Button>
+            )}
+            {candidate && (
+              <div className="notice" role="status">
+                <bdi>
+                  {candidate[1].toFixed(5)}, {candidate[0].toFixed(5)}
+                </bdi>
+                <Button
+                  type="button"
+                  onClick={() => choose(candidate, "GPS pin")}
+                >
+                  {tr("Confirm GPS pin")}
+                </Button>
+                <Button type="button" variant="outline" onClick={cancelGPS}>
+                  {tr("Keep selected pin")}
+                </Button>
+              </div>
+            )}
           </div>
           <fieldset disabled={busy || !!pending.current}>
             <label>
               {tr("Test location")}
               <select
-                value={Object.hasOwn(areas, name) ? name : ""}
+                value={preset}
                 onChange={(e) => choose(areas[e.target.value], e.target.value)}
               >
                 <option disabled value="">
@@ -152,7 +194,10 @@ export function Report({ refresh }) {
                 required
                 maxLength={80}
                 value={name}
-                onChange={(e) => label(e.target.value)}
+                onChange={(e) => {
+                  cancelGPS();
+                  label(e.target.value);
+                }}
               />
             </label>
             <label>
@@ -180,7 +225,11 @@ export function Report({ refresh }) {
               />
             </label>
             {!pending.current && (
-              <Button disabled={busy || !name.trim()}>
+              <Button
+                disabled={
+                  busy || gps === "Locating…" || !!candidate || !name.trim()
+                }
+              >
                 {tr("Submit test report")}
               </Button>
             )}

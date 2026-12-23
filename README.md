@@ -2,9 +2,15 @@
 
 A local academic simulation of ambulance coordination in Faisalabad, Pakistan. Use fictional data only. **This app cannot summon help.**
 
-## Milestone 15 research briefing
+## Milestone 16 presentation rehearsal
 
-Run `npm.cmd run research` and open `.local/research/defense.html` for seven offline slides, five policies, five conditions and the duplicate study. Use the arrow keys or print all slides for the selected condition. The [presentation guide](docs/demo.md#offline-research-briefing) connects the six dashboards to the [four research questions](docs/research/final-report.md#answers-to-the-four-research-questions).
+Open **Simulation lab · Replay and analytics** as dispatcher or administrator. Select **Compare two calls** with seed 42. Switch the first crew and use **Next event** to show a lost signal, stale position, capacity change and referral. Open **Isolate standby placement** to compare the same two calls under C and D. The [rehearsal guide](docs/demo.md#two-call-rehearsal) explains the two separate comparisons. The map uses local OSRM.
+
+After forecast setup, `npm.cmd run research:models` rebuilds both models for each zone and checks 1,690 forecast values. The fitted models stay in `.local/models`. With Edge installed, `npm.cmd run test:research` produces a printable baseline briefing in `.local/research/briefing.pdf`.
+
+## Offline research briefing
+
+Run `npm.cmd run research` and open `.local/research/defense.html` for nine offline slides, five policies, five conditions and the duplicate study. Use the arrow keys or print all slides for the selected condition. The [presentation guide](docs/demo.md#offline-research-briefing) connects the six dashboards to the [four research questions](docs/research/final-report.md#answers-to-the-four-research-questions).
 
 ## Reproduce the local study
 
@@ -18,9 +24,11 @@ Start Docker Desktop, wait for Linux containers to be ready and run the followin
 Set-Location D:\Projects\RescueGrid
 npm.cmd run setup
 npm.cmd run routing:setup
-Get-Content .env | Select-String '^DEMO_PASSWORD='
+npm.cmd run forecast:setup
 npm.cmd run dev
 ```
+
+Before sharing the screen, look up the generated demo password privately in the local environment file. Do not show credentials, personal information or tracking links on the projector. For the full verification sequence see [release checks](docs/testing/README.md#release-checks).
 
 Open [RescueGrid](http://127.0.0.1:3000) using the exact host shown. The [readiness endpoint](http://127.0.0.1:4000/health/ready) checks both stores. On subsequent runs just use npm.cmd run dev from this directory. Using npm.cmd also works when PowerShell blocks npm.ps1.
 

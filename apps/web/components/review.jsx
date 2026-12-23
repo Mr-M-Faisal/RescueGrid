@@ -107,9 +107,11 @@ export function Ledger({ current, incidents, choose }) {
               #{m.id} {tr("· Casualty")} {m.slot}
             </b>{" "}
             · {tr(m.vehicle || "Unassigned")} · {tr(m.status)}
-            {tr(
-              m.destination &&
-                " · " + m.destination + " / " + m.resource + " / " + m.decision,
+            {m.destination && (
+              <>
+                {" "}
+                · {m.destination} / {tr(m.resource)} / {tr(m.decision)}
+              </>
             )}
           </button>
         ))}

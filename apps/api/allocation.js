@@ -119,7 +119,11 @@ async function units(db, id) {
       for (const item of incident.needs)
         if (![...v.skills, ...v.equipment].includes(item))
           blocked.push("Missing " + item);
-      return { ...v, blocked };
+      return {
+        ...v,
+        blocked,
+        samePin: v.lng === incident.lng && v.lat === incident.lat,
+      };
     }),
     [incident.lng, incident.lat],
     "unit",
@@ -143,7 +147,15 @@ export async function assign(db, id, user, body, fail) {
   const chosen = rows.find((v) => v.name === vehicle);
   if (!chosen || chosen.blocked.length)
     fail(409, "Unit no longer eligible. Review the fleet.");
-  const plan = await assess(db, id, rows, start);
+  const plan =
+    token || joint
+      ? await assess(db, id, rows, start)
+      : {
+          best: rows[0]?.trip ? rows[0].name : null,
+          forecast: null,
+          impact: null,
+          unavailable: "Manual dispatch",
+        };
   const best = plan.best;
   if (token && token !== plan.token)
     fail(409, "Dispatch plan changed. Review again.");
@@ -209,6 +221,7 @@ export async function destinations(db, id, resource) {
   return rank(
     rows.map((h) => ({
       ...h,
+      samePin: h.lng === origin.lng && h.lat === origin.lat,
       blocked: !h.services.includes(resource)
         ? ["Service unavailable here"]
         : !h.fresh

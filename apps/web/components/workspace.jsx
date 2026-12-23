@@ -32,6 +32,7 @@ export default function Workspace({ role }) {
   const [paused, pause] = useState(false),
     [synced, sync] = useState(""),
     [denied, deny] = useState(false);
+  const [recovered, showRecovery] = useState("");
   const [latest, announce] = useState(null);
   const refresh = useRef(null);
   useEffect(() => {
@@ -49,10 +50,14 @@ export default function Workspace({ role }) {
       pending = false,
       blocked = false,
       generation = 0;
+    let cursor = null,
+      eventCursor = 0,
+      reconcile = false;
     const socket = io(secure ? window.location.origin : base, {
       auth: { token: sessionStorage.token },
     });
     function offline() {
+      reconcile = true;
       generation++;
       pause(true);
       connect(false);
@@ -71,8 +76,38 @@ export default function Workspace({ role }) {
       fetching = true;
       const current = generation;
       try {
-        const result = await api("/dashboard/" + role);
+        const after = reconcile && cursor !== null ? cursor : null;
+        const since = reconcile ? eventCursor : null;
+        const query =
+          since === null
+            ? ""
+            : (after === null ? "?" : "?after=" + after + "&") +
+              "sinceEvent=" +
+              since;
+        const result = await api("/dashboard/" + role + query);
         if (active && generation === current) {
+          if (since !== null) {
+            reconcile = false;
+            const events = new Set(result.missedEvents?.map((e) => e.id)).size;
+            const notices = new Set(result.recovered?.map((n) => n.id)).size;
+            showRecovery(
+              events || notices
+                ? {
+                    events,
+                    notices: notices + (result.moreRecovered ? "+" : ""),
+                  }
+                : null,
+            );
+          }
+          for (const item of result.incidents)
+            for (const event of item.timeline || [])
+              eventCursor = Math.max(eventCursor, event.id);
+          if (result.notifications) {
+            cursor = Math.max(
+              cursor ?? 0,
+              ...result.notifications.map((n) => n.id),
+            );
+          }
           set(result);
           pause(false);
           sync(new Date().toLocaleTimeString());
@@ -109,6 +144,7 @@ export default function Workspace({ role }) {
     });
     socket.on("disconnect", (reason) => {
       connect(false);
+      reconcile = true;
       if (reason === "io server disconnect") load();
     });
     socket.on("connect_error", () => {
@@ -295,6 +331,13 @@ export default function Workspace({ role }) {
             {tr(roles[role])} {tr("dashboard")}
           </h2>
           <Account account={data.account} />
+          {recovered && (
+            <p role="status">
+              {tr("Recovered alerts")} · {recovered.notices} /{" "}
+              {tr("Case updates")} · {recovered.events}
+            </p>
+          )}
+          {role === "hospital" && <Inbox data={data} act={act} busy={busy} />}
           {role === "admin" && (
             <Administration data={data} act={act} busy={busy} />
           )}
@@ -327,7 +370,7 @@ export default function Workspace({ role }) {
             <Capacity hospital={data.hospitals[0]} act={act} busy={busy} />
           )}
           {["dispatcher", "paramedic"].includes(role) && (
-            <Inventory hospitals={data.hospitals} />
+            <Inventory hospitals={data.hospitals} act={act} busy={busy} />
           )}
           {role === "admin" ? (
             <>

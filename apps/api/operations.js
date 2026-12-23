@@ -109,91 +109,96 @@ export async function fleet(user) {
 export function shifts(app, { fail, io }) {
   // Coalesce bursts after commit without delaying a driver's own confirmation.
   let dispatchTimer;
-  app.post("/shift/:action", async ({ user, body, params }, res) => {
-    if (user.role !== "driver") fail(403, "Driver access required");
-    const action = z.enum(["start", "move", "end"]).parse(params.action);
-    await transaction(async (db) => {
-      const {
-        rows: [v],
-      } = await db.query("SELECT * FROM vehicles WHERE driver=$1 FOR UPDATE", [
-        user.id,
-      ]);
-      if (!v || v.on_duty === (action === "start"))
-        fail(409, "Check vehicle and shift status");
-      if (action === "end") {
-        if (
-          (
-            await db.query(
-              "SELECT FROM assignments WHERE vehicle=$1 AND released_at IS NULL",
-              [v.code],
-            )
-          ).rowCount
-        )
-          fail(409, "Finish the mission before ending duty");
-        await db.query(
-          "UPDATE standby_orders SET outcome='ended',ended_at=now() WHERE vehicle=$1 AND outcome IS NULL",
-          [v.code],
+  app.post(
+    "/shift/:action",
+    async ({ user, body, params, receivedAt }, res) => {
+      if (user.role !== "driver") fail(403, "Driver access required");
+      const action = z.enum(["start", "move", "end"]).parse(params.action);
+      await transaction(async (db) => {
+        const {
+          rows: [v],
+        } = await db.query(
+          "SELECT * FROM vehicles WHERE driver=$1 FOR UPDATE",
+          [user.id],
         );
-        await db.query(
-          "UPDATE shifts SET ended_at=now() WHERE vehicle=$1 AND ended_at IS NULL",
-          [v.code],
-        );
-        await db.query(
-          "UPDATE vehicles SET on_duty=false,position=null,located_at=null,gps=false,accuracy=null WHERE code=$1",
-          [v.code],
-        );
-      } else {
-        const coords = point.parse(body?.point);
-        if (action === "move" && body.sampledAt !== undefined) {
-          const { sampledAt, accuracy, shift } = z
-            .object({
-              sampledAt: z.number().int().positive().max(8640000000000000),
-              accuracy: z.number().nonnegative().max(100000),
-              shift: z.number().int().positive(),
-            })
-            .parse(body);
-          const result = await db.query(
-            `UPDATE vehicles SET position=ST_SetSRID(ST_MakePoint($2,$3),4326),located_at=to_timestamp($4/1000.0),accuracy=$5,gps=true
- WHERE code=$1 AND (located_at IS NULL OR located_at<to_timestamp($4/1000.0)) AND to_timestamp($4/1000.0) BETWEEN now()-interval '30 seconds' AND clock_timestamp()
- AND EXISTS (SELECT FROM shifts WHERE id=$6 AND vehicle=$1 AND ended_at IS NULL AND started_at<=to_timestamp($4/1000.0))`,
-            [v.code, ...coords, sampledAt, accuracy, shift],
-          );
-          if (!result.rowCount)
-            fail(409, "Position is outdated or shift changed");
-          return;
-        }
-        if (action === "start") {
-          if (!covers(user.area, coords[0])) fail(403, "Outside service area");
+        if (!v || v.on_duty === (action === "start"))
+          fail(409, "Check vehicle and shift status");
+        if (action === "end") {
           if (
             (
               await db.query(
-                "SELECT FROM users WHERE id IN ($1,$2) AND NOT enabled",
-                [v.driver, v.paramedic],
+                "SELECT FROM assignments WHERE vehicle=$1 AND released_at IS NULL",
+                [v.code],
               )
             ).rowCount
           )
-            fail(409, "Crew account suspended");
+            fail(409, "Finish the mission before ending duty");
+          await db.query(
+            "UPDATE standby_orders SET outcome='ended',ended_at=now() WHERE vehicle=$1 AND outcome IS NULL",
+            [v.code],
+          );
+          await db.query(
+            "UPDATE shifts SET ended_at=now() WHERE vehicle=$1 AND ended_at IS NULL",
+            [v.code],
+          );
+          await db.query(
+            "UPDATE vehicles SET on_duty=false,position=null,located_at=null,gps=false,accuracy=null WHERE code=$1",
+            [v.code],
+          );
+        } else {
+          const coords = point.parse(body?.point);
+          if (action === "move" && body.sampledAt !== undefined) {
+            const { sampledAt, accuracy, shift } = z
+              .object({
+                sampledAt: z.number().int().positive().max(8640000000000000),
+                accuracy: z.number().nonnegative().max(100000),
+                shift: z.number().int().positive(),
+              })
+              .parse(body);
+            const result = await db.query(
+              `UPDATE vehicles SET position=ST_SetSRID(ST_MakePoint($2,$3),4326),located_at=to_timestamp($4/1000.0),accuracy=$5,gps=true
+ WHERE code=$1 AND (located_at IS NULL OR located_at<to_timestamp($4/1000.0)) AND to_timestamp($4/1000.0) BETWEEN now()-interval '30 seconds' AND clock_timestamp()
+ AND EXISTS (SELECT FROM shifts WHERE id=$6 AND vehicle=$1 AND ended_at IS NULL AND started_at<=to_timestamp($4/1000.0))`,
+              [v.code, ...coords, sampledAt, accuracy, shift],
+            );
+            if (!result.rowCount)
+              fail(409, "Position is outdated or shift changed");
+            return;
+          }
+          if (action === "start") {
+            if (!covers(user.area, coords[0]))
+              fail(403, "Outside service area");
+            if (
+              (
+                await db.query(
+                  "SELECT FROM users WHERE id IN ($1,$2) AND NOT enabled",
+                  [v.driver, v.paramedic],
+                )
+              ).rowCount
+            )
+              fail(409, "Crew account suspended");
+          }
+          if (action === "start")
+            await db.query("INSERT INTO shifts(vehicle,driver) VALUES($1,$2)", [
+              v.code,
+              user.id,
+            ]);
+          await db.query(
+            "UPDATE vehicles SET on_duty=true,gps=false,accuracy=null,position=ST_SetSRID(ST_MakePoint($2,$3),4326),located_at=now() WHERE code=$1",
+            [v.code, ...coords],
+          );
         }
-        if (action === "start")
-          await db.query("INSERT INTO shifts(vehicle,driver) VALUES($1,$2)", [
-            v.code,
-            user.id,
-          ]);
-        await db.query(
-          "UPDATE vehicles SET on_duty=true,gps=false,accuracy=null,position=ST_SetSRID(ST_MakePoint($2,$3),4326),located_at=now() WHERE code=$1",
-          [v.code, ...coords],
-        );
-      }
-      if (action !== "move")
-        await audit(db, user, "Shift " + action, { unit: v.code });
-    });
-    if (action === "move") {
-      io.to("user:" + user.id).emit("refresh");
-      dispatchTimer ??= setTimeout(() => {
-        dispatchTimer = null;
-        io.to("dispatch").emit("refresh");
-      }, 80);
-    } else io.to(["dispatch", "audit", "user:" + user.id]).emit("refresh");
-    res.json({ fleet: await fleet(user) });
-  });
+        if (action !== "move")
+          await audit(db, user, "Shift " + action, { unit: v.code });
+      });
+      if (action === "move") {
+        io.to("user:" + user.id).emit("refresh");
+        dispatchTimer ??= setTimeout(() => {
+          dispatchTimer = null;
+          io.to("dispatch").emit("refresh");
+        }, 80);
+      } else io.to(["dispatch", "audit", "user:" + user.id]).emit("refresh");
+      res.json({ fleet: await fleet(user), receivedAt });
+    },
+  );
 }

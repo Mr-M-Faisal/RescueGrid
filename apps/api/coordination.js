@@ -47,6 +47,36 @@ export async function overview(user) {
 const number = z.number().int().min(0).max(999);
 const reason = z.string().trim().min(3).max(100);
 export function coordinate(app, { io, fail, change }) {
+  app.post("/capacity/:id/request", async ({ user, params, body }, res) => {
+    if (!["dispatcher", "paramedic"].includes(user.role))
+      fail(403, "Access denied");
+    const id = z.coerce.number().int().positive().parse(params.id);
+    const revision = z.number().int().nonnegative().parse(body?.revision);
+    await transaction(async (db) => {
+      const current = await db.query(
+        "SELECT id FROM hospitals WHERE id=$1 AND revision=$2 AND (updated_at IS NULL OR updated_at<=clock_timestamp()-interval '15 minutes') FOR UPDATE",
+        [id, revision],
+      );
+      if (!current.rowCount)
+        fail(409, "Capacity changed. Reload and review current counts.");
+      const staff = await db.query(
+        "SELECT id FROM account_access WHERE hospital=$1 AND role='hospital' AND enabled",
+        [id],
+      );
+      if (!staff.rowCount) fail(409, "No facility assigned.");
+      for (const recipient of staff.rows)
+        await notify(
+          db,
+          "Confirm hospital capacity",
+          "capacity:" + id + ":" + revision,
+          null,
+          null,
+          recipient.id,
+        );
+    });
+    io.to("hospital:" + id).emit("refresh");
+    res.sendStatus(204);
+  });
   app.post("/capacity", async ({ user, body }, res) => {
     if (user.role !== "hospital") fail(403, "Hospital access required");
     const data = z
@@ -76,6 +106,10 @@ export function coordinate(app, { io, fail, change }) {
       );
       if (!result.rowCount)
         fail(409, "Capacity changed. Reload and review current counts.");
+      await db.query(
+        "UPDATE notifications SET read_at=now() WHERE source=$1 AND read_at IS NULL",
+        ["capacity:" + user.hospital + ":" + data.revision],
+      );
       await audit(db, user, "Capacity published", data);
     });
     io.to(["hospital:" + user.hospital, "inventory", "dispatch", "audit"]).emit(

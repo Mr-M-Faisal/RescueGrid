@@ -12,6 +12,7 @@ const env = {
   POSTGRES_DB: database,
   DEMO_PASSWORD: crypto.randomUUID(),
   TEST_HTTPS: "1",
+  RG_SMOKE: process.argv.includes("--smoke") ? "1" : "0",
   TEST_FORECAST: "1",
   TEST_ROADS: "1",
   NEXT_TELEMETRY_DISABLED: "1",
@@ -42,13 +43,9 @@ try {
     ).on("error", reject);
   });
   console.log("TLS chain and IP verified against local test certificate");
-  for (const file of [
-    "disconnect",
-    "accounts",
-    "reliability",
-    "browser",
-    "bilingual",
-  ]) {
+  for (const file of process.argv.includes("--render")
+    ? ["render-load"]
+    : ["disconnect", "accounts", "reliability", "browser", "bilingual"]) {
     const child = fork("tests/" + file + ".js", [], {
       env: { ...env, NODE_EXTRA_CA_CERTS: ".local/tls/server.crt" },
     });

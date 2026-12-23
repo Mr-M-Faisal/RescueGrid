@@ -1,0 +1,145 @@
+{
+  "version": "rg-hourly-v1",
+  "seed": 42,
+  "sklearn": "1.10.0",
+  "python": "3.14.3",
+  "hours": 169,
+  "boundaries": [
+    "2026-01-05T00:00:00+05:00",
+    "2026-03-02T00:00:00+05:00",
+    "2026-03-16T00:00:00+05:00",
+    "2026-03-23T00:00:00+05:00"
+  ],
+  "zones": [
+    {
+      "name": "Canal Road",
+      "winner": "boost",
+      "validation": {
+        "average": 0.7380952380952381,
+        "boost": 0.7225409082150345
+      },
+      "test": {
+        "average": 0.6755952380952381,
+        "boost": 0.7114946041111697
+      }
+    },
+    {
+      "name": "Clock Tower",
+      "winner": "average",
+      "validation": {
+        "average": 0.9047619047619048,
+        "boost": 0.9304054494681397
+      },
+      "test": {
+        "average": 0.953125,
+        "boost": 0.9160735955096316
+      }
+    },
+    {
+      "name": "D Ground",
+      "winner": "boost",
+      "validation": {
+        "average": 0.8459821428571429,
+        "boost": 0.8148066167350416
+      },
+      "test": {
+        "average": 0.8385416666666666,
+        "boost": 0.7703905034739916
+      }
+    },
+    {
+      "name": "University Road",
+      "winner": "average",
+      "validation": {
+        "average": 0.9300595238095238,
+        "boost": 0.9383552725024243
+      },
+      "test": {
+        "average": 1.0319940476190477,
+        "boost": 0.9507607963886943
+      }
+    },
+    {
+      "name": "Sector 1",
+      "winner": "boost",
+      "validation": {
+        "average": 1.009672619047619,
+        "boost": 0.9253302331630471
+      },
+      "test": {
+        "average": 0.9516369047619048,
+        "boost": 0.9693266524633299
+      }
+    },
+    {
+      "name": "Sector 2",
+      "winner": "average",
+      "validation": {
+        "average": 0.7976190476190477,
+        "boost": 0.8218457208084023
+      },
+      "test": {
+        "average": 0.7574404761904762,
+        "boost": 0.7901999756110643
+      }
+    },
+    {
+      "name": "Sector 3",
+      "winner": "boost",
+      "validation": {
+        "average": 0.7983630952380952,
+        "boost": 0.7770120137055736
+      },
+      "test": {
+        "average": 0.7142857142857143,
+        "boost": 0.7449294756457505
+      }
+    },
+    {
+      "name": "Sector 4",
+      "winner": "boost",
+      "validation": {
+        "average": 1.0022321428571428,
+        "boost": 0.9145509439606857
+      },
+      "test": {
+        "average": 0.8177083333333334,
+        "boost": 0.8216822133975654
+      }
+    },
+    {
+      "name": "Sector 5",
+      "winner": "boost",
+      "validation": {
+        "average": 0.9494047619047619,
+        "boost": 0.9308997961532968
+      },
+      "test": {
+        "average": 0.8430059523809523,
+        "boost": 0.8320392439727604
+      }
+    },
+    {
+      "name": "Sector 6",
+      "winner": "boost",
+      "validation": {
+        "average": 1.1800595238095237,
+        "boost": 1.0878451342607671
+      },
+      "test": {
+        "average": 1.0758928571428572,
+        "boost": 1.051539763454681
+      }
+    }
+  ],
+  "forecast": "f8165bd6935be7b6473a1c6edc8e9b736b56113f183c93f8b157f613b9f02527",
+  "dependencies": [
+    "scikit-learn==1.10.0",
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+    "joblib==1.6.0",
+    "cloudpickle==3.1.3",
+    "narwhals==2.31.0",
+    "threadpoolctl==3.8.0"
+  ]
+}

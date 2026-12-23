@@ -4,6 +4,9 @@ import { z } from "zod";
 import { pool, transaction } from "./db.js";
 import { network, replay } from "../../services/simulation/replay.js";
 import { audit } from "./coordination.js";
+import { areas } from "../../packages/contracts/index.js";
+import { route } from "./routing.js";
+import { rehearsal } from "../../services/simulation/rehearsal.js";
 const run = promisify(execFile);
 const input = z
   .object({
@@ -28,6 +31,35 @@ export function exercises(app, { io, fail }) {
           "SELECT id,created_at,config FROM exercises ORDER BY id DESC LIMIT 50",
         )
       ).rows,
+    );
+  });
+  app.get("/exercises/rehearsal", async ({ query }, res) => {
+    const seed = z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(2147483647)
+      .parse(query.seed);
+    const scene = areas["Canal Road"];
+    const [transfer, ...trips] = await Promise.all([
+      route(scene, areas["University Road"]),
+      ...["D Ground", "Clock Tower"].flatMap((name) => [
+        route(areas[name], scene),
+        route(areas[name], [73.111, 31.408]),
+      ]),
+    ]);
+    if (!transfer || trips.some((t) => !t))
+      fail(503, "Road matrix unavailable. Start local OSRM.");
+    res.json(
+      rehearsal(
+        seed,
+        ["D Ground", "Clock Tower"].map((name, i) => ({
+          name,
+          first: trips[2 * i],
+          second: trips[2 * i + 1],
+          transport: transfer,
+        })),
+      ),
     );
   });
   app.get("/exercises/:id", async ({ params }, res) => {

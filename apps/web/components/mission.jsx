@@ -1,6 +1,6 @@
 "use client";
 import { useTranslate } from "@/lib/locale";
-import { Travel, usePlan } from "./allocation";
+import { Travel, usePlan, PlanError } from "./allocation";
 import { useState, useEffect } from "react";
 import { Button } from "./ui/button";
 import { api } from "../lib/api";
@@ -202,7 +202,22 @@ function Age({ row }) {
     </small>
   );
 }
-export function Inventory({ hospitals }) {
+function Request({ act, busy, path, body, title }) {
+  const tr = useTranslate();
+  const [sent, mark] = useState(false);
+  return (
+    <Button
+      variant="outline"
+      disabled={busy || sent}
+      onClick={async () => {
+        if ((await act(path, body)) !== undefined) mark(true);
+      }}
+    >
+      {tr(sent ? "Request sent" : title)}
+    </Button>
+  );
+}
+export function Inventory({ hospitals, act, busy }) {
   const tr = useTranslate();
 
   return (
@@ -214,6 +229,16 @@ export function Inventory({ hospitals }) {
             {h.name} · {tr(h.fresh ? "Current" : "Needs confirmation")}{" "}
             <Age row={h} />
           </p>
+          {!h.fresh && (
+            <Request
+              key={h.revision}
+              path={"/capacity/" + h.id + "/request"}
+              body={{ revision: h.revision }}
+              title="Request capacity confirmation"
+              act={act}
+              busy={busy}
+            />
+          )}
           <div className="stats">
             {Object.entries(resources).map(([k, title]) => (
               <div key={k}>
@@ -277,6 +302,7 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
     resource,
     hospitals,
   );
+  const [reference, editReference] = useState("SIM-" + i.id + "-" + i.referral);
   const step = driverSteps[i.status];
   const h = hospitals?.find((row) => row.id === hospital);
   function run(action, data = {}) {
@@ -288,6 +314,16 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
   }
   return (
     <div className="actions">
+      {["driver", "paramedic"].includes(role) && i.assignment && (
+        <Request
+          key={i.assignment}
+          path={"/crew/" + i.id + "/contact"}
+          body={{ assignment: i.assignment }}
+          title="Request dispatcher contact"
+          act={act}
+          busy={busy}
+        />
+      )}
       {i.destination && (
         <p>
           {tr(i.destination)} · {tr(resources[i.resource])} · {tr(i.decision)}
@@ -311,26 +347,30 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
       {role === "paramedic" && i.status === "At scene" && (
         <>
           <h3>{tr("Scene to hospital")}</h3>
-          {options?.map((row, n) => (
-            <div key={row.id} className="candidate">
-              <strong>{row.name}</strong> <Age row={row} />
-              <p>
-                {row.blocked.length ? (
-                  row.blocked.map(tr).join(", ")
-                ) : (
-                  <>
-                    {tr(n === 0 && row.trip ? "Recommended / " : "")}
-                    <Travel trip={row.trip} />
-                  </>
+          {options?.retry ? (
+            <PlanError retry={options.retry} />
+          ) : (
+            options?.map((row, n) => (
+              <div key={row.id} className="candidate">
+                <strong>{row.name}</strong> <Age row={row} />
+                <p>
+                  {row.blocked.length ? (
+                    row.blocked.map(tr).join(", ")
+                  ) : (
+                    <>
+                      {tr(n === 0 && row.trip ? "Recommended / " : "")}
+                      <Travel trip={row.trip} samePin={row.samePin} />
+                    </>
+                  )}
+                </p>
+                {!row.blocked.length && (
+                  <Button variant="outline" onClick={() => select(row.id)}>
+                    {tr("Select")} {row.name}
+                  </Button>
                 )}
-              </p>
-              {!row.blocked.length && (
-                <Button variant="outline" onClick={() => select(row.id)}>
-                  {tr("Select")} {row.name}
-                </Button>
-              )}
-            </div>
-          ))}
+              </div>
+            ))
+          )}
           <label>
             {tr("Destination")}
             <select
@@ -421,15 +461,18 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
       )}
       {role === "paramedic" && i.status === "At hospital" && (
         <>
-          <p>
+          <label>
             {tr("Fictional reference SIM-")}
-            {i.id}-{i.referral}
-          </p>
+            <input
+              dir="ltr"
+              value={reference}
+              maxLength={36}
+              onChange={(e) => editReference(e.target.value.toUpperCase())}
+            />
+          </label>
           <Button
-            disabled={busy}
-            onClick={() =>
-              run("handover", { reference: "SIM-" + i.id + "-" + i.referral })
-            }
+            disabled={busy || !/^SIM-[A-Z0-9-]{1,32}$/.test(reference)}
+            onClick={() => run("handover", { reference })}
           >
             {tr("Submit handover")}
           </Button>

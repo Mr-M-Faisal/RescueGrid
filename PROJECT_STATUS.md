@@ -2,7 +2,30 @@
 
 ## Current milestone
 
-### Milestone 15 · Advanced research evaluation and presentation readiness
+### Milestone 16 · Final reliability, proposal compliance and presentation readiness
+
+Built on 3a0850d. All exercises remain fictional. No new dependencies, database migrations or external messaging. The [demonstration guide](docs/demo.md#two-call-rehearsal) and [test protocol](docs/testing/README.md#milestone-16-verification) describe the workflow.
+
+1. Stable road inputs now share a sequential polling cycle. Changed inputs cancel old reads. Basic eligibility and a required manual reason remain available when the coverage comparison fails. The map distinguishes coincident points from usable road estimates.
+2. A preset follows the pin independently of the landmark. Late location callbacks cannot displace a newer choice. Pending GPS requires confirmation or cancellation before submission.
+3. The two-crew rehearsal compares alternative dispatches. A separate four-unit C/D trial holds the joint rule fixed. Both first waits were 266 seconds. The second waits were 223 and 332 seconds.
+4. The seeded exercise integrates simulated road movement, a witness, signal loss, stale tracking, restoration, bed changes, referral and handover. It writes no missions.
+5. Authorized snapshots carry missed event IDs and unread alerts. Crew contact and hospital confirmation requests reuse the local outbox. Repeated requests deduplicate. Paramedics can edit fictional handover references.
+6. Added a rendered marker benchmark, delayed browser checks, Urdu rehearsal controls and a waiting-worker test.
+7. Archived fitted models locally, committed only synthetic provenance and expanded the briefing to nine slides with a printable fallback and a research comparison.
+
+### Evidence and issue log
+
+- The first development build caught an unclosed GPS preview expression. Corrected it before starting browser measurements. Two focused integration runs passed all 24 results with the forecast and road flags enabled. The second included authorized missed-event recovery.
+- Browser verification caught two ambiguous assertions. The rehearsal check now targets the timestamped stale event. The handover check reads the visible hospital action panel instead of the collapsed timeline. A later check exposed an acknowledgement defect. The web API helper now returns null for confirmed HTTP 204 responses, keeping them distinct from failed or paused actions. The crew contact and stale-capacity workflows exercise that behavior.
+- The original evaluation produced 320 runs. Two Python tests passed. Seed 42 reproduced all 1,690 forecast values and the checked-in model manifest. The 500-run extension reproduced all six deterministic artifacts byte for byte. Offline Edge verified nine slides across five conditions at 1440 and 360 pixels. The nine rendered PDF pages were visually inspected.
+- The full loopback HTTPS marker test on the development build observed all 9,000 samples across 50 units and 180 rounds. P95 was 731 ms. The 2,008 ms maximum exceeded two seconds for an individual update. The percentile criterion passed. A separate three-round smoke check on the final build delivered 150 of 150 samples with P95 597 ms and maximum 603 ms.
+- Final verification after the response fix passed lint, 31 of 31 Node tests with zero skips, the production build and the full continuous HTTPS suite on one disposable database. The dispatcher observed staleness after 32.074 seconds of the one-minute disconnect. Mobile registration, delayed planning, fallback, retry, contact, confirmation, handover, reassignment, exports, the Urdu rehearsal and all six dashboards passed. The waiting service worker preserved the draft until explicit reload. The public cache contained only the offline page and two icons.
+- All 320 original policy runs matched the shared metrics in the extended study. The release record links Milestones 1 through 16 to their tests. The staged snapshot scan inspected 127 files for sensitive paths, credential patterns and exact local secret or key matches. No matches were found.
+- The production dependency audit found zero known vulnerabilities. Local training outputs, certificates, private settings, logs, previews and reports remain excluded.
+- Physical installation, background screen locking and phone radio recovery remain open. Next rehearse on a trusted phone and laptop, then evaluate larger fleets and zone-level safeguards. The fictional results cannot establish field effectiveness.
+
+## Milestone 15 · Advanced research evaluation and presentation readiness
 
 Built on 09d9a55. Delivered seven items covering simultaneous arrivals, shifted geography, replay of the coverage-aware recommendation, labelled duplicates, ordered trace verification, batch timing and a seven-slide offline briefing with a six-role guide. The [final report](docs/research/final-report.md) answers the four research questions. No new dependencies, migrations or live assignment changes.
 

@@ -1,4 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { standbyExample } from "../services/simulation/rehearsal.js";
 import { dispatchPolicy } from "../packages/contracts/index.js";
 import {
   digest,
@@ -39,7 +40,12 @@ for (const { condition, effects, geography } of evidence.results) {
       intervals.push({ condition, contrast, metric, ...result });
   for (const row of geography) zones.push({ condition, ...row });
 }
+const model = JSON.parse(await read("fixtures/model-manifest.json"));
+if (model.forecast !== evidence.forecast)
+  throw Error("Forecast provenance does not match");
 const manifest = {
+  model,
+  standby: standbyExample(),
   ...evidence,
   dispatchPolicy,
   rules: inputs.rules,

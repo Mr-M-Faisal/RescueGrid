@@ -2,6 +2,21 @@
 
 Use fictional details only. Begin by identifying the app as an academic simulation. Never display the credentials file, private tracking links, local sign-in secrets or identifiable records to an audience.
 
+## Two-call rehearsal
+
+1. Open **Simulation lab · Replay and analytics** as dispatcher or administrator. Use rehearsal seed 42 and select **Compare two calls**. Each wait starts when that call arrives.
+2. On the reviewed extract, sending D Ground to Canal Road took 440 seconds and left Clock Tower 521 seconds from the next caller. Sending Clock Tower took 687 seconds and left D Ground 87 seconds away. Read the current values if the road extract changes. No mission is created.
+3. Select **Play events** or step manually. A witness is linked at 10 seconds. The first crew loses signal at 30 seconds. At 60 seconds its last point is stale. At 90 seconds tracking resumes. The last bed is occupied at 100 seconds. Show the second call and reconfirmation before the referral. Stop at handover.
+4. Switch the first crew. Marker positions approximate distance along the local road geometry. The scripted outage is independent of the actual connection. Waits exclude human decision time.
+5. Open **Isolate standby placement**. In this separate four-unit example the same joint rule serves Canal Road at minute 15 and Clock Tower at minute 17. Only D moves a unit from West station to University post. The first wait stays at 266 seconds. The second rises from 223 to 332 seconds.
+6. If routes are unavailable, use the local briefing. Run `npm.cmd run test:research` before presenting to create `.local/research/briefing.pdf`.
+
+### Live coordination checks
+
+Edit a landmark and verify that the location selector still represents the pin. Review GPS coordinates before confirming. Keep the tab open for retries. Never project private links or actual phone coordinates.
+
+Request confirmation of a stale facility and have staff republish free counts. Request dispatcher contact from an assigned crew and review the inbox. At hospital arrival edit the fictional SIM- reference. Staff must confirm receipt before driver readiness. For matching map pins verify arrival manually.
+
 ## Offline research briefing
 
 Run `npm.cmd run research` before presenting. Open `.local/research/defense.html` in Edge, choose Baseline and use Full screen. Navigate with Back and Next or the arrow keys when the condition selector is unfocused. Print all creates a paper or PDF fallback for the selected condition. Keep a copy of the generated HTML offline if the application or routing service is unavailable.
@@ -12,7 +27,9 @@ Run `npm.cmd run research` before presenting. Open `.local/research/defense.html
 4. **Geography, 45 seconds.** Find Clock Tower. Switch to Shift and compare the local loss with added empty travel on the previous slide. Return to Baseline.
 5. **Matching, 30 seconds.** Show the same-road false alarms and explain reversible dispatcher review.
 6. **Next call, 30 seconds.** Compare E with B. Explain the 90-second limit and the uncertainty around the small gain.
-7. **Reproduction, 15 seconds.** Show the ordered replay fingerprint. Identify the timing exclusions and finish with the limits of a simulation.
+7. **Second caller, 30 seconds.** Contrast the identical first arrival with the local cost of the move.
+8. **Forecast validation, 20 seconds.** Explain the test errors and the fixed validation choice.
+9. **Reproduction, 15 seconds.** Show the ordered replay fingerprint. Identify the timing exclusions and finish with the limits of a simulation.
 
 ### Six-role rehearsal
 

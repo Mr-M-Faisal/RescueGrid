@@ -1,5 +1,9 @@
 # Storage model
 
+### Milestone 16 · Recovery and confirmation
+
+No migration. Event IDs identify updates. Alerts reuse the unique recipient and source pair. Crew contact uses assignment and user ID. A capacity request locks the hospital row, checks its revision and freshness, then queues one alert per enabled hospital account. Publishing resolves alerts for that revision in the same transaction. Rehearsal frames stay in memory.
+
 ### Milestone 14 · Decision evidence
 
 No schema migration is required. The existing assignments.decision JSON stores the fastest eligible route, candidate times and exclusions, alternative reason and a review object. Candidate summaries include lost zones, newly opened twelve-minute gaps, expected calls at risk, extra seconds and the bounded comparison score when available. The selected review preserves before and after responders for each synthetic zone, elapsed server calculation time, forecast ID and optional joint-match summary. Precise vehicle and incident positions, route geometry and the review token are excluded. Existing decisions without review remain readable.

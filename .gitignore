@@ -3,6 +3,15 @@
 *.pem
 *.key
 *.pfx
+*.p12
+*.crt
+*.cer
+*.jks
+*.keystore
+*.kdbx
+.netrc
+.ssh/
+.aws/
 *credentials*
 *secret*
 .npm-cache/

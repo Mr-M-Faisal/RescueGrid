@@ -4,7 +4,7 @@ import { Inbox, Recovery } from "./recovery";
 import { Reviews, Ledger } from "./review";
 import { Choices, Options, usePlan, Eta } from "./allocation";
 import { Timeline, Tracker } from "./mission";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Geo from "./geo";
 import { Button } from "./ui/button";
 import { DispatchRecord } from "./impact";
@@ -104,14 +104,18 @@ export function Control({ data, act, busy }) {
     null,
     data,
   );
+  // Once a report is open, a newer arrival must not replace its controls.
+  useEffect(() => {
+    if (current && current.id !== selected) choose(current.id);
+  }, [current, selected]);
   const [route, showRoute] = useState(null);
   const shown = route?.id === current?.id ? route?.unit : null;
   const preview = (unit) => showRoute({ id: current.id, unit });
   const trip =
     current?.route ??
     (
-      plan?.rows.find((v) => v.name === shown && !v.blocked.length) ||
-      plan?.rows[0]
+      plan?.rows?.find((v) => v.name === shown && !v.blocked.length) ||
+      plan?.rows?.[0]
     )?.trip;
   const ready = data.fleet.filter((v) => v.state === "Available");
   const [facilities, showFacilities] = useState(true);
@@ -140,6 +144,7 @@ export function Control({ data, act, busy }) {
       .filter((v) => v.on_duty)
       .map((v) => ({
         unit: v.code,
+        sample: v.located_at,
         pos: [v.lng, v.lat],
         kind: v.stale ? "vehicle stale" : "vehicle",
         name:
@@ -238,6 +243,14 @@ export function Control({ data, act, busy }) {
               <div className="eyebrow">
                 {tr(current.guest ? "Guest" : "Citizen")} •{" "}
                 {new Date(current.created_at).toLocaleString()}
+                {current.timeline?.length > 0 && (
+                  <p>
+                    {tr("Last case update")} ·{" "}
+                    <bdi>
+                      {new Date(current.timeline.at(-1).time).toLocaleString()}
+                    </bdi>
+                  </p>
+                )}
               </div>
               <h3 className="mt-4">{tr(current.category)}</h3>
               <p>

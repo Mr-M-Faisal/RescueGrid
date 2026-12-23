@@ -49,15 +49,25 @@ try {
   await fleet.filter({ hasText: /GPS .*7 m/ }).waitFor();
   await driver.context().setOffline(true);
   await driver.locator("[inert]").first().waitFor();
-  await driver.waitForTimeout(60000);
-  await fleet.filter({ hasText: /Stale/ }).waitFor();
+  const lostAt = Date.now();
+  await fleet.filter({ hasText: /Stale/ }).waitFor({ timeout: 39000 });
+  console.log(
+    "Stale indicator observed after",
+    Date.now() - lostAt,
+    "ms of disconnection",
+  );
+  await driver.waitForTimeout(Math.max(0, 60000 - (Date.now() - lostAt)));
   const inbox = desk.locator(".dispatchInbox");
   await inbox.locator("summary").click();
   await inbox
     .getByText("Stale vehicle position", { exact: true })
     .first()
     .waitFor();
+  const recovery = driver.waitForResponse((r) =>
+    r.url().includes("/dashboard/driver?after="),
+  );
   await driver.context().setOffline(false);
+  assert.equal((await recovery).status(), 200);
   await driver.getByText(/Live updates/).waitFor();
   await driver.getByText("Update position").click();
   await fleet.filter({ hasText: /Available/ }).waitFor();

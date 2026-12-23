@@ -41,12 +41,14 @@ try {
       "Shift",
     ]) {
       await page.selectOption("select", condition);
-      for (let i = 0; i < 7; i++) {
-        assert.equal(await page.innerText("#number"), i + 1 + " / 7");
+      for (let i = 0; i < 9; i++) {
+        assert.equal(await page.innerText("#number"), i + 1 + " / 9");
         const body = await page.innerText("main");
         assert.ok(body.toLowerCase().includes(condition.toLowerCase()));
         assert.doesNotMatch(body, /NaN|undefined|Infinity/);
         if (i === 3) assert.equal(await page.locator(".zone").count(), 10);
+        if (i === 6) assert.match(body, /332 s/);
+        if (i === 7) assert.match(body, /0.8644/);
         if (i === 4) assert.match(body, /66.17%/);
         assert.ok(
           await page.evaluate(
@@ -54,18 +56,26 @@ try {
           ),
           condition + " slide " + i,
         );
-        if (i < 6) await page.click("#next");
+        if (i < 8) await page.click("#next");
       }
-      for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowLeft");
+      for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowLeft");
     }
     await page.evaluate(() =>
       window.dispatchEvent(new window.Event("beforeprint")),
     );
-    assert.equal(await page.locator("section").count(), 7);
+    assert.equal(await page.locator("section").count(), 9);
     await page.evaluate(() =>
       window.dispatchEvent(new window.Event("afterprint")),
     );
     assert.equal(await page.locator("section").count(), 1);
+    if (width === 1440) {
+      await page.selectOption("select", "Baseline");
+      await page.pdf({
+        path: ".local/research/briefing.pdf",
+        printBackground: true,
+        preferCSSPageSize: true,
+      });
+    }
     assert.deepEqual(errors, []);
     console.log("Offline presentation passed at", width);
     await page.close();

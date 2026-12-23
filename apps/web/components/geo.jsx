@@ -214,7 +214,7 @@ export default function Geo({ pins = [], pick, focus, line }) {
         kind: "place",
       })),
       ...pins,
-    ].map(({ name, pos, kind, select, unit }) => {
+    ].map(({ name, pos, kind, select, unit, sample }) => {
       const el = document.createElement(select ? "button" : "span");
       el.className = "geoMark " + kind;
       el.textContent = tr(name);
@@ -229,6 +229,12 @@ export default function Geo({ pins = [], pick, focus, line }) {
       const marker = new view.gl.Marker({ element: el })
         .setLngLat(previous || pos)
         .addTo(view.map);
+      function positioned() {
+        if (unit && sample) {
+          el.dataset.vehicle = unit;
+          el.dataset.sample = sample;
+        }
+      }
       if (unit) positions.set(unit, pos);
       if (previous && (pos[0] !== previous[0] || pos[1] !== previous[1])) {
         const start = window.performance.now();
@@ -241,9 +247,10 @@ export default function Geo({ pins = [], pick, focus, line }) {
             pos.map((value, i) => previous[i] + (value - previous[i]) * t),
           );
           if (t < 1) frames.set(unit, window.requestAnimationFrame(draw));
+          else positioned();
         }
         frames.set(unit, window.requestAnimationFrame(draw));
-      }
+      } else positioned();
       return marker;
     });
     lastPositions.current = positions;

@@ -199,6 +199,17 @@ try {
     if (process.env.TEST_ROADS) {
       const lab = await login("admin");
       await lab.getByText(/Simulation lab/).click();
+      await lab.getByText("Compare two calls").click();
+      const rehearsal = lab.locator(".drill");
+      await rehearsal.getByText("Send first · Clock Tower").click();
+      for (let i = 0; i < 3; i++)
+        await rehearsal.getByText("Next event").click();
+      await rehearsal
+        .getByText("+60 sec · Position stale", { exact: true })
+        .waitFor();
+      await rehearsal.getByText("Isolate standby placement").click();
+      await rehearsal.getByText(/332 sec/).waitFor();
+      await rehearsal.getByText("Restart exercise").click();
       await lab.getByText("Generate scenario").click();
       await lab.getByText("Step", { exact: true }).click();
       await lab.getByText(/Call 2 of 30/).waitFor();
@@ -219,11 +230,26 @@ try {
     }
     const hospital = await login("hospital"),
       medic = await login("paramedic");
+    if (process.env.TEST_HTTPS) {
+      const request = medic
+        .getByRole("button", { name: "Request capacity confirmation" })
+        .first();
+      await request.click();
+      await medic.getByRole("button", { name: "Request sent" }).waitFor();
+      await hospital.locator(".dispatchInbox summary").click();
+      await hospital
+        .getByText("Confirm hospital capacity", { exact: true })
+        .waitFor();
+    }
     await hospital.locator("[name=beds]").fill("4");
     await hospital.locator("[name=icu]").fill("2");
     await hospital.locator("[name=ventilators]").fill("1");
     await hospital.getByText("Publish capacity").click();
     await hospital.getByText(/Simulated facility.*Current/).waitFor();
+    if (process.env.TEST_HTTPS)
+      await hospital
+        .getByText("Confirm hospital capacity", { exact: true })
+        .waitFor({ state: "detached" });
     const citizen = await login("citizen"),
       dispatcher = await login("dispatcher"),
       driver = await login("driver");
@@ -252,6 +278,7 @@ try {
       .context()
       .setGeolocation({ latitude: 31.42, longitude: 73.08 });
     await citizen.getByText("Use my GPS").click();
+    await citizen.getByText("Confirm GPS pin").click();
     await citizen.getByText(/31.42000, 73.08000/).waitFor();
     await driver.context().grantPermissions(["geolocation"], { origin: base });
     await driver
@@ -345,6 +372,15 @@ try {
         .filter({ hasText: ref })
         .click();
       if (!guest && backup) await backup.getByText("Update position").click();
+      const impactUrl = /\/plans\/\d+\?impact=1$/;
+      if (guest && process.env.TEST_HTTPS) {
+        await dispatcher.route(impactUrl, (r) =>
+          r.fulfill({
+            status: 503,
+            json: { error: "Simulation optimizer offline" },
+          }),
+        );
+      }
       if (guest) await dispatcher.getByLabel("monitor").check();
       if (backup && !guest)
         await dispatcher.getByLabel("Confirmed casualties").fill("2");
@@ -407,6 +443,12 @@ try {
           name: /^(Assign|Override) RG-01/,
         });
         await button.waitFor();
+        if (guest && process.env.TEST_HTTPS) {
+          assert.ok(await button.isDisabled());
+          await dispatcher
+            .getByText("Road comparison failed. Manual review required.")
+            .waitFor();
+        }
         if ((await button.textContent()).includes("Override"))
           await dispatcher
             .getByLabel("Override or manual reason")
@@ -452,6 +494,10 @@ try {
         console.log("Reviewed, reversed, merged and released second crew");
       }
       if (guest && process.env.TEST_HTTPS) {
+        await dispatcher.unroute(impactUrl);
+        await row(driver).getByText("Request dispatcher contact").click();
+        await row(driver).getByText("Request sent").waitFor();
+        assert.equal(await row(driver).count(), 1);
         await row(driver).getByText("Unable to respond").click();
         await row(driver)
           .getByLabel("Reason for recovery")
@@ -536,7 +582,14 @@ try {
         await press(hospital, "Accept referral");
         await press(driver, "Start transport");
         await press(driver, "Arrived at hospital");
+        await medic
+          .getByLabel("Fictional reference SIM-")
+          .fill("SIM-REHEARSAL");
         await press(medic, "Submit handover");
+        await row(hospital)
+          .locator(".actions")
+          .getByText("Handover SIM-REHEARSAL", { exact: true })
+          .waitFor();
         await press(hospital, "Confirm receipt");
       }
       await press(driver, "Confirm readiness");

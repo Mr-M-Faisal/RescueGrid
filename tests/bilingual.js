@@ -93,12 +93,41 @@ try {
       assert.equal(await tab.locator("[name=category]").inputValue(), "Injury");
     }
     if (role === "admin" || role === "dispatcher") {
+      if (role === "dispatcher") {
+        await tab.locator(".lab summary").first().click();
+        await button(ur["Compare two calls"]).click();
+        await tab.locator(".drillChoices button").last().click();
+        await button(ur["Next event"]).click();
+        await tab.getByText(new RegExp(ur["Duplicate linked"])).waitFor();
+        await fits("rehearsal");
+      }
       await tab.locator(".reports summary").first().click();
       await fits(role + "-reports");
     }
     await tab.getByText(ur["Sign out"], { exact: true }).click();
     await tab.waitForURL(base + "/");
   }
+  await tab.goto(base + "/report");
+  const draft = tab.getByLabel(ur["Nearby landmark"]);
+  await draft.fill("آزمائشی مقام");
+  await tab.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    await navigator.serviceWorker.register("/sw.js?rehearsal=16", {
+      scope: "/",
+      updateViaCache: "none",
+    });
+  });
+  const reload = button(ur["Reload app"]);
+  await reload.waitFor();
+  assert.equal(await draft.inputValue(), "آزمائشی مقام");
+  const navigation = tab.waitForEvent("load");
+  await reload.click();
+  await navigation;
+  await draft.waitFor();
+  assert.notEqual(await draft.inputValue(), "آزمائشی مقام");
+  console.log(
+    "Waiting worker preserved the unsent draft until explicit reload",
+  );
   const paths = await tab.evaluate(async () =>
     (
       await Promise.all(

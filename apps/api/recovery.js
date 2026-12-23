@@ -18,13 +18,30 @@ export async function notify(
     [kind, source, incident, vehicle, recipient],
   );
 }
-export async function inbox(user) {
-  if (!["dispatcher", "driver"].includes(user.role)) return {};
+export async function inbox(user, after) {
+  if (!["dispatcher", "driver", "hospital"].includes(user.role)) return {};
+  const cursor = z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(2147483647)
+    .optional()
+    .parse(after);
   const { rows } = await pool.query(
     "SELECT id,kind,created_at,incident,vehicle FROM notifications WHERE recipient=$1 AND read_at IS NULL ORDER BY id DESC LIMIT 50",
     [user.id],
   );
-  return { notifications: rows };
+  // Always reconcile unread state. Serial IDs may commit out of order.
+  const result = { notifications: rows };
+  if (cursor !== undefined) {
+    const missed = await pool.query(
+      "SELECT id,kind,created_at,incident,vehicle FROM notifications WHERE recipient=$1 AND id>$2 AND read_at IS NULL ORDER BY id DESC LIMIT 51",
+      [user.id, cursor],
+    );
+    result.recovered = missed.rows.slice(0, 50);
+    result.moreRecovered = missed.rowCount > 50;
+  }
+  return result;
 }
 async function deliver(io) {
   await pool.query(
@@ -69,6 +86,31 @@ export function recovery(app, { io, fail }) {
     }
   }, 3000);
   timer.unref();
+  app.post("/crew/:id/contact", async ({ user, params, body }, res) => {
+    if (!["driver", "paramedic"].includes(user.role))
+      fail(403, "Crew access required");
+    const id = z.coerce.number().int().positive().parse(params.id);
+    const assignment = z.number().int().positive().parse(body?.assignment);
+    await transaction(async (db) => {
+      const {
+        rows: [row],
+      } = await db.query(
+        "SELECT a.vehicle,v.driver,v.paramedic FROM assignments a JOIN vehicles v ON v.code=a.vehicle WHERE a.id=$1 AND a.incident=$2 AND a.released_at IS NULL FOR UPDATE OF a",
+        [assignment, id],
+      );
+      if (!row || row[user.role] !== user.id)
+        fail(403, "Not assigned to this case");
+      await notify(
+        db,
+        "Crew requests dispatcher contact",
+        "contact:" + assignment + ":" + user.id,
+        id,
+        row.vehicle,
+      );
+    });
+    io.to("dispatch").emit("refresh");
+    res.sendStatus(204);
+  });
   app.post("/notifications/:id/read", async ({ user, params }, res) => {
     const id = z.coerce
       .number()

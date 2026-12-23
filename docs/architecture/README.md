@@ -1,5 +1,26 @@
 # One application for Faisalabad
 
+## Milestone 16 · Reliability and rehearsal
+
+```mermaid
+sequenceDiagram
+  participant Desk as Dispatcher
+  participant API as Express
+  participant DB as PostGIS
+  participant Staff as Hospital
+  Desk->>API: Request confirmation for stale revision
+  API->>DB: Lock inventory and persist scoped alerts
+  API-->>Staff: Refresh after commit
+  Staff->>API: Publish free counts
+  API->>DB: Increment revision and resolve alerts
+  API-->>Desk: Refresh after commit
+  Desk->>API: Reconnect with event and inbox cursors
+  API->>DB: Read authorized snapshot
+  API-->>Desk: Current records and missed IDs
+```
+
+Snapshots win if serial IDs commit out of order. Clients replace the visible list to prevent duplicate socket hints from duplicating missions. Cursors stay in memory. Road reads run sequentially for stable inputs. Fleet or inventory changes invalidate superseded results. The rehearsal uses fictional inventory and local routes. Python trains demand models. JavaScript provides the shared policy rules.
+
 ## Milestone 15 · Offline study
 
 ```mermaid

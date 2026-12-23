@@ -1,5 +1,17 @@
 # Evaluation protocol
 
+## Milestone 16 model provenance
+
+Run `npm.cmd run forecast:setup` once and `npm.cmd run research:models` from the root. The archiver trains the original seed-42 average and gradient models, checks all 169 hourly rows for ten zones against the frozen fixture and writes only to `.local/models/rg-hourly-v1`. Use the locally generated fitted models only in the trusted research environment. The browser never loads a model binary.
+
+The [versioned manifest](../../services/simulation/fixtures/model-manifest.json) records Python, pinned package versions, time boundaries, validation choices, both test errors and the selected profile digest. The training implementation is versioned in [demand.py](../../services/ai/demand.py). The verifier permits a local Python version difference while requiring equal forecast values and model metadata. The final row is the next-hour estimate. The other 168 form the held-out week. `npm.cmd run research` checks the forecast digest and embeds the manifest in evidence.json while preserving offline operation without Python.
+
+## Two distinct demonstrations
+
+The interactive exercise uses a seeded second call 110–129 seconds after the first and a bed reconfirmation 30–59 seconds later. Both choices reuse the same timings and local roads. It approximates movement by distance along OSRM geometry. Events advance in discrete steps. The first crew loses signal for one simulated minute while the last known position remains on screen. The transfer starts after both reconfirmation and one minute at scene. The second response ends at scene. This script illustrates state changes and does not estimate operational effects.
+
+The separate standby example sends calls to Canal Road and Clock Tower at minutes 15 and 17. Both request one crew for 600 seconds of service. The original four-unit trial function runs with the same fixture for C and D. D makes one 1,772 m relocation and the second wait increases by 109 seconds. The example is deliberately illustrative and excluded from the 500 policy runs.
+
 ## Milestone 15 protocol
 
 Run `npm.cmd run research` from the root. The pinned Milestone 10 fixture supplies the fleet, matrix, forecast and 20 seeds (7001–7020). Five conditions × five rules × 20 seeds produce 500 runs of 500 calls. This offline process reads no operational records and issues no dispatch orders.

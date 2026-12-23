@@ -25,6 +25,22 @@ One installable web application serves citizens, dispatchers, drivers, paramedic
 
 Express authorizes each request against the server session. PostgreSQL and PostGIS store incident relationships, location data, capacity reservations and timestamped events. Redis holds expiring sessions. Socket notifications trigger authorized reads after commits. Local OSRM supplies road costs. A Python worker compares forecasting models against fictional histories. A separate JavaScript simulation compares policies without creating missions or issuing orders.
 
+## Research context and contribution
+
+[Zhou and Matteson](https://arxiv.org/abs/1507.00364) modeled spatial variation in hourly Toronto demand using weighted historical calls. RescueGrid estimates counts in ten fictional zones. It compares weekday-hour averages with boosted trees and carries the chosen forecast into dispatch simulations. The datasets, scales and accuracy measures differ, so the reported errors cannot rank these approaches against one another.
+
+The [scoping review of dynamic ambulance relocation](https://pubmed.ncbi.nlm.nih.gov/38101827/) examined 21 papers and identified limited evidence on patient outcomes and downstream effects of moves. RescueGrid makes one downstream trade-off inspectable by comparing fixed and relocated crews against identical arrivals, then shifting the demand geography. Its contribution is a reproducible local teaching experiment. Clinical effects remain unknown.
+
+### What the second caller experiences
+
+In a separate controlled example, a 1.772 km move from West station to University post leaves the Canal Road response unchanged at 266 seconds. At Clock Tower two minutes later the simulated response increases from 223 to 332 seconds. This example isolates placement under a common dispatch rule. The live lab also offers a distinct two-crew dispatch comparison. Neither example enters the aggregate estimates.
+
+On average D recorded 33.58 km of relocation per baseline run. The 55.08 km difference in total empty travel includes returns. Under Shift the corresponding values were 33.48 and 56.94 km. Report both measures when discussing costs.
+
+### Reproduction evidence
+
+The [model manifest](../../services/simulation/fixtures/model-manifest.json) records the seed, time boundaries, per-zone choices, held-out errors and package versions. All 1,690 frozen forecast values were reproduced locally. See the [training and exercise protocol](README.md#milestone-16-model-provenance), [architecture and incident states](../architecture/README.md) and [test evidence](../testing/README.md). The earlier request-to-read load run used Windows 10 build 19045, Node 24.21, an i7-6600U and about 8 GiB of RAM. The Milestone 16 test measured from API receipt to a positioned map marker in headless Edge over loopback HTTPS. On Windows 10 build 19045, Node 24.21.0, Core i7-6600U and 8 GiB RAM, all 9,000 positions were observed over 15 minutes. P95 was 731 ms and the maximum was 2,008 ms. The two-second percentile criterion passed. The two tests have different start and end points. Their times cannot be interpreted as a speedup. A physical phone and Wi-Fi link remain unmeasured.
+
 ## Research question and design
 
 Would reviewing standby positions every 30 simulated minutes improve response compared with joint dispatch alone? We held the starting fleet, simulated call stream, sites, road costs and demand profile constant across policies within each condition.

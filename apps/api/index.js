@@ -52,6 +52,7 @@ const fail = (status, message) => {
 app.disable("x-powered-by");
 app.use(
   (req, res, next) => {
+    req.receivedAt = Date.now();
     res.set({
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
@@ -178,13 +179,20 @@ app.post("/logout", async (req, res) => {
   io.in(key).disconnectSockets(true);
   res.sendStatus(204);
 });
-app.get("/dashboard/:role", async ({ params, user }, res) => {
+app.get("/dashboard/:role", async ({ params, user, query }, res) => {
   if (user.role !== params.role)
     fail(403, "This dashboard belongs to another role");
+  const since = z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(2147483647)
+    .optional()
+    .parse(query.sinceEvent);
   const { rows } = await pool.query(
     `SELECT i.id,CASE WHEN $1='citizen' THEN cp.public_status ELSE i.status END status,
  CASE WHEN $1!='citizen' THEN cp.root END AS root,i.slot,cp.requested,cp.outstanding,cp.active,cp.finished,
- CASE WHEN $1 IN ('driver','dispatcher') THEN a.id END assignment,
+ CASE WHEN $1 IN ('driver','dispatcher','paramedic') THEN a.id END assignment,
  CASE WHEN $1 IN ('driver','dispatcher') THEN a.issue END issue,
  CASE WHEN $1='dispatcher' THEN a.issue_note END issue_note,
  CASE WHEN $1='dispatcher' AND i.status!='Closed' THEN a.decision->'review' END dispatch_review,
@@ -206,7 +214,7 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
  CASE WHEN $1!='citizen' THEN f.expires_at END expires_at,
  CASE WHEN $1!='citizen' THEN h.name END destination,
  CASE WHEN $1 IN ('paramedic','hospital','dispatcher') THEN t.reference END reference,
- (SELECT json_agg(json_build_object('status',e.status,'time',e.occurred_at,'role',u.role,
+ (SELECT json_agg(json_build_object('id',e.id,'status',e.status,'time',e.occurred_at,'role',u.role,
  'detail',CASE WHEN $1!='citizen' THEN e.detail END) ORDER BY e.id)
  FROM events e LEFT JOIN users u ON u.id=e.actor WHERE e.incident=i.id) timeline
  FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN mission_reports r ON r.incident=i.id LEFT JOIN assignments a ON a.incident=i.id AND a.released_by IS NULL LEFT JOIN vehicles v ON v.code=a.vehicle
@@ -235,9 +243,21 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
   );
   res.json({
     incidents: rows,
+    // Project only events already authorized and redacted for this snapshot.
+    ...(since === undefined
+      ? {}
+      : {
+          missedEvents: rows
+            .flatMap((item) =>
+              (item.timeline || [])
+                .filter((e) => e.id > since)
+                .map((e) => ({ incident: item.id, id: e.id })),
+            )
+            .sort((a, b) => a.id - b.id),
+        }),
     account: user,
     ...(user.role === "admin" ? await directoryData() : {}),
-    ...(await inbox(user)),
+    ...(await inbox(user, query.after)),
     ...(user.role === "dispatcher"
       ? { reviews: await reviewQueue(), ...(await deskReview()) }
       : {}),

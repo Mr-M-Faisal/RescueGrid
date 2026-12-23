@@ -1,8 +1,43 @@
 # Verification
 
+## Release checks
+
+Use the [local installation](../../README.md#run-in-windows-powershell), the forecast environment, working loopback certificate and healthy PostGIS, Redis and OSRM services. Stop development servers first. The browser and render suites create isolated databases and require exclusive access to port 3443. From the repository root use PowerShell 7. Stop on a failed command and inspect the result before continuing.
+
+```powershell
+$env:TEST_ROADS = '1'
+$env:TEST_FORECAST = '1'
+$env:NEXT_TELEMETRY_DISABLED = '1'
+npm.cmd run check &&
+  npm.cmd run test:https &&
+  .venv/Scripts/python.exe -B services/ai/test_demand.py &&
+  npm.cmd run research:models &&
+  npm.cmd run evaluate &&
+  npm.cmd run test:research &&
+  npm.cmd run test:render
+```
+
+For a short marker check replace the last line with `npm.cmd run test:render -- --smoke`. Keep the full 15-minute result separate from smoke results. The [device checklist](#physical-device-checklist) remains necessary for field-device claims.
+
+## Milestone 16 verification
+
+Run `npm.cmd run check` with TEST_ROADS and TEST_FORECAST set to 1, then `npm.cmd run test:https`. Both require the local stack. The browser suite uses a disposable database with a trusted local certificate. It tests a delayed GPS reply, landmark changes, candidate cancellation, confirmed coordinates, a 5.9-second comparison with intervening refreshes, manual dispatch during a simulated impact failure, the retry control, a missed-event cursor, the scripted exercise, Urdu layout and waiting-worker reload. The integration suite checks contact deduplication, case-event isolation, hospital confirmation, revision conflicts and deterministic branches.
+
+### Handover and acknowledgement regression
+
+In the isolated HTTPS exercise, request confirmation before publishing the first hospital inventory. Verify the paramedic sees **Request sent**, the receiving hospital sees one alert and publication clears it. Submit an edited fictional reference from the crew dashboard. Verify the same reference is visible next to hospital receipt controls even with the timeline closed. During the manual fallback, ask the dispatcher to contact the crew and confirm there is still one logical mission. The browser action wrapper distinguishes a successful empty HTTP response from a rejected request.
+
+### Dashboard marker timing
+
+With the production build available and port 3443 free, run `npm.cmd run test:render`. Do not run the HTTPS suite on the same port at the same time. For a three-round rehearsal use `npm.cmd run test:render -- --smoke`. The full test streams 50 fictional units every five seconds for 180 rounds. A temporary database and generated credentials isolate the test.
+
+The API captures epoch milliseconds at Express entry. The harness matches vehicle ID and accepted sample time on the dispatcher map after the marker reaches its target. An animation-frame callback checks that the marker has bounds inside the viewport. Both clocks use the same laptop. The test requires 9,000 observations and P95 at or below two seconds. This includes dashboard fetches and animation but excludes uplink time, display hardware and actual phone network behavior. The original `npm.cmd run load` measures a different interval.
+
+On 23 December 2026 the full run on the Milestone 16 development build delivered 9,000 of 9,000 visible marker samples in 180 rounds. P95 was 731 ms and maximum was 2,008 ms. Equipment was Windows 10 build 19045, Core i7-6600U, 8 GiB RAM, Node 24.21.0 and headless Edge at 1440 × 960. Other development checks ran during portions of the measurement. Render detection is a browser proxy for presentation. It does not measure physical pixels or accessibility on a phone.
+
 ## Milestone 15 research checks
 
-Run `npm.cmd run test:research` with Edge installed. This regenerates the study twice and compares the six deterministic artifacts byte for byte. Offline Edge checks all seven slides in every condition at 1440 and 360 pixels, arrow navigation, print layout switching, overflow, script errors and external requests. Timings vary by run.
+Run `npm.cmd run test:research` with Edge installed. This regenerates the study twice and compares the six deterministic artifacts byte for byte. Offline Edge checks all nine slides in every condition at 1440 and 360 pixels, arrow navigation, print layout switching, overflow, script errors and external requests. Timings vary by run.
 
 With the local stack healthy, run `npm.cmd run check` with TEST_ROADS and TEST_FORECAST set to 1. The suite checks the ordered trace, paired differences, shifted calls, labelled scores and the actual PostGIS view for all 1,000 pairs. Run `npm.cmd run test:https` for the six-role production workflow. Keep physical device validation separate.
 

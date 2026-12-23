@@ -9,8 +9,9 @@ import { Button } from "./ui/button";
 export function usePlan(id, resource, revision) {
   const [result, set] = useState(null);
   // Stop offering a superseded dispatch while its new road comparison loads.
+  const [attempt, retry] = useState(0);
   const fleet = resource
-    ? null
+    ? JSON.stringify(revision?.map((h) => [h.id, h.revision, h.fresh]))
     : JSON.stringify(
         revision.fleet.map((v) => [
           v.code,
@@ -23,25 +24,75 @@ export function usePlan(id, resource, revision) {
     : null;
   useEffect(() => {
     if (!path) return;
-    let active = true;
-    api(path)
-      .then((rows) => {
-        if (active) set({ path, rows, fleet });
-      })
-      .catch(() => {
-        if (active) set({ path, fleet, rows: resource ? [] : { rows: [] } });
-      });
+    const controller = new AbortController();
+    let timer;
+    async function load() {
+      try {
+        const rows = await api(path, undefined, controller.signal);
+        if (!controller.signal.aborted) set({ path, rows, fleet });
+      } catch {
+        if (controller.signal.aborted) return;
+        if (!resource) {
+          // Eligibility has its own endpoint without the coverage computation.
+          try {
+            const rows = await api(
+              path.split("?")[0],
+              undefined,
+              controller.signal,
+            );
+            if (!controller.signal.aborted)
+              set({
+                path,
+                fleet,
+                rows: {
+                  rows,
+                  manual: true,
+                  unavailable:
+                    "Road comparison failed. Manual review required.",
+                },
+              });
+            return;
+          } catch {
+            /* Both reads failed. Keep retry visible. */
+          }
+        }
+        if (!controller.signal.aborted) set({ path, fleet, failed: true });
+      } finally {
+        if (!controller.signal.aborted) timer = window.setTimeout(load, 5000);
+      }
+    }
+    load();
     return () => {
-      active = false;
+      controller.abort();
+      window.clearTimeout(timer);
     };
-  }, [path, revision, fleet]);
-  return path && result?.path === path && result.fleet === fleet
-    ? result.rows
-    : null;
+  }, [path, fleet, attempt, resource]);
+  if (!path || result?.path !== path || result.fleet !== fleet) return null;
+  if (result.failed)
+    return {
+      retry: () => {
+        set(null);
+        retry((n) => n + 1);
+      },
+    };
+  return result.rows;
 }
-export function Travel({ trip }) {
+export function PlanError({ retry }) {
+  const tr = useTranslate();
+  return (
+    <p role="alert">
+      {tr("Road comparison failed.")}{" "}
+      <Button type="button" onClick={retry}>
+        {tr("Retry now")}
+      </Button>
+    </p>
+  );
+}
+export function Travel({ trip, samePin }) {
   const tr = useTranslate();
 
+  if (samePin)
+    return <span>{tr("Same map pin. Verify arrival manually.")}</span>;
   return trip ? (
     <span>
       {Math.ceil(trip.seconds / 60)} {tr("min ·")}{" "}
@@ -96,9 +147,12 @@ export function Choices({ plan, change, busy, preview, shown }) {
   const tr = useTranslate();
 
   const [reason, set] = useState("");
+  if (plan?.retry) return <PlanError retry={plan.retry} />;
   if (!rows) return <p>{tr("Checking road times…")}</p>;
   const manual =
-    rows.filter((r) => !r.blocked.length).length > 1 || !rows[0]?.trip;
+    plan.manual ||
+    rows.filter((r) => !r.blocked.length).length > 1 ||
+    !rows[0]?.trip;
   return (
     <div>
       <h3>{tr("Dispatch options")}</h3>
@@ -110,6 +164,7 @@ export function Choices({ plan, change, busy, preview, shown }) {
       {expired && (
         <p role="alert">{tr("Dispatch plan changed. Review again.")}</p>
       )}
+      {!rows.length && <p role="status">{tr("No eligible unit")}</p>}
       {!!rows.length && <Impact plan={plan} shown={shown} preview={preview} />}
       {manual && (
         <label>
@@ -123,7 +178,7 @@ export function Choices({ plan, change, busy, preview, shown }) {
         </label>
       )}
       {rows.map((v, index) => {
-        const override = index !== 0 || !v.trip;
+        const override = plan.manual || index !== 0 || !v.trip;
         return (
           <div key={v.name} className="candidate">
             <strong>
@@ -145,7 +200,7 @@ export function Choices({ plan, change, busy, preview, shown }) {
             ) : (
               <>
                 <p>
-                  <Travel trip={v.trip} />
+                  <Travel trip={v.trip} samePin={v.samePin} />
                 </p>
                 <Tradeoff choice={plan.impact?.choices[v.name]} />
                 <small>

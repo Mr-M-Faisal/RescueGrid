@@ -2,6 +2,7 @@
 import { useTranslate } from "@/lib/locale";
 import { useEffect, useState } from "react";
 import { Button } from "./ui/button";
+import { Rehearsal } from "./rehearsal";
 import { api } from "../lib/api";
 
 const minutes = (value) =>
@@ -262,6 +263,7 @@ export function Exercises() {
   return (
     <details className="panel lab">
       <summary>{tr("Simulation lab · Replay and analytics")}</summary>
+      <Rehearsal />
       <p>
         {tr(
           "Isolated fictional fleet. Comparing policies never dispatches an operational unit.",

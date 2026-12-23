@@ -16,7 +16,8 @@ export async function api(path, body, signal) {
       ? AbortSignal.any([signal, AbortSignal.timeout(8000)])
       : AbortSignal.timeout(path === "/demand" && body ? 70000 : 8000),
   });
-  if (response.status === 204) return;
+  // The action wrapper reserves undefined for a paused or failed request.
+  if (response.status === 204) return null;
   const result = await response.json();
   if (!response.ok)
     throw Object.assign(Error(result.error), { status: response.status });

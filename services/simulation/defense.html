@@ -136,23 +136,39 @@
         padding: 0.5em 0.12em;
       }
     }
+    @page {
+      size: 1280px 800px;
+      margin: 0;
+    }
     @media print {
       body {
-        background: white;
-        color: black;
+        max-width: none;
+        padding: 0;
         print-color-adjust: exact;
+        font-size: 20px;
       }
       header,
       footer {
         display: none;
       }
-      small,
-      p,
-      strong {
-        color: black;
+      main {
+        padding: 0;
       }
       section {
+        padding: 50px 80px;
         break-after: page;
+      }
+      section:last-child {
+        break-after: auto;
+      }
+      h1 {
+        font-size: 48px;
+      }
+      small::before {
+        content: "✚ RescueGrid  /  ";
+      }
+      .zone {
+        margin: 0.12em 0;
       }
     }
   </style>
@@ -285,6 +301,7 @@
                 ["Timely, points", ci(DC.reached)],
                 ["Unserved, points", ci(DC.unserved)],
                 ["Empty km per run", ci(DC.empty)],
+                ["Relocation km per run", ci(DC.relocation)],
               ],
             ) +
             "<p>" +
@@ -340,6 +357,51 @@
               ],
             ) +
             "<p>These comparisons are exploratory. A small effect in a simulated fleet cannot establish clinical benefit.</p>",
+        ),
+        page(
+          "Separate frozen example",
+          "What happens to the next caller?",
+          "<p>Four crews face the same two calls. C stays at fixed sites. D moves one crew from West station to University post before the first call. This example stays fixed across conditions.</p>" +
+            table(
+              ["Joint rule", "Canal Road · 15 min", "Clock Tower · 17 min"],
+              data.standby.map((row) => [
+                row.policy,
+                ...row.responses.map((c) =>
+                  c.wait == null
+                    ? "Unserved"
+                    : "SIM-" + c.unit + " · " + c.wait + " s",
+                ),
+              ]),
+            ) +
+            "<p>The first response takes the same time. After relocation, the second caller waits 109 seconds longer. Check where coverage falls before approving a move.</p>",
+        ),
+        page(
+          "Model validation",
+          "How was demand forecast?",
+          "<p>Ten fictional zones share eight training weeks, two validation weeks and a held-out week. Each zone keeps its validation winner. This same profile feeds every condition.</p>" +
+            table(
+              ["Model", "Held-out MAE · calls per zone-hour"],
+              ["average", "boost", "selected"].map((k, i) => [
+                [
+                  "Weekday and hour",
+                  "Gradient boosting",
+                  "Zone validation choice",
+                ][i],
+                (
+                  data.model.zones.reduce(
+                    (sum, z) => sum + z.test[k === "selected" ? z.winner : k],
+                    0,
+                  ) / data.model.zones.length
+                ).toFixed(4),
+              ]),
+            ) +
+            "<p>Boosting alone had the lowest overall test error. We kept the validation choices to avoid tuning on the test week.</p><code>" +
+            data.model.version +
+            " · seed " +
+            data.model.seed +
+            " · scikit-learn " +
+            data.model.sklearn +
+            "</code>",
         ),
         page(
           "Reproduction",

@@ -414,12 +414,28 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       const missions = (await dash("driver")).incidents;
       assert.equal(missions.length, 1);
       id = missions[0].id;
+      const eventId = missions[0].timeline.at(-1).id;
       const path = "/incidents/" + id + "/acknowledge";
       await call("citizen", path, {}, 403);
       await call("otherdriver", path, {}, 403);
       const changed = update(2);
       await call("driver", path, { assignment: missions[0].assignment });
       await changed;
+      const events = "/dashboard/driver?sinceEvent=" + eventId;
+      const replay = await call("driver", events);
+      assert.deepEqual(replay.missedEvents, [
+        { incident: id, id: replay.incidents[0].timeline.at(-1).id },
+      ]);
+      assert.deepEqual((await call("otherdriver", events)).missedEvents, []);
+      assert.deepEqual(
+        (
+          await call(
+            "driver",
+            "/dashboard/driver?sinceEvent=" + replay.missedEvents[0].id,
+          )
+        ).missedEvents,
+        [],
+      );
       assert.equal(
         (await dash("citizen")).incidents.find((i) => i.id === id).status,
         "Acknowledged",
@@ -457,9 +473,24 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       const hospital = async () => (await dash("hospital")).hospitals[0];
       const target = { hospital: (await hospital()).id, resource: "icu" };
       const capacity = { beds: 3, icu: 1, ventilators: 2, revision: 0 };
+      const confirm = "/capacity/" + target.hospital + "/request";
+      await call("citizen", confirm, { revision: 0 }, 403);
+      await alternate.query(
+        "UPDATE hospitals SET updated_at=now()-interval '16 minutes' WHERE id=$1",
+        [target.hospital],
+      );
+      for (const role of ["dispatcher", "paramedic"])
+        await call(role, confirm, { revision: 0 }, 204);
+      const confirmations = async () =>
+        (await dash("hospital")).notifications.filter(
+          (n) => n.kind === "Confirm hospital capacity",
+        );
+      assert.equal((await confirmations()).length, 1);
       await call("citizen", "/capacity", capacity, 403);
       await call("hospital", "/capacity", capacity);
       await call("hospital", "/capacity", capacity, 409);
+      assert.equal((await confirmations()).length, 0);
+      await call("dispatcher", confirm, { revision: 1 }, 409);
       await move("paramedic", "refer", target);
       const request = async () => ({
         referral: (await dash("hospital")).incidents[0].referral,
@@ -695,6 +726,31 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
     { skip: !process.env.TEST_ROADS },
     async () => {
       const before = (await dash("dispatcher")).incidents.length;
+      const drillPath = "/exercises/rehearsal?seed=42";
+      await call("driver", drillPath, null, 403);
+      await call("dispatcher", "/exercises/rehearsal?seed=-1", null, 400);
+      const drill = await call("dispatcher", drillPath);
+      assert.deepEqual(await call("admin", drillPath), drill);
+      assert.equal(drill.branches.length, 2);
+      for (const b of drill.branches) {
+        assert.ok(b.first > 0 && b.second > 0);
+        assert.deepEqual(b.frames[2].firstPoint, b.frames[3].firstPoint);
+        assert.equal(b.frames[3].stale, true);
+        assert.equal(b.frames[4].online, true);
+        assert.equal(b.frames[5].beds, 0);
+        assert.equal(
+          b.frames.find((f) => f.event === "Bed reconfirmed").beds,
+          1,
+        );
+        assert.equal(b.frames.at(-1).transportProgress, 100);
+      }
+      assert.deepEqual(
+        drill.standby.map((r) => r.responses.map((c) => c.wait)),
+        [
+          [266, 223],
+          [266, 332],
+        ],
+      );
       const config = {
         seed: 42,
         count: 500,
@@ -832,8 +888,11 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
         await call("dispatcher", "/incidents/" + id + "/verify", { needs });
         return id;
       };
+      await call("extra", "/shift/move", { point: [73.13, 31.43] });
       const restricted = await report(["monitor", "advanced"]);
       const filtered = await call("dispatcher", "/plans/" + restricted);
+      assert.equal(filtered.find((r) => r.name === "RG-30").samePin, true);
+      await call("extra", "/shift/move", { point: [73.079, 31.418] });
       assert.ok(
         filtered
           .find((v) => v.name === "RG-30")
@@ -1072,10 +1131,49 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
         );
       await dispatch("RG-61");
       const first = (await current()).assignment;
+      const contact = "/crew/" + id + "/contact";
+      await call("RG-62", contact, { assignment: first }, 403);
+      for (let i = 0; i < 2; i++)
+        await call("RG-61", contact, { assignment: first }, 204);
+      assert.equal(
+        (await dash("dispatcher")).notifications.filter(
+          (n) =>
+            n.incident === id && n.kind === "Crew requests dispatcher contact",
+        ).length,
+        1,
+      );
       const item = (
         await call("RG-61", "/dashboard/driver")
       ).notifications.find((n) => n.incident === id);
       assert.equal(item.kind, "New mission");
+      const replayPath = "/dashboard/driver?after=" + (item.id - 1);
+      for (let i = 0; i < 2; i++) {
+        const snapshot = await call("RG-61", replayPath);
+        assert.equal(
+          snapshot.recovered.filter((n) => n.id === item.id).length,
+          1,
+        );
+        assert.equal(snapshot.incidents.filter((m) => m.id === id).length, 1);
+      }
+      assert.ok(
+        !(await call("RG-62", replayPath)).recovered.some(
+          (n) => n.id === item.id,
+        ),
+      );
+      assert.equal(
+        (await call("RG-61", "/dashboard/driver?after=" + item.id)).recovered
+          .length,
+        0,
+      );
+      assert.equal(
+        (
+          await alternate.query(
+            "SELECT decision->'review'->>'source' AS mode FROM assignments WHERE id=$1",
+            [first],
+          )
+        ).rows[0].mode,
+        "Manual dispatch",
+      );
       const read = "/notifications/" + item.id + "/read";
       await call("RG-62", read, {}, 404);
       for (let i = 0; i < 2; i++) await call("RG-61", read, {}, 204);

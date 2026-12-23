@@ -1,9 +1,28 @@
 # Twenty-week delivery plan
 
+## Delivery record
+
+All 16 planned software milestones are implemented and verified on the local test setup. This table links the milestones to repeatable release checks. Phone installation, OS lock behavior and radio recovery require physical devices and remain separate from the browser results.
+
+| Milestones | Delivered capability | Verification |
+|---|---|---|
+| 1–2 | One PWA, sign-in, reporting, maps and dispatcher queue | Six role routes, guest identity, authorization and simultaneous reservation tests |
+| 3–4 | Tracking, hospital handover, vehicle eligibility and local routing | GPS ordering, shift recovery, OSRM, referral holds, receipt and readiness |
+| 5–6 | Multiple crews, reversible duplicate links and demand forecasts | Independent casualty missions, 1,000 labelled pairs, temporal isolation and model reproduction |
+| 7–8 | Joint dispatch, constrained relocation, analytics and exports | Frozen four-policy study, disruption branches, PDF and Excel content |
+| 9–10 | English and Urdu PWA, recovery and repeatable evaluation | RTL layout, cache isolation, offline retry and 320 original policy runs |
+| 11–12 | Shared HTTPS, recovery, clarification and service confirmation | Disconnect, reassignment, corrected pin, review-only reports and expired referrals |
+| 13–14 | Account lifecycle, organizations and next-call impact | Suspension, hospital boundaries, scoped vehicles, coverage map and stale confirmation |
+| 15–16 | Extended evaluation, presentation, fallback and final rehearsal | 500 policy runs, nine-page briefing, delayed reads, two-call replay and marker timing |
+
+See [release checks](docs/testing/README.md#release-checks) and the [evidence log](PROJECT_STATUS.md). The original schedule below records the order of delivery.
+
+## Original schedule
+
 | Weeks | Milestone and exit evidence |
 |---|---|
 | 1–2 | Freeze scope, roles and research protocol. Review literature and confirm Faisalabad zone boundaries. |
-| 3–4 | M01 citizen reports, M02 queue, PWA, sessions, migrations and fleet registration. Guest tracking and map pins delivered in Milestone 2. Fleet registration and physical device validation remain. |
+| 3–4 | M01 citizen reports, M02 queue, PWA, sessions, migrations and fleet registration. Guest tracking and map pins delivered in Milestone 2. Fleet registration was delivered later. Physical device validation remains open. |
 | 5–6 | M03 manual allocation and simulated shifts delivered. Milestone 3 implemented M04 capacity and referrals plus M05 foreground tracking and handover. Demonstrate full closure across devices at 40%. |
 | 7–8 | Milestone 4 delivered local M06 routing, capability checks, decision records and destination ranking. Validate on physical devices. |
 | 9–11 | Milestone 5 delivered M09 reversible duplicate review, M10 multi-unit exercises and saved A/B replay. Validate duplicate precision and recall on labelled cases. |
@@ -15,6 +34,8 @@
 Prioritize reproducible dispatch experiments over optional media or hosting. Fire, flood and industrial reports are review-only.
 
 ## Presentation follow-up
+
+Milestone 16 covers delayed plan recovery, location confirmation, two-call comparison, integrated exercises, reconnect and capacity coordination, browser acceptance and a reproducible presentation package. See the [rehearsal](docs/demo.md#two-call-rehearsal) and [evidence](PROJECT_STATUS.md).
 
 Milestone 15 delivers the matched overlap analysis, geographic demand shift, coverage-aware policy replay, labelled duplicate evaluation, ordered replay checks, decision timing and [offline presentation package](docs/demo.md#offline-research-briefing). Next validate larger fleets, geographic safeguards and real-device behavior.
 

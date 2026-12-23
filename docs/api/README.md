@@ -2,6 +2,19 @@
 
 Use JSON and send Authorization with Bearer and the sign-in token. Tokens live in sessionStorage per tab. Development uses http://127.0.0.1:4000 with the browser origin http://127.0.0.1:3000. In HTTPS mode prefix REST paths with /api on the same origin. Socket.IO uses /socket.io on that origin.
 
+## Milestone 16 additions
+
+| Endpoint | Scope and behavior |
+|---|---|
+| GET /dashboard/:role?sinceEvent=N&after=M | Optional nonnegative cursors. missedEvents includes event and incident IDs after N from the authorized snapshot. Dispatcher, driver and hospital staff receive up to 50 unread alerts after M in recovered, with moreRecovered for overflow. Read alerts to reveal older entries. |
+| GET /plans/:id | Dispatcher eligibility fallback without impact=1. samePin identifies matching points. Manual assignment requires a reason and repeats eligibility checks within the transaction. |
+| POST /crew/:id/contact | Driver or paramedic supplies the active assignment ID in assignment. One contact alert per crew member and assignment. Returns 204. |
+| POST /capacity/:id/request | Dispatcher or paramedic supplies stale inventory revision. Returns 204 for that revision or 409 if changed or fresh. Publishing resolves the request. |
+| GET /exercises/rehearsal?seed=42 | Dispatcher or admin. Integer from 0 through 2147483647. Two matched branches with timed positions, route geometry, stale flags, beds, trip progress and separate C/D comparison. Missing roads return 503. |
+| POST /shift/:action | Includes receivedAt in epoch milliseconds for timing. |
+
+## Existing interfaces
+
 | Method and path | Request and response |
 |---|---|
 | GET /health | Process identity and simulation flag |
