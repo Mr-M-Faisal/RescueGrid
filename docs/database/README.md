@@ -135,3 +135,18 @@ erDiagram
 ```
 
 Zone assignment uses nearest-site PostGIS geography distance. Reports omit precise positions, user identities, witness links, tracking secrets, free-text reasons and handover references. Download bytes are generated in memory and do not enter database storage. Saved historical values persist independently of later status changes.
+
+### Migration 009
+
+The partial unique index active_incident complements active_vehicle. A pre-scene release timestamps the old assignment, records the dispatcher and reason, and moves the incident back to Verified in the same transaction. Driver issue, note and timestamp stay with the assignment. The dashboard excludes dispatcher-released rows while analytics retains actual busy intervals. Ordinary completion keeps the crew's completed history.
+
+The notifications table is the local inbox and delivery queue. A unique recipient and source pair prevents duplicate notices. Event writes and their inbox rows commit together. Periodic checks create separate time-based alerts. A worker claims due unread rows, advances retry_at and emits only IDs after the query commits. The recipient can reread the inbox after a restart even if no socket received the first notification.
+
+```mermaid
+erDiagram
+  INCIDENTS ||--o{ ASSIGNMENTS : history
+  VEHICLES ||--o{ ASSIGNMENTS : serves
+  USERS ||--o{ NOTIFICATIONS : receives
+  INCIDENTS o|--o{ NOTIFICATIONS : concerns
+  VEHICLES o|--o{ NOTIFICATIONS : concerns
+```

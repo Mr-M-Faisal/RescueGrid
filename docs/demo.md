@@ -13,7 +13,7 @@ Use fictional details only. Begin by identifying the app as an academic simulati
 | Time | Demonstration | Evidence to point out |
 |---|---|---|
 | 0–1 min | Open a citizen form. Type a fictional landmark and switch between English and Urdu. | Layout direction changes and the draft remains. |
-| 1–2 min | Publish hospital availability and start a simulated driver shift. Submit an injury report at Clock Tower. | A case number appears after confirmation. The dispatcher receives a queue update. |
+| 1–2 min | Publish hospital availability, start a simulated driver shift at Clock Tower and submit a road collision at Canal Road. Add a nearby witness pin with the same category and review the match. | A case number appears after confirmation. The dispatcher receives an inbox alert. Distinct origins and destinations allow road estimates. |
 | 2–3 min | Verify one casualty, review available units, refresh the driver position if stale and confirm a dispatch. | Road time, eligibility and override rationale are visible. A human confirms assignment. |
 | 3–4 min | Acknowledge, depart and arrive as the driver. Request a referral as the paramedic. Accept as the hospital. | A reservation protects the last available bed. |
 | 4–5 min | Start transport, arrive at hospital, submit handover, confirm receipt and mark the crew ready. | Follow the timeline to closure and check release. End the demonstration shift. |
@@ -24,5 +24,7 @@ Use fictional details only. Begin by identifying the app as an academic simulati
 If a report response is lost, retry in the original form. If routing is unavailable, show the unavailable state and continue with the offline comparison. If a physical device is unavailable, label any browser viewport demonstration as emulation. Sign out of each tab at the end.
 
 ## Repeatable evidence
+
+For a recovery rehearsal, start two eligible fictional crews. Have the first decline before acknowledgement or report a breakdown en route. The dispatcher opens the alert, confirms release with a reason and assigns the other crew. Verify that the former driver loses access to the mission and the replacement can acknowledge it. A breakdown also ends the first shift. Leave one assignment unacknowledged for a minute to demonstrate escalation. Dismissing an alert never releases a unit.
 
 The [verification guide](testing/README.md) includes the full browser suite, the Urdu checks and load test. The [final report](research/final-report.md) explains interpretation. Generated data stay in the ignored workspace. Run the evaluation again to replace its five generated files.

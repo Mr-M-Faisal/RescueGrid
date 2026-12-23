@@ -154,6 +154,32 @@ export async function destinations(db, id, resource) {
     "hospital",
   );
 }
+// Resolve a witness privately. Never return the root, units or route to a reporter.
+export async function publicEta(item) {
+  if (
+    ![
+      "Assigned",
+      "Acknowledged",
+      "En route",
+      "Transporting",
+      "Response in progress",
+    ].includes(item.status)
+  )
+    return;
+  const { rows } = await pool.query(
+    `SELECT m.id,m.status FROM case_progress cp JOIN incidents m ON coalesce(m.parent_id,m.id)=cp.root
+ WHERE cp.id=$1 AND m.status IN ('Assigned','Acknowledged','En route','Transporting')`,
+    [item.id],
+  );
+  const scene = rows.filter((m) => m.status !== "Transporting");
+  const candidates = scene.length ? scene : rows;
+  if (!candidates.length) return;
+  const trips = await Promise.all(candidates.map((m) => arrival(m.id)));
+  const seconds = trips.filter(Boolean).map((t) => t.seconds);
+  item.eta = seconds.length ? Math.min(...seconds) : null;
+  if (item.status === "Response in progress")
+    item.etaTarget = scene.length ? "Scene" : "Hospital";
+}
 export async function arrival(id) {
   const {
     rows: [p],
@@ -163,7 +189,7 @@ export async function arrival(id) {
  ST_Y((CASE WHEN i.status='Transporting' THEN h.location ELSE r.location END)::geometry) lat
  FROM incidents i JOIN mission_reports r ON r.incident=i.id JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle
  LEFT JOIN referrals f ON f.incident=i.id AND f.status='Transporting' LEFT JOIN hospitals h ON h.id=f.hospital
- WHERE i.id=$1 AND a.released_at IS NULL AND v.located_at>now()-interval '30 seconds'`,
+ WHERE i.id=$1 AND a.released_at IS NULL AND a.issue IS NULL AND v.located_at>now()-interval '30 seconds'`,
     [id],
   );
   return p ? route([p.x, p.y], [p.lng, p.lat]) : null;

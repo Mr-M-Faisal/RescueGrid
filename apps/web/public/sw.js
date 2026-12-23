@@ -1,4 +1,7 @@
-const version = "rg-public-3";
+const version = "rg-public-4";
+self.addEventListener("message", (event) => {
+  if (event.data === "activate") event.waitUntil(self.skipWaiting());
+});
 const offline = "/offline.html";
 const assets = [offline, "/icon-192.png", "/icon-512.png"];
 self.addEventListener("install", (event) =>

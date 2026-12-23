@@ -1,6 +1,26 @@
-# RescueGrid milestone report · 22 December 2026
+# RescueGrid milestone report · 23 December 2026
 
 ## Current milestone
+
+### Milestone 11 · Critical fixes and reliability
+
+The production PWA, API and sockets now share a [private HTTPS origin](docs/deployment/README.md#shared-https-demonstration). Guest tracking waits for each response and preserves retry identity after an uncertain submission. Linked reports use the active response estimate across crews. Drivers can decline before acknowledgement or report a pre-scene breakdown. Dispatchers retain control of release and reassignment. Migration 009 retains the assignment history and adds persistent local alerts. Driver actions require the current assignment ID.
+
+### Results and verification
+
+- Docker Desktop was stopped at resumption. Starting it restored PostGIS, Redis and the local router. The initial HTTPS workflow exposed duplicate override controls after switching casualty missions. Distinct React keys fixed the issue and the test checks for exactly one control. A later intercepted POST failed certificate verification in the Node client. The browser test processes now trust the loopback certificate locally without changing system trust.
+- Edge exercised a lost response followed by throttling, 3.5-second tracking responses, tracking link changes, crew release and reassignment, hospital handover, no transport, role denial, forecasting and report exports over HTTPS.
+- With routing and forecasting enabled, `npm.cmd run check` passed lint, tests and the production build. After the test certificate change, lint and all 22 tests passed again with zero skips. `npm.cmd run test:https` passed including Urdu navigation across all six roles, offline recovery and public cache checks. During a 60-second emulated phone disconnect the desk received a stale-position alert. A fresh position restored availability and both sessions signed out after duty ended.
+- The production dependency audit reported zero known vulnerabilities. The Git index scan covered 105 files, including checks against local secret values and key material. Environment files, TLS material, previews and the virtual environment stayed ignored.
+- Physical installation, OS permissions, screen locking and cross-device LAN behavior remain unverified. Next follow the [phone and laptop checklist](docs/testing/README.md#physical-device-checklist) on trusted hardware before the live presentation.
+
+## Milestone 10
+
+### Pre-presentation review of 80f77d9
+
+The finalized PWA proposal still requires a shared HTTPS release and physical phone/laptop acceptance. A local Edge check with intercepted guest requests reproduced two issues. A lost response followed by HTTP 429 caused the next submission to use a new request identifier. With 3.5-second replies, tracking remained on the loading message after four responses. Local OSRM returned no usable estimate for Clock Tower to itself and 687 seconds from Clock Tower to Canal Road. Rehearse the proposed Canal Road collision with distinct vehicle and scene locations.
+
+The first full check failed during the disposable API restart and subsequent calls were refused. An isolated rerun with both feature flags passed lint, all 21 tests and the production build. The intermittent cause is unconfirmed. Next preserve retry identity, serialize guest polling, check linked-report ETA and rehearse the two-device workflow before claiming acceptance. No application fixes were made in this review.
 
 Milestone 10 builds on 4763e14. It includes the evaluation command, frozen synthetic fixture, [final report](docs/research/final-report.md), [demo guide](docs/demo.md) and regression test. Generated outputs and environment files stay local.
 

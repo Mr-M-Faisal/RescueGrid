@@ -247,7 +247,11 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
   const step = driverSteps[i.status];
   const h = hospitals?.find((row) => row.id === hospital);
   function run(action, data = {}) {
-    act("/missions/" + i.id + "/" + action, { referral: i.referral, ...data });
+    act("/missions/" + i.id + "/" + action, {
+      referral: i.referral,
+      assignment: i.assignment,
+      ...data,
+    });
   }
   return (
     <div className="actions">
@@ -266,7 +270,7 @@ export function Mission({ role, item: i, act, busy, hospitals }) {
           {tr("Handover")} {i.reference}
         </p>
       )}
-      {role === "driver" && step && (
+      {role === "driver" && !i.issue && step && (
         <Button disabled={busy} onClick={() => run(step[0])}>
           {tr(step[1])}
         </Button>

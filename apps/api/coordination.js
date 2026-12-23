@@ -1,3 +1,4 @@
+import { notify } from "./recovery.js";
 import { directory, destinations } from "./allocation.js";
 import { summary } from "./routing.js";
 import { z } from "zod";
@@ -80,12 +81,16 @@ export function coordinate(app, { io, fail, change }) {
       const {
         rows: [caseRow],
       } = await db.query(
-        `SELECT i.status,v.driver,v.paramedic FROM incidents i JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle WHERE i.id=$1 AND a.released_at IS NULL FOR UPDATE OF i`,
+        `SELECT i.status,v.driver,v.paramedic,a.issue,a.id AS assignment FROM incidents i JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle WHERE i.id=$1 AND a.released_at IS NULL FOR UPDATE OF i`,
         [id],
       );
       if (!caseRow || (role !== "hospital" && caseRow[role] !== user.id))
         fail(403, "Not assigned to this case");
-      if (caseRow.status !== from)
+      if (
+        caseRow.issue ||
+        caseRow.status !== from ||
+        (role === "driver" && body?.assignment !== caseRow.assignment)
+      )
         fail(409, "Mission changed. Review the current stage.");
       let detail = null;
       if (action === "refer") {
@@ -161,6 +166,8 @@ export function coordinate(app, { io, fail, change }) {
             `UPDATE referrals SET status=$1,decision_by=$2,decision_at=now(),reason=$3,expires_at=CASE WHEN $1='Accepted' THEN now()+interval '10 minutes' END WHERE id=$4`,
             [accepted ? "Accepted" : "Declined", user.id, note, ref.id],
           );
+          if (!accepted)
+            await notify(db, "Referral declined", "decline:" + ref.id, id);
           detail = accepted ? "Reserved " + ref.resource : "Declined: " + note;
         } else if (action === "transport") {
           await db.query(
@@ -220,7 +227,7 @@ async function expire(id) {
     const {
       rows: [audiences],
     } = await db.query(
-      `SELECT v.driver,r.citizen,ARRAY(SELECT w.citizen FROM incidents x JOIN reports w ON w.incident=x.id WHERE x.merged_into=coalesce(i.parent_id,i.id) AND w.citizen IS NOT NULL) linked FROM incidents i JOIN mission_reports r ON r.incident=i.id JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle WHERE i.id=$1 FOR UPDATE OF i`,
+      `SELECT v.driver,r.citizen,ARRAY(SELECT w.citizen FROM incidents x JOIN reports w ON w.incident=x.id WHERE x.merged_into=coalesce(i.parent_id,i.id) AND w.citizen IS NOT NULL) linked FROM incidents i JOIN mission_reports r ON r.incident=i.id JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle WHERE i.id=$1 AND a.released_at IS NULL FOR UPDATE OF i`,
       [id],
     );
     const {
@@ -246,6 +253,7 @@ async function expire(id) {
       "INSERT INTO events(incident,status,detail) VALUES($1,'At scene','Referral expired')",
       [id],
     );
+    await notify(db, "Referral expired", "expiry:" + ref.id, id);
     return audiences;
   });
 }

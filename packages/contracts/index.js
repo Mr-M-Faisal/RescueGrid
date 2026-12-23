@@ -45,3 +45,5 @@ export const reportStatuses = [
   "Response in progress",
 ];
 export const reportConditions = ["Baseline", "Surge", "Closure", "Outage"];
+
+export const escalationSeconds = 60;

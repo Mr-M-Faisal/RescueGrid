@@ -1,6 +1,6 @@
 # Local interface
 
-Base http://127.0.0.1:4000. Use JSON and send Authorization with Bearer and the sign-in token. Tokens live in sessionStorage per tab. Only the web origin http://127.0.0.1:3000 receives browser access.
+Use JSON and send Authorization with Bearer and the sign-in token. Tokens live in sessionStorage per tab. Development uses http://127.0.0.1:4000 with the browser origin http://127.0.0.1:3000. In HTTPS mode prefix REST paths with /api on the same origin. Socket.IO uses /socket.io on that origin.
 
 | Method and path | Request and response |
 |---|---|
@@ -10,15 +10,23 @@ Base http://127.0.0.1:4000. Use JSON and send Authorization with Bearer and the 
 | POST /logout | Invalidate this token and disconnect its sockets, 204 |
 | GET /dashboard/:role | Authorized incidents and role-scoped fleet including duty and availability |
 | POST /guest/reports | Public report payload plus a random 32-byte key encoded as 64 lowercase hex digits. Repeat both key and UUID on retry. Limit 20 attempts per IP per minute. |
-| POST /guest/track | Public JSON body containing key. Returns id and status only for 24 hours. The browser reads the URL fragment locally and polls every three seconds. |
+| POST /guest/track | Public JSON body containing key. Returns the original receipt id, public status and optional eta in seconds and etaTarget for 24 hours. The next poll starts three seconds after the last attempt finishes. |
 | POST /shift/start or /shift/move | Driver sends a simulated point as [longitude, latitude]. Changes trigger fleet refresh. |
 | POST /shift/end | Driver sends an empty object. Busy units receive 409. |
 | POST /incidents/:id/verify | Dispatcher confirms a reported case with an empty object. Only verified cases can be assigned. |
 | POST /reports | Citizen sends requestId UUID, category, landmark, point and integer casualties 1–99. Reuse the UUID for retries. Returns id and status. |
-| POST /incidents/:id/assign | Dispatcher supplies vehicle code, e.g. RG-01 |
-| POST /incidents/:id/acknowledge | Assigned driver sends empty object |
+| POST /incidents/:id/assign | Dispatcher supplies vehicle code, optional override reason and the dashboard's replaces value after a release. A stale replacement receives 409. |
+| POST /incidents/:id/acknowledge | Assigned driver sends the active assignment ID in assignment. A released assignment cannot be acknowledged. |
+| POST /assignments/:id/decline | Assigned driver declines before acknowledgement. |
+| POST /assignments/:id/breakdown | Driver reports a breakdown before reaching the scene. |
+| POST /assignments/:id/release | Dispatcher releases a pre-scene assignment and reopens the same verified mission. A breakdown ends the shift and clears the current position. |
+| POST /notifications/:id/read | Recipient marks one notification read. Repeat returns 204. Foreign or missing IDs return 404. |
 
-See packages/contracts for accepted values. Errors include 400 invalid body, 401 expired login, 403 denied role, 409 conflict, 429 sign-in threshold and 503 service failure. Socket.IO uses auth.token on the same API port. A refresh signal after commit prompts a new authorized dashboard read. Reconnect fetches a full snapshot. Durable push retries and incremental replay remain planned.
+All three recovery actions require a reason of 4–160 trimmed characters. Repeating the same action, assignment and reason by the same actor is idempotent. Driver actions on /missions/:id/:action must include the active assignment ID in assignment. Recovery is available only before the scene event. No transport or handover is silently reversed.
+
+Socket.IO uses auth.token. A refresh after commit or an inbox signal with recipient-specific IDs prompts an authorized snapshot read. Driver and dispatcher dashboards include the newest 50 unread notifications. The server checks every three seconds for positions stale by 30 seconds, unacknowledged assignments after 60 seconds and verified missions waiting 60 seconds. Unread notices are retried every 15 seconds in batches of up to 500. A notification records an event at a point in time. Check the current mission before acting. There is no external push service.
+
+Guest retries keep the original request and secret in memory through a timeout, lost response or 429. Clearing the page discards the pending request. Only the private key fragment is submitted in the tracking request body. A changed fragment immediately clears the previous display. For a linked witness or multi-crew case, the server resolves the root privately and returns the shortest available fresh scene ETA among approaching crews. If no crew is approaching and transport is underway, the estimate targets the hospital. An interrupted crew or unavailable route cannot supply an estimate.
 
 ## Hospital and crew operations
 

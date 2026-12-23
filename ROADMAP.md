@@ -13,3 +13,7 @@
 | 19–20 | Milestone 10 locally reproduces the four conditions, checks the published effects, and supplies an offline comparison, final report and guided demonstration. Physical device testing and audience review remain. |
 
 Prioritize reproducible dispatch experiments over optional media or hosting. Fire, flood and industrial cases will be review-only outside exercises.
+
+## Presentation follow-up
+
+Milestone 11 covers shared HTTPS, reliable guest polling and retry identity, crew refusal and breakdown, dispatcher-controlled reassignment, persistent inbox alerts and linked-case estimates. The acceptance procedure separates automated browser emulation from [physical device checks](docs/testing/README.md#physical-device-checklist).

@@ -1,13 +1,14 @@
 import "dotenv/config";
+import { args, base } from "./browser-origin.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 const browser = await chromium.launch({
   channel: "msedge",
   headless: true,
-  args: ["--enable-unsafe-swiftshader"],
+  args,
 });
-const base = "http://127.0.0.1:3000";
+
 const dir = ".local/previews/";
 fs.mkdirSync(dir, { recursive: true });
 try {
@@ -339,6 +340,7 @@ try {
           .getByLabel("Override or manual reason")
           .fill("Retain central coverage");
         await dispatcher.getByText("Show route").last().click();
+        assert.equal(await dispatcher.getByText("Override RG-01").count(), 1);
         await dispatcher.locator(".control").scrollIntoViewIfNeeded();
         await dispatcher.screenshot({
           path: dir + "allocation.png",
@@ -393,6 +395,30 @@ try {
         await med2.close();
         await dispatcher.getByText(/2 requested .*1 closed/).waitFor();
         console.log("Reviewed, reversed, merged and released second crew");
+      }
+      if (guest && process.env.TEST_HTTPS) {
+        await row(driver).getByText("Unable to respond").click();
+        await row(driver)
+          .getByLabel("Reason for recovery")
+          .fill("Practice refusal");
+        await row(driver).getByText("Decline mission").click();
+        await dispatcher
+          .getByText(/Practice refusal/)
+          .first()
+          .waitFor();
+        await dispatcher.getByText("Release for reassignment").click();
+        await dispatcher
+          .getByLabel("Reason for recovery")
+          .fill("Retry after confirmation");
+        await dispatcher.getByText("Confirm release RG-01").click();
+        await row(driver).waitFor({ state: "detached" });
+        await driver.getByText("Update position").click();
+        await dispatcher.getByText("Assign RG-01", { exact: true }).click();
+        await driver.locator(".dispatchInbox summary").click();
+        await driver.getByText("Mark read").first().click();
+        console.log(
+          "Decline, dispatcher release, reassignment and local inbox passed",
+        );
       }
       await row(driver).getByText("Acknowledge mission").click();
       await (guest ? reporter : row(reporter).locator(".eyebrow"))

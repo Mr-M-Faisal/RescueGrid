@@ -1,9 +1,16 @@
+import { recovery, inbox, notify } from "./recovery.js";
 import { analytics } from "./analytics.js";
 import { standby } from "./standby.js";
 import { demand } from "./demand.js";
 import { exercises } from "./exercises.js";
 import { reviews, reviewQueue, split } from "./cases.js";
-import { allocation, arrival, assign, requirements } from "./allocation.js";
+import {
+  allocation,
+  arrival,
+  publicEta,
+  assign,
+  requirements,
+} from "./allocation.js";
 import { coordinate, overview } from "./coordination.js";
 import express from "express";
 import { createServer } from "node:http";
@@ -15,9 +22,15 @@ import pino from "pino";
 import { pool, transaction, hash, random, sessionKey } from "./db.js";
 import { publicRoutes, submit, fleet, shifts } from "./operations.js";
 const log = pino(),
-  app = express(),
-  server = createServer(app);
-const origin = "http://127.0.0.1:3000";
+  app = express();
+const { server, origin, host, port } = process.argv.includes("--secure")
+  ? await (await import("./secure.js")).secureServer(app)
+  : {
+      server: createServer(app),
+      origin: "http://127.0.0.1:3000",
+      host: "127.0.0.1",
+      port: Number(process.env.API_PORT || 4000),
+    };
 const io = new Server(server, {
   cors: { origin },
   allowRequest: (req, done) =>
@@ -129,6 +142,7 @@ app.use(async (req, res, next) => {
   req.user = await authenticate(req.token);
   next();
 });
+recovery(app, { io, fail });
 analytics(app, { io, fail });
 standby(app, { io, fail });
 demand(app, { io, fail });
@@ -149,6 +163,10 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
   const { rows } = await pool.query(
     `SELECT i.id,CASE WHEN $1='citizen' THEN cp.public_status ELSE i.status END status,
  CASE WHEN $1!='citizen' THEN cp.root END AS root,i.slot,cp.requested,cp.outstanding,cp.active,cp.finished,
+ CASE WHEN $1 IN ('driver','dispatcher') THEN a.id END assignment,
+ CASE WHEN $1 IN ('driver','dispatcher') THEN a.issue END issue,
+ CASE WHEN $1='dispatcher' THEN a.issue_note END issue_note,
+ CASE WHEN $1='dispatcher' THEN (SELECT max(id) FROM assignments WHERE incident=i.id AND released_by IS NOT NULL) END replaces,
  i.needs,i.created_at,r.category,
  CASE WHEN $1!='hospital' THEN r.landmark END landmark,r.casualties,a.vehicle,
  CASE WHEN $1!='hospital' THEN ST_X(r.location::geometry) END lng,
@@ -163,7 +181,7 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
  (SELECT json_agg(json_build_object('status',e.status,'time',e.occurred_at,'role',u.role,
  'detail',CASE WHEN $1!='citizen' THEN e.detail END) ORDER BY e.id)
  FROM events e LEFT JOIN users u ON u.id=e.actor WHERE e.incident=i.id) timeline
- FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN mission_reports r ON r.incident=i.id LEFT JOIN assignments a ON a.incident=i.id LEFT JOIN vehicles v ON v.code=a.vehicle
+ FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN mission_reports r ON r.incident=i.id LEFT JOIN assignments a ON a.incident=i.id AND a.released_by IS NULL LEFT JOIN vehicles v ON v.code=a.vehicle
  LEFT JOIN LATERAL (SELECT * FROM referrals WHERE incident=i.id ORDER BY id DESC LIMIT 1) f ON true
  LEFT JOIN hospitals h ON h.id=f.hospital LEFT JOIN handovers t ON t.referral=f.id
  WHERE ($1='dispatcher' AND i.merged_into IS NULL) OR ($1='citizen' AND i.parent_id IS NULL AND r.citizen=$2) OR ($1='driver' AND v.driver=$2)
@@ -173,6 +191,7 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
   );
   await Promise.all(
     rows.map(async (item) => {
+      if (user.role === "citizen") return publicEta(item);
       if (
         ["Assigned", "Acknowledged", "En route", "Transporting"].includes(
           item.status,
@@ -186,6 +205,7 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
   );
   res.json({
     incidents: rows,
+    ...(await inbox(user)),
     ...(user.role === "dispatcher" ? { reviews: await reviewQueue() } : {}),
     fleet: await fleet(user),
     ...(await overview(user)),
@@ -197,7 +217,7 @@ async function change(res, user, fn) {
     const {
       rows: [row],
     } = await db.query(
-      `SELECT i.id,CASE WHEN i.merged_into IS NULL THEN i.status ELSE cp.public_status END status,r.citizen,v.driver,cp.root FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN mission_reports r ON i.id=r.incident LEFT JOIN assignments a ON a.incident=i.id LEFT JOIN vehicles v ON a.vehicle=v.code WHERE i.id=$1`,
+      `SELECT i.id,CASE WHEN i.merged_into IS NULL THEN i.status ELSE cp.public_status END status,r.citizen,v.driver,cp.root FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN mission_reports r ON i.id=r.incident LEFT JOIN assignments a ON a.incident=i.id AND a.released_by IS NULL LEFT JOIN vehicles v ON a.vehicle=v.code WHERE i.id=$1`,
       [id],
     );
     if (!existing)
@@ -205,6 +225,24 @@ async function change(res, user, fn) {
         "INSERT INTO events(incident,actor,status,detail) VALUES ($1,$2,$3,$4)",
         [id, user.id, row.status, detail],
       );
+    if (!existing && row.status === "Reported")
+      await notify(db, "New incident", "report:" + id, id);
+    if (!existing && row.status === "Assigned") {
+      const {
+        rows: [active],
+      } = await db.query(
+        "SELECT id,vehicle FROM assignments WHERE incident=$1 AND released_at IS NULL",
+        [id],
+      );
+      await notify(
+        db,
+        "New mission",
+        "mission:" + active.id,
+        id,
+        active.vehicle,
+        row.driver,
+      );
+    }
     return row;
   });
   const { id, status, citizen, driver, root } = result;
@@ -263,11 +301,28 @@ app.post("/incidents/:id/:action", async ({ user, body, params }, res) => {
       );
       detail = await split(db, id, user, body?.casualties, fail);
     } else if (action === "assign") {
+      const {
+        rows: [last],
+      } = await db.query(
+        "SELECT max(id) previous FROM assignments WHERE incident=$1 AND released_by IS NOT NULL",
+        [id],
+      );
+      if ((body?.replaces ?? null) !== last.previous)
+        fail(409, "Assignment changed");
       detail = await assign(db, id, user, body, fail);
     } else if (action === "acknowledge") {
       const a = await db.query(
-        "UPDATE assignments a SET acknowledged_at=now() FROM vehicles v WHERE a.incident=$1 AND a.vehicle=v.code AND v.driver=$2 AND a.released_at IS NULL",
-        [id, user.id],
+        "UPDATE assignments a SET acknowledged_at=now() FROM vehicles v WHERE a.incident=$1 AND a.vehicle=v.code AND v.driver=$2 AND a.released_at IS NULL AND a.issue IS NULL AND a.id=$3",
+        [
+          id,
+          user.id,
+          z
+            .number()
+            .int()
+            .positive()
+            .nullable()
+            .parse(body?.assignment ?? null),
+        ],
       );
       if (!a.rowCount) fail(403, "Mission belongs to another driver");
     }
@@ -295,7 +350,7 @@ app.use((err, req, res, _next) => {
       err.status && err.status !== 413 ? err.message : "Service unavailable",
   });
 });
-server.listen(Number(process.env.API_PORT || 4000), "127.0.0.1", () => {
+server.listen(port, host, () => {
   log.info("API ready");
   process.send?.(server.address().port);
 });

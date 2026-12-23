@@ -1139,3 +1139,31 @@ fieldset {
     animation: none !important;
   }
 }
+.dispatchInbox li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  padding-block: 1rem;
+  border-block-start: 1px solid var(--line);
+}
+.dispatchInbox ul {
+  max-height: 22rem;
+  overflow: auto;
+}
+.dispatchInbox summary,
+.missionRecovery summary {
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  padding-block: 0.7rem;
+}
+.missionRecovery {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.missionRecovery [role="alert"] {
+  border-inline-start: 4px solid #da8247;
+  padding-inline-start: 0.75rem;
+}

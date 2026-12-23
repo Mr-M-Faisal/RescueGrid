@@ -54,11 +54,12 @@ flowchart LR
   H -->|Frozen inputs and paired results| DB
   A -->|local driving time| O[OSRM]
   P -->|optional street tiles| M[MapLibre and OpenStreetMap]
-  A -. outbox .-> Q[BullMQ and test inbox]
+  DB -->|Pending notices| Q[Local delivery worker]
+  Q -->|Recipient inbox IDs| P
   A -. sample media .-> B[MinIO or S3]
 ```
 
-Solid lines are implemented. One browser application uses two local ports. Future HTTPS deployment will proxy both services on one origin. The public hero uses original SVG geometry. Operational maps use a local simulated MapLibre grid with optional attributed OSM street tiles. Route geometry comes from local OSRM. Tailwind, JavaScript shadcn conventions, Lucide and Motion share the same theme variables.
+Solid lines are implemented. Development uses two loopback ports. HTTPS mode runs one TLS server on port 3443 with Next.js for the PWA, Express under /api and Socket.IO at /socket.io. It uses the selected private interface or loopback and checks the certificate against that IP. The public hero uses original SVG geometry. Operational maps use a local simulated MapLibre grid with optional attributed OSM street tiles. Route geometry comes from local OSRM. Tailwind, JavaScript shadcn conventions, Lucide and Motion share the same theme variables.
 
 ### Permissions
 
@@ -66,8 +67,8 @@ Solid lines are implemented. One browser application uses two local ports. Futur
 |---|---|---|---|
 | /citizen | Own reports | Submit and track | Citizen-only registration |
 | /report and /track | One guest link | Submit, status and approximate travel time | Private notifications |
-| /dispatcher | Single demo area | Review duplicates, verify, assign each casualty, replay exercises, inspect forecasts, review coverage, confirm moves and export reports | Escalate |
-| /driver | Own vehicle missions | Shift, foreground GPS, simulation, mission transitions, standby decisions and release | Breakdown escalation |
+| /dispatcher | Single demo area | Review duplicates and alerts, verify, assign and release each casualty, replay exercises, inspect forecasts, review coverage, confirm moves and export reports | Multiple areas |
+| /driver | Own vehicle missions | Shift, foreground GPS, simulation, mission transitions, standby decisions, refusal and breakdown reports | Post-scene assistance |
 | /paramedic | Linked ambulance | Referrals, no transport and simulated handover | Multiple crews |
 | /hospital | Managed facility | Publish capacity, decide referrals, confirm receipt | Multiple facilities |
 | /admin | Operational history | Register units and hospitals, read audit, replay exercises, train demand models, manage sites, run studies and export reports | Organizations |
@@ -83,6 +84,11 @@ stateDiagram-v2
  Linked --> Reported: undo merge
  Reported --> Verified: dispatcher confirms one mission per casualty
  Verified --> Assigned: dispatcher reserves on-duty free unit
+ Assigned --> Held: refusal or breakdown
+ Acknowledged --> Held: breakdown
+ EnRoute --> Held: breakdown
+ Held --> Verified: dispatcher confirms release
+ Assigned --> Verified: dispatcher releases unresponsive unit
  Assigned --> Acknowledged: assigned driver confirms
  Acknowledged --> EnRoute
  EnRoute --> AtScene
@@ -98,6 +104,8 @@ stateDiagram-v2
  Completed --> Closed: driver confirms readiness
 ```
 
+Held denotes an issue on the active assignment. The underlying mission stage is preserved until dispatcher release. Release is also possible from Acknowledged and EnRoute. Once the crew arrives at the scene the ordinary referral and closure rules apply.
+
 ### Target lifecycle
 
 ```mermaid
@@ -109,7 +117,7 @@ stateDiagram-v2
  Verified --> Waiting: no eligible unit
  Waiting --> Verified: availability changes
  Verified --> Assigned
- Assigned --> Verified: released or declined
+ Assigned --> Verified: dispatcher releases
  Assigned --> EnRoute: acknowledged
  EnRoute --> AtScene
  AtScene --> ReferralPending

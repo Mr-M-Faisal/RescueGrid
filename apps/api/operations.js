@@ -1,5 +1,5 @@
 import { setTimeout } from "node:timers";
-import { arrival } from "./allocation.js";
+import { publicEta } from "./allocation.js";
 import { audit } from "./coordination.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -50,12 +50,7 @@ export function publicRoutes(app, { fail, change, redis }) {
       [digest(req.body?.key)],
     );
     if (!row) fail(404, "Invalid or expired tracking link");
-    if (
-      ["Assigned", "Acknowledged", "En route", "Transporting"].includes(
-        row.status,
-      )
-    )
-      row.eta = (await arrival(row.id))?.seconds ?? null;
+    await publicEta(row);
     res.json(row);
   });
 }

@@ -22,9 +22,17 @@ Open [RescueGrid](http://127.0.0.1:3000) using the exact host shown. The [readin
 
 ## Language, installation and recovery
 
+For a shared phone and laptop demonstration, use [local HTTPS setup](docs/deployment/README.md#shared-https-demonstration). The production build serves the app, API, downloads and live updates on one origin. The development addresses above only work on the development machine. Run `npm.cmd run db:migrate` on existing installations before starting the new API.
+
 Choose **اردو** or **English** in the header. The interface changes direction in place and remembers the preference on this origin when storage is available. Use the download icon for installation or browser-specific guidance. The app needs a successful first visit for its public offline page. The interface includes a skip link, keyboard focus indicators and reduced-motion support.
 
 If the connection drops, leave the tab open. The dashboard pauses actions until it can fetch a fresh authorized view. A report whose receipt is uncertain must be retried in the original form. Closing or reloading the tab discards unsent entries. Private records are never available from the offline page. User-entered content, identifiers, audit details and generated PDF and Excel documents retain their original language.
+
+### Recover a mission
+
+If a driver cannot accept a new mission, open **Unable to respond**, enter a fictional reason and choose **Decline mission**. **Report breakdown** also works after acknowledgement and before arrival at the scene. The mission remains reserved and cannot advance while the issue is open.
+
+In **Simulation inbox**, the dispatcher can select **Review mission**, then **Release for reassignment**. Enter the reason and confirm the vehicle. Release returns this casualty to the verified queue and ends a broken vehicle's shift. Refresh the replacement unit's position and confirm a new assignment. **Mark read** dismisses a notification without changing a mission. Neither the timer nor the driver chooses a replacement automatically.
 
 ## Routing and additional demo resources
 

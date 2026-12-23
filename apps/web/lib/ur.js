@@ -722,3 +722,35 @@ export const ur = {
   "Use the earlier report as original": "پہلی اطلاع کو اصل بنائیں",
   "Filters changed on retry": "دوبارہ کوشش پر فلٹر بدل گئے",
 };
+Object.assign(ur, {
+  "Simulation inbox": "مشق کے پیغامات",
+  Unread: "بغیر پڑھے",
+  "Recent alerts": "حالیہ اطلاعات",
+  "Review mission": "مشن دیکھیں",
+  "Mark read": "پڑھ لیا",
+  "New incident": "نیا واقعہ",
+  "New mission": "نیا مشن",
+  "Acknowledgement overdue": "وصولی کی تصدیق میں تاخیر",
+  "Waiting for a vehicle": "گاڑی کا انتظار",
+  "Stale vehicle position": "گاڑی کا مقام پرانا ہے",
+  "Referral declined": "درخواست مسترد ہوئی",
+  "Referral expired": "درخواست کی میعاد ختم",
+  "Mission released": "مشن سے فارغ کر دیا گیا",
+  "Waiting for dispatcher release": "ڈسپیچر کی منظوری کا انتظار",
+  Breakdown: "گاڑی خراب",
+  "Release for reassignment": "دوبارہ تعیناتی کے لیے فارغ کریں",
+  "Unable to respond": "مشن انجام نہیں دے سکتے",
+  "Release returns this mission to the queue. A breakdown also ends the shift.":
+    "مشن دوبارہ قطار میں آئے گا۔ خرابی کی صورت میں شفٹ بھی ختم ہو گی۔",
+  "The dispatcher must release the mission. Report a breakdown to end this shift on release.":
+    "مشن سے فراغت کے لیے ڈسپیچر کی منظوری ضروری ہے۔ خرابی کی اطلاع پر فراغت کے ساتھ شفٹ ختم ہو گی۔",
+  "Reason for recovery": "وجہ درج کریں",
+  "Confirm release": "فراغت کی تصدیق کریں",
+  "Decline mission": "مشن مسترد کریں",
+  "Report breakdown": "خرابی کی اطلاع دیں",
+  "Assignment changed": "تعیناتی بدل گئی",
+  "Notification unavailable": "اطلاع دستیاب نہیں",
+  "Update ready. Save your work before reloading.":
+    "نیا نسخہ تیار ہے۔ دوبارہ کھولنے سے پہلے کام محفوظ کریں۔",
+  "Reload app": "ایپ دوبارہ کھولیں",
+});

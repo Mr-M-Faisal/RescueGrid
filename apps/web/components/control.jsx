@@ -1,5 +1,6 @@
 "use client";
 import { useTranslate } from "@/lib/locale";
+import { Inbox, Recovery } from "./recovery";
 import { Reviews, Ledger } from "./review";
 import { Choices, Options, usePlan, Eta } from "./allocation";
 import { Timeline, Tracker } from "./mission";
@@ -126,10 +127,22 @@ export function Control({ data, act, busy }) {
       })),
   ];
   function change(action, body = {}) {
-    act("/incidents/" + current.id + "/" + action, body);
+    act("/incidents/" + current.id + "/" + action, {
+      ...body,
+      replaces: current.replaces,
+    });
   }
   return (
     <section>
+      <Inbox
+        data={data}
+        act={act}
+        busy={busy}
+        review={(id) => {
+          choose(id);
+          document.getElementById("queue-title")?.focus();
+        }}
+      />
       <Reviews data={data.reviews} act={act} busy={busy} />
       <div className="stats">
         {[
@@ -173,7 +186,9 @@ export function Control({ data, act, busy }) {
           </div>
         </div>
         <div className="panel">
-          <h3>{tr("Incident queue")}</h3>
+          <h3 tabIndex={-1} id="queue-title">
+            {tr("Incident queue")}
+          </h3>
           {current ? (
             <>
               <div className="queue">
@@ -216,7 +231,7 @@ export function Control({ data, act, busy }) {
                       )}
                     </p>
                     <form
-                      key={current.id}
+                      key={"verify-" + current.id}
                       onSubmit={(e) => {
                         e.preventDefault();
                         change("verify", {
@@ -246,7 +261,7 @@ export function Control({ data, act, busy }) {
                 )}
                 {current.status === "Verified" && (
                   <Choices
-                    key={current.id}
+                    key={"choices-" + current.id + "-" + current.replaces}
                     rows={plan}
                     change={change}
                     busy={busy}
@@ -254,7 +269,14 @@ export function Control({ data, act, busy }) {
                   />
                 )}
                 <Eta item={current} />
-                {current.status === "Assigned" && (
+                <Recovery
+                  key={"recovery-" + current.assignment}
+                  item={current}
+                  act={act}
+                  busy={busy}
+                  dispatcher
+                />
+                {!current.issue && current.status === "Assigned" && (
                   <p>
                     {tr("Awaiting acknowledgement from")} {current.vehicle}
                   </p>

@@ -477,6 +477,8 @@ export function Standby({ role, live, latest, act, busy, data }) {
               assign={(p) => {
                 act("/incidents/" + p.incident + "/assign", {
                   vehicle: p.name,
+                  replaces: data.incidents.find((i) => i.id === p.incident)
+                    ?.replaces,
                   reason:
                     "Dispatcher confirmed joint coverage plan for forecast " +
                     preview.input.forecast,

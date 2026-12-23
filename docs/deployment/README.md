@@ -2,7 +2,26 @@
 
 Start Docker Desktop with Linux containers. Compose maps loopback ports 5432 and 6379 and maintains two named volumes in Docker's managed storage. The Node processes bind 127.0.0.1 on 3000 and 4000. Port 4301 is the local development stop signal. Keep the same .env when reusing a volume. Changing PostgreSQL environment variables does not rotate credentials in existing data. Never remove volumes to troubleshoot a failed login.
 
-Production builds compile the web app only. For later device tests, use a trusted HTTPS origin and proxy API and Socket.IO on it. Replace local demo sessions, restrict database grants, isolate scenarios and remove seed access before considering hosting. Plan GitHub Actions and CloudPulse monitoring later. No cloud resources or live messaging are required.
+Production builds compile the web app. Replace local demo sessions, restrict database grants, isolate scenarios and remove seed access before considering hosting. No cloud resources or live messaging are required.
+
+## Shared HTTPS demonstration
+
+Use a trusted private test network. Only the demonstration process needs a private IPv4 address. PostgreSQL, Redis and OSRM remain on loopback. Do not forward ports to the internet. Stop the development supervisor first to avoid running two API workers against one demonstration database.
+
+1. Complete setup and routing on the laptop. Choose the laptop's private IPv4 address. Obtain a server certificate trusted by both devices with that IP in its subject alternative names. Store the PEM chain in `.local/tls/server.crt` and matching private key in `.local/tls/server.key`. Keep the key on the laptop. The automated loopback identity is unsuitable for LAN access.
+2. Run the following commands from the workspace, replacing the example IP with the address on the certificate.
+
+```powershell
+npm.cmd run stop
+docker compose --profile roads up -d --wait
+npm.cmd run db:migrate
+npm.cmd run build
+$env:RG_HOST = "192.168.1.25"
+npm.cmd run secure
+```
+
+3. Visit `https://192.168.1.25:3443/api/health/ready` and then `https://192.168.1.25:3443/` on both devices using the chosen address. Check PostGIS and Redis readiness and a valid certificate with no browser warning. If LAN access is blocked, check the private network policy with the network owner. Do not disable the firewall or bypass certificate warnings.
+4. Confirm live updates and downloads on that origin. Use Ctrl+C in the secure process terminal to stop it. The default without RG_HOST is 127.0.0.1. Missing TLS files, expired certificates, mismatched IPs and unsupported bind addresses prevent startup.
 
 Optional research work uses a workspace .venv and services/ai/requirements.txt when needed. No model or map downloads are part of setup.
 
@@ -26,6 +45,6 @@ Use npm.cmd run setup to install the locked PDFKit and ExcelJS versions and appl
 
 ## Browser lifecycle
 
-Use the exact loopback origin. For installation, open the header download control and follow the browser prompt or displayed menu instructions. The manifest uses root scope, a stable app id, two public shortcuts and 192/512 icons. The service worker script bypasses HTTP caching. A replacement worker activates after old controlled tabs close. Increment its rg-public version when changing the offline page or icons. Activation retires only earlier numbered RescueGrid public caches. The allowlist contains the bilingual fallback and two icons. No page, API response, report, map tile or private tracking key is written to Cache Storage.
+Use one consistent origin. For installation, open the header download control and follow the browser prompt or displayed menu instructions. The manifest uses root scope, a stable app id, two public shortcuts and 192/512 icons. The service worker script bypasses HTTP caching. Save pending work before choosing Reload app when an update is waiting. Otherwise the replacement activates after old controlled tabs close. Increment its rg-public version when changing the offline page or icons. Activation retires only earlier numbered RescueGrid public caches. The allowlist contains the bilingual fallback and two icons. No case page, API response, report, map tile or private tracking key is written to Cache Storage.
 
 Test with a clean browser profile, visit once online, wait for worker registration, then navigate while offline. Reconnect or use Retry to restore the original URL. Do not use a production database for a demonstration. A desktop browser emulating a narrow screen cannot establish installation, GPS permission or background behavior on a phone.

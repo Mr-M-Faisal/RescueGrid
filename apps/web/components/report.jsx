@@ -71,7 +71,7 @@ export function Report({ refresh }) {
       say("Test report #" + result.id + " saved.");
       await refresh?.();
     } catch (e) {
-      if (e.status >= 400 && e.status < 500) pending.current = null;
+      if ([400, 413, 422].includes(e.status)) pending.current = null;
       say("Submission unconfirmed. " + e.message + " Retry here.");
     } finally {
       lock(false);
@@ -191,35 +191,58 @@ export function Tracking() {
   const [data, set] = useState(null),
     [error, warn] = useState("");
   useEffect(() => {
-    let active = true,
-      sequence = 0;
+    let timer,
+      active = true,
+      request;
+    function restart() {
+      window.clearTimeout(timer);
+      request?.abort();
+      request = null;
+      if (navigator.onLine && !document.hidden) load();
+      else if (!navigator.onLine) warn("Updates paused. Data may be outdated.");
+    }
+    function changeLink() {
+      set(null);
+      warn("");
+      restart();
+    }
     async function load() {
-      const seq = ++sequence;
+      const controller = new window.AbortController();
+      request = controller;
       const key = location.hash.slice(1);
       try {
-        const result = await api("/guest/track", { key });
-        if (active && seq === sequence) {
+        const result = await api("/guest/track", { key }, controller.signal);
+        if (request === controller && active) {
           set(result);
           warn("");
         }
       } catch (e) {
-        if (active && seq === sequence) {
-          set(null);
-          warn(e.message);
+        if (request === controller && active) {
+          if ([400, 403, 404].includes(e.status)) {
+            set(null);
+            warn("Invalid or expired tracking link");
+          } else warn("Updates paused. Data may be outdated.");
+        }
+      } finally {
+        if (request === controller && active) {
+          request = null;
+          timer = window.setTimeout(load, 3000);
         }
       }
     }
-    load();
-    window.addEventListener("online", load);
-    window.addEventListener("hashchange", load);
-    const timer = setInterval(() => {
-      if (navigator.onLine && !document.hidden) load();
-    }, 3000);
+    restart();
+    window.addEventListener("online", restart);
+    window.addEventListener("offline", restart);
+    window.addEventListener("hashchange", changeLink);
+    document.addEventListener("visibilitychange", restart);
     return () => {
       active = false;
-      clearInterval(timer);
-      window.removeEventListener("online", load);
-      window.removeEventListener("hashchange", load);
+      window.clearTimeout(timer);
+      request?.abort();
+      window.removeEventListener("online", restart);
+      window.removeEventListener("offline", restart);
+      window.removeEventListener("hashchange", changeLink);
+      document.removeEventListener("visibilitychange", restart);
     };
   }, []);
   return (
@@ -236,7 +259,8 @@ export function Tracking() {
             error || "Checking…"
           )}
         </div>
-        {data && <Eta item={data} />}
+        {data && error && <p role="alert">{tr(error)}</p>}
+        {data && !error && <Eta item={data} />}
         <p>
           {tr("Updates every three seconds. No real help is being dispatched.")}
         </p>

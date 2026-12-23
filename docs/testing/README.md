@@ -1,5 +1,35 @@
 # Verification
 
+## Milestone 11 HTTPS workflow
+
+Use Windows PowerShell, Docker Desktop, Edge and Git for Windows. Follow the [setup instructions](../../README.md) including `npm.cmd run setup`, `npm.cmd run routing:setup` and `npm.cmd run forecast:setup` on a fresh checkout. Stop other RescueGrid servers before building. Keep port 3443 free.
+
+```powershell
+docker compose --profile roads up -d --wait
+$env:TEST_ROADS = "1"
+$env:TEST_FORECAST = "1"
+npm.cmd run check
+# First run only, with an empty .local/tls directory
+node tests/loopback-cert.js
+npm.cmd run test:https
+```
+
+Reuse the loopback identity for up to 14 days. Before regenerating, back up the entire ignored TLS directory privately, including loopback.cnf. Restore any separate device identity before a LAN rehearsal. Never commit the key or install the test certificate into system trust.
+
+The suite seeds a disposable database and starts the production web build, API and sockets on one loopback origin. It verifies the certificate and IP, pins the public key in Edge and supplies the certificate to the test clients for intercepted requests. It cleans up its server and database at teardown. Previews remain under .local. The suite exercises delayed guest responses, ambiguous retries, linked reports, multiple crews, reassignment, hospital handover, English and Urdu dashboards and a 60-second driver disconnect with an online dispatcher. A fresh position must restore availability before ending duty.
+
+## Physical device checklist
+
+Browser emulation leaves these checks open. Use fictional records and the [private HTTPS setup](../deployment/README.md). Record device, OS, browser, timing and failures without retaining private links or screenshots.
+
+1. Open the same trusted HTTPS address on a phone and laptop without certificate warnings. Install, launch, switch languages and apply a waiting update after saving work.
+2. Sign in as driver on the phone and dispatcher on the laptop. Deny GPS, try manual location, then grant GPS and check accuracy and movement. Pause sharing and verify the desk flags a position older than 30 seconds.
+3. Lock the phone and observe whether the OS suspends updates. Separately disconnect for one minute. Check stale status and the inbox alert, then reconnect and verify a fresh sample restores availability. Confirm delayed older samples cannot replace it.
+4. Interrupt a guest submission after receipt, retry and verify one case and one private tracking link. Exercise refusal, dispatcher release and replacement before arrival. Check the linked ETA and close the exercise.
+5. End duty, sign out and check Back, reload and another role for unauthorized access. Check that the RescueGrid public cache contains only the offline page and two icons.
+
+## Local regression suite
+
 With Compose healthy run npm.cmd run check. The integration suite uses a random database name, migrates and seeds twice, starts a private API on an ephemeral port and removes only that temporary test database at teardown. It needs the local PostgreSQL owner's database creation rights. Redis contains expiring sessions. The tests cover six role boundaries, invalid credentials, report validation, a repeated request, competing reservations, live refresh, persistence after API restart, release and token invalidation. The suite also checks guest key isolation, coordinate validation, verification gates and busy shift rejection.
 
 With the app running and RG-01 free, run node tests/browser.js. This uses local Edge headlessly. It saves home, dark, mobile and citizen views under .local/previews, tests offline fallback and exercises injected GPS, guest pin selection, verification, movement, acknowledgement and end of shift, and leaves two closed fictional incidents in the local demonstration history. No production targets.

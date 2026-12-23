@@ -44,7 +44,11 @@ export function Eta({ item }) {
   if (item.eta === undefined) return null;
   return (
     <p className="eta">
-      {tr(item.status === "Transporting" ? "Hospital" : "Scene")} ·{" "}
+      {tr(
+        item.etaTarget ||
+          (item.status === "Transporting" ? "Hospital" : "Scene"),
+      )}{" "}
+      ·{" "}
       {tr(
         item.eta
           ? Math.ceil(item.eta / 60) + " min by road"

@@ -18,7 +18,7 @@ export default [
   {
     languageOptions: {
       globals: Object.fromEntries(
-        "process Buffer console crypto fetch AbortSignal setInterval clearInterval window document navigator sessionStorage localStorage location FormData URLSearchParams self caches URL"
+        "process Buffer console crypto fetch AbortController AbortSignal setInterval clearInterval window document navigator sessionStorage localStorage location FormData URLSearchParams self caches URL"
           .split(" ")
           .map((k) => [k, "readonly"]),
       ),

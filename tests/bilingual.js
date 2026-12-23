@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { args, base } from "./browser-origin.js";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { roles } from "../packages/contracts/index.js";
@@ -7,9 +8,9 @@ import fs from "node:fs";
 const browser = await chromium.launch({
   channel: "msedge",
   headless: true,
-  args: ["--enable-unsafe-swiftshader"],
+  args,
 });
-const base = "http://127.0.0.1:3000";
+
 const dir = ".local/previews/";
 fs.mkdirSync(dir, { recursive: true });
 try {

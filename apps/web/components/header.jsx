@@ -14,11 +14,22 @@ export default function Header() {
     [unsupported, fail] = useState(false),
     [offline, update] = useState(false);
   const pathname = usePathname();
+  const [waiting, offer] = useState(null);
   const [install, set] = useState(null);
   useEffect(() => {
     if ("serviceWorker" in navigator)
       navigator.serviceWorker
         .register("/sw.js", { updateViaCache: "none" })
+        .then((reg) => {
+          const check = () => {
+            if (reg.waiting && navigator.serviceWorker.controller)
+              offer(reg.waiting);
+          };
+          check();
+          reg.addEventListener("updatefound", () =>
+            reg.installing?.addEventListener("statechange", check),
+          );
+        })
         .catch(() => fail(true));
     else fail(true);
     const complete = () => mark(true);
@@ -116,6 +127,23 @@ export default function Header() {
           )}
         </div>
       </nav>
+      {waiting && (
+        <div className="notice" role="status">
+          {tr("Update ready. Save your work before reloading.")}{" "}
+          <Button
+            onClick={() => {
+              navigator.serviceWorker.addEventListener(
+                "controllerchange",
+                () => location.reload(),
+                { once: true },
+              );
+              waiting.postMessage("activate");
+            }}
+          >
+            {tr("Reload app")}
+          </Button>
+        </div>
+      )}
       <div role="status">
         {offline ? (
           <p className="notice">

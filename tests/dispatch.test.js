@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers";
 import test from "node:test";
 import ExcelJS from "exceljs";
 import assert from "node:assert/strict";
@@ -50,9 +51,14 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
   async function start() {
     server = fork("apps/api/index.js", [], { env, silent: true });
     server.stderr.pipe(process.stderr);
+    server.stdout.resume();
+    const controller = new AbortController();
+    const earlyExit = () => controller.abort();
+    server.once("exit", earlyExit);
     const [port] = await once(server, "message", {
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
     });
+    server.off("exit", earlyExit);
     url = "http://127.0.0.1:" + port;
   }
   await start();
@@ -411,7 +417,7 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       await call("citizen", path, {}, 403);
       await call("otherdriver", path, {}, 403);
       const changed = update(2);
-      await call("driver", path, {});
+      await call("driver", path, { assignment: missions[0].assignment });
       await changed;
       assert.equal(
         (await dash("citizen")).incidents.find((i) => i.id === id).status,
@@ -427,9 +433,22 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       await once(server, "exit");
       seed();
       await start();
-      assert.equal((await dash("driver")).incidents[0].status, "Acknowledged");
+      const restored = (await dash("driver")).incidents[0];
+      assert.equal(restored.status, "Acknowledged");
+      assert.ok(
+        (await dash("driver")).notifications.some(
+          (n) => n.incident === id && n.kind === "New mission",
+        ),
+      );
       const move = (role, action, data = {}, code = 200) =>
-        call(role, "/missions/" + id + "/" + action, data, code);
+        call(
+          role,
+          "/missions/" + id + "/" + action,
+          role === "driver"
+            ? { assignment: restored.assignment, ...data }
+            : data,
+          code,
+        );
       await move("otherdriver", "depart", {}, 403);
       await move("driver", "scene", {}, 409);
       await move("driver", "depart");
@@ -586,16 +605,39 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
               409,
             );
           }
-          await call(driver, "/incidents/" + slots[n].id + "/acknowledge", {});
+          await call(driver, "/incidents/" + slots[n].id + "/acknowledge", {
+            assignment: (await dash("dispatcher")).incidents.find(
+              (i) => i.id === slots[n].id,
+            ).assignment,
+          });
         }),
       );
+      if (process.env.TEST_ROADS) {
+        const linked = await track();
+        assert.equal(linked.id, witness);
+        assert.ok(linked.eta > 0);
+        assert.equal(linked.etaTarget, "Scene");
+        assert.equal(linked.root, undefined);
+        assert.equal(linked.vehicle, undefined);
+        assert.equal(
+          (await dash("citizen")).incidents.find((i) => i.id === original).eta,
+          linked.eta,
+        );
+        await call("dispatcher", "/reviews", { ...link, decision: "undo" });
+        assert.deepEqual(await track(), { id: witness, status: "Reported" });
+        await call("dispatcher", "/reviews", link);
+      }
       await call("driver", "/missions/" + slots[1].id + "/depart", {}, 403);
       for (const [n, [driver, medic]] of people.entries()) {
         const path = "/missions/" + slots[n].id + "/";
-        await call(driver, path + "depart", {});
-        await call(driver, path + "scene", {});
+        const active = (await call(driver, "/dashboard/driver")).incidents.find(
+          (i) => i.id === slots[n].id,
+        );
+        const command = { assignment: active.assignment };
+        await call(driver, path + "depart", command);
+        await call(driver, path + "scene", command);
         await call(medic, path + "noTransport", { reason: "Exercise only" });
-        await call(driver, path + "ready", {});
+        await call(driver, path + "ready", command);
         assert.equal(
           (await track()).status,
           n ? "Closed" : "Response in progress",
@@ -923,6 +965,134 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
         }
       }
       assert.deepEqual(await call("admin", path), report);
+    },
+  );
+  await t.test(
+    "Driver refusal, escalation, breakdown, scoped inbox and safe reassignment",
+    async () => {
+      const register = async (code) => {
+        const { accounts } = await call("admin", "/registry", {
+          kind: "unit",
+          code,
+          equipment: ["oxygen"],
+          skills: ["basic"],
+        });
+        tokens[code] = (
+          await call(null, "/login", {
+            email: accounts[0],
+            password: env.DEMO_PASSWORD,
+          })
+        ).token;
+        await call(code, "/shift/start", { point: [73.079, 31.418] });
+      };
+      await register("RG-61");
+      await register("RG-62");
+      const { id } = await call("citizen", "/reports", {
+        ...body,
+        requestId: crypto.randomUUID(),
+      });
+      const path = "/incidents/" + id + "/";
+      const current = async () =>
+        (await dash("dispatcher")).incidents.find((r) => r.id === id);
+      await call("dispatcher", path + "verify", {});
+      const dispatch = (vehicle, replaces, status = 200) =>
+        call(
+          "dispatcher",
+          path + "assign",
+          { vehicle, reason: "Synthetic recovery", replaces },
+          status,
+        );
+      await dispatch("RG-61");
+      const first = (await current()).assignment;
+      const item = (
+        await call("RG-61", "/dashboard/driver")
+      ).notifications.find((n) => n.incident === id);
+      assert.equal(item.kind, "New mission");
+      const read = "/notifications/" + item.id + "/read";
+      await call("RG-62", read, {}, 404);
+      for (let i = 0; i < 2; i++) await call("RG-61", read, {}, 204);
+      await alternate.query(
+        "UPDATE assignments SET assigned_at=now()-interval '70 seconds' WHERE id=$1",
+        [first],
+      );
+      const overdue = async () =>
+        (await dash("dispatcher")).notifications.filter(
+          (n) => n.incident === id && n.kind === "Acknowledgement overdue",
+        );
+      for (let i = 0; i < 12 && !(await overdue()).length; i++)
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      assert.equal((await overdue()).length, 1);
+      const recover = (actor, a, action, status = 200) =>
+        call(
+          actor,
+          "/assignments/" + a + "/" + action,
+          { reason: "Simulation only" },
+          status,
+        );
+      await recover("RG-62", first, "decline", 403);
+      await recover("RG-61", first, "release", 403);
+      await recover("RG-61", first, "decline");
+      await recover("RG-61", first, "decline");
+      assert.equal((await current()).issue, "Declined");
+      await call("RG-61", path + "acknowledge", { assignment: first }, 403);
+      await recover("dispatcher", first, "release");
+      await recover("dispatcher", first, "release");
+      assert.equal((await current()).status, "Verified");
+      assert.ok(
+        !(await call("RG-61", "/dashboard/driver")).incidents.some(
+          (i) => i.id === id,
+        ),
+      );
+      await dispatch("RG-61", undefined, 409);
+      await dispatch("RG-62", first);
+      const second = (await current()).assignment;
+      await call("RG-61", path + "acknowledge", { assignment: first }, 403);
+      await call("RG-62", path + "acknowledge", { assignment: second });
+      await call("RG-62", "/missions/" + id + "/depart", {
+        assignment: second,
+      });
+      await recover("RG-62", second, "breakdown");
+      await call(
+        "RG-62",
+        "/missions/" + id + "/scene",
+        { assignment: second },
+        409,
+      );
+      await recover("dispatcher", second, "release");
+      assert.equal(
+        (await call("RG-62", "/dashboard/driver")).fleet[0].on_duty,
+        false,
+      );
+      await dispatch("RG-61", second);
+      const third = (await current()).assignment;
+      await call("RG-61", path + "acknowledge", { assignment: first }, 403);
+      await call("RG-61", path + "acknowledge", { assignment: third });
+      await call("RG-61", "/missions/" + id + "/depart", {}, 409);
+      await call(
+        "RG-61",
+        "/missions/" + id + "/depart",
+        { assignment: first },
+        409,
+      );
+      assert.equal((await current()).status, "Acknowledged");
+      assert.equal(
+        (
+          await alternate.query(
+            "SELECT FROM assignments WHERE incident=$1 AND released_at IS NULL",
+            [id],
+          )
+        ).rowCount,
+        1,
+      );
+      assert.equal(
+        (
+          await alternate.query(
+            "SELECT FROM assignments WHERE incident=$1 AND released_by IS NOT NULL",
+            [id],
+          )
+        ).rowCount,
+        2,
+      );
     },
   );
   await t.test(

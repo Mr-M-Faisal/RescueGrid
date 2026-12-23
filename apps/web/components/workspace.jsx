@@ -1,6 +1,7 @@
 "use client";
 import { useTranslate } from "@/lib/locale";
 
+import { Inbox, Recovery } from "./recovery";
 import { Registry, Eta } from "./allocation";
 import { Standby } from "./standby";
 import { Analytics } from "./analytics";
@@ -12,7 +13,7 @@ import { useState, useEffect, useRef } from "react";
 import { io } from "socket.io-client";
 import { roles } from "../../../packages/contracts";
 import { Button } from "./ui/button";
-import { base, api } from "../lib/api";
+import { base, api, secure } from "../lib/api";
 import { Report } from "./report";
 import { Control, Driver } from "./control";
 export default function Workspace({ role }) {
@@ -44,7 +45,9 @@ export default function Workspace({ role }) {
       pending = false,
       blocked = false,
       generation = 0;
-    const socket = io(base, { auth: { token: sessionStorage.token } });
+    const socket = io(secure ? window.location.origin : base, {
+      auth: { token: sessionStorage.token },
+    });
     function offline() {
       generation++;
       pause(true);
@@ -106,6 +109,7 @@ export default function Workspace({ role }) {
       load();
     });
     socket.on("refresh", load);
+    socket.on("inbox", load);
     socket.on("forecast", announce);
     const interval = setInterval(
       () => {
@@ -268,7 +272,10 @@ export default function Workspace({ role }) {
             <Control data={data} act={act} busy={busy} />
           )}
           {role === "driver" && (
-            <Driver fleet={data.fleet} act={act} busy={busy} />
+            <>
+              <Driver fleet={data.fleet} act={act} busy={busy} />
+              <Inbox data={data} act={act} busy={busy} />
+            </>
           )}
           {role === "hospital" && (
             <Capacity hospital={data.hospitals[0]} act={act} busy={busy} />
@@ -340,16 +347,28 @@ export default function Workspace({ role }) {
                         {i.lat.toFixed(5)}, {i.lng.toFixed(5)}
                       </p>
                     )}
-                    {role === "driver" && i.status === "Assigned" && (
-                      <Button
-                        disabled={busy}
-                        onClick={() =>
-                          act("/incidents/" + i.id + "/acknowledge", {})
-                        }
-                      >
-                        {tr("Acknowledge mission")}
-                      </Button>
+                    {role === "driver" && (
+                      <Recovery
+                        key={i.assignment}
+                        item={i}
+                        act={act}
+                        busy={busy}
+                      />
                     )}
+                    {role === "driver" &&
+                      !i.issue &&
+                      i.status === "Assigned" && (
+                        <Button
+                          disabled={busy}
+                          onClick={() =>
+                            act("/incidents/" + i.id + "/acknowledge", {
+                              assignment: i.assignment,
+                            })
+                          }
+                        >
+                          {tr("Acknowledge mission")}
+                        </Button>
+                      )}
                   </article>
                 ))}
             </>
