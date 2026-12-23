@@ -4,6 +4,12 @@ Start Docker Desktop with Linux containers. Compose maps loopback ports 5432 and
 
 Production builds compile the web app. Replace local demo sessions, restrict database grants, isolate scenarios and remove seed access before considering hosting. No cloud resources or live messaging are required.
 
+## Account migration
+
+Stop the existing API before upgrading and run `npm.cmd run db:migrate` with the existing environment. New installations can run setup. Migration 011 adds membership and access controls without resetting passwords. Sign in again after the upgrade. Expired and revoked sessions cannot be reused. Redis removes expired keys automatically.
+
+Use HTTPS for account creation on the private network. Registry and seed accounts initially share a simulation password. A password changed in the dashboard takes precedence over the local environment on subsequent seed runs. Use unique fictional credentials for additional accounts. No external identity provider, verification mail, recovery email or real organization is involved. Keep this classroom demonstration off the public internet.
+
 ## Shared HTTPS demonstration
 
 Use a trusted private test network. Only the demonstration process needs a private IPv4 address. PostgreSQL, Redis and OSRM remain on loopback. Do not forward ports to the internet. Stop the development supervisor first to avoid running two API workers against one demonstration database.

@@ -1,5 +1,11 @@
 # Verification
 
+## Milestone 13 access checks
+
+Use the [isolated workflow](#milestone-11-https-workflow) below. No additional services or account secrets are needed. The API tests exercise attempted privilege injection, duplicate aliases, a disabled signup policy, stale settings and account changes, authentication after credential rotation, socket disconnection, rejected old tokens after restoration, protected administrators, last hospital staff protection, a second hospital account, cross-facility capacity isolation, active shift protection and geographic dispatch exclusion.
+
+The first browser exercise opens a desktop administrator and a 390 × 844 touch viewport. It creates a citizen, changes the password, suspends and restores access, checks local session clearance, creates a provider and hospital staff member, verifies facility isolation and changes the account policy. All changes are confined to the test database. The remaining tests use the same database, including the new session policy. The full suite still exercises all six roles and offline recovery. See the [manual walkthrough](../demo.md#accounts-and-access-rehearsal).
+
 ## Milestone 12 review workflow
 
 Use the same commands below. The isolated API tests check citizen ownership, guest key scope, duplicate replies, original coordinates, stale corrections, review-only verification denial and closure for all three categories. The referral exercise checks a pause before request and another before acceptance, stale counts, hold expiry, release and duplicate reviewer acknowledgement.

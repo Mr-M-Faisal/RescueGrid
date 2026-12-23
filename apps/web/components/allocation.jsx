@@ -164,7 +164,7 @@ export function Choices({ rows, change, busy, preview }) {
     </div>
   );
 }
-export function Registry({ rows, act, busy }) {
+export function Registry({ rows, act, busy, organizations }) {
   const tr = useTranslate();
 
   const [kind, set] = useState("unit");
@@ -200,6 +200,7 @@ export function Registry({ rows, act, busy }) {
                 ? {
                     kind,
                     code: form.get("code"),
+                    organization: Number(form.get("organization")),
                     skills: form.getAll("skills"),
                     equipment: form.getAll("equipment"),
                   }
@@ -216,6 +217,18 @@ export function Registry({ rows, act, busy }) {
           </label>
           {kind === "unit" ? (
             <>
+              <label>
+                {tr("Fleet organization")}
+                <select name="organization">
+                  {organizations
+                    .filter((o) => !o.hospital)
+                    .map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {tr(o.name)} · {tr(o.area)}
+                      </option>
+                    ))}
+                </select>
+              </label>
               <label>
                 {tr("Unit code")}
                 <input

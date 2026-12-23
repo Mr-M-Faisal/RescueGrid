@@ -16,6 +16,8 @@ Prioritize reproducible dispatch experiments over optional media or hosting. Fir
 
 ## Presentation follow-up
 
+Milestone 13 adds citizen-only signup, admin staff provisioning, account lifecycle and password changes, hospital and fleet organization boundaries, geographic permissions, searchable administration and system settings. See the [account rehearsal](docs/demo.md#accounts-and-access-rehearsal).
+
 Milestone 12 covers review-only incident categories, audited location corrections, reporter clarification, hospital and station map layers, service availability, capacity age and dispatcher review of declined or expired referrals. See the [rehearsal](docs/demo.md#dispatch-and-hospital-rehearsal).
 
 Milestone 11 covers shared HTTPS, reliable guest polling and retry identity, crew refusal and breakdown, dispatcher-controlled reassignment, persistent inbox alerts and linked-case estimates. The acceptance procedure separates automated browser emulation from [physical device checks](docs/testing/README.md#physical-device-checklist).

@@ -1,5 +1,19 @@
 # Storage model
 
+### Migration 011
+
+The central organization has ID 1. Each hospital gets a distinct organization with a unique hospital reference. Existing managers are linked during migration. Crew members and vehicles share composite foreign keys on user ID and organization. Citizens have no operational membership. The account_access view returns valid role and organization combinations. No password material enters the directory projection.
+
+Users have an enabled flag and a session generation. Password or access changes advance the generation. The single account_settings row holds signup availability, session hours and a revision for concurrent edits. The access and settings audit entries contain IDs and policy values only.
+
+```mermaid
+erDiagram
+  ORGANIZATIONS o|--o{ USERS : authorizes
+  ORGANIZATIONS ||--o{ VEHICLES : operates
+  HOSPITALS o|--|| ORGANIZATIONS : identifies
+  USERS ||--o{ AUDIT_LOG : changes
+```
+
 ### Migration 010
 
 `report_reviews` records one clarification request and answer per original incident, plus the current dispatcher correction. The incident lock serializes these writes. Timestamped events retain prior correction landmarks and actors. Original report coordinates stay unchanged. The `mission_reports` view resolves a correction for the root and every casualty. Duplicate candidates exclude child missions. New analytics snapshots use the effective location. Saved reports retain their historical results.
@@ -14,7 +28,7 @@ erDiagram
   USERS o|--o{ REFERRALS : acknowledges_failure
 ```
 
-The first migration creates users, vehicles, incidents, reports, assignments and events. The runner owns migrations. PostGIS supplies spatial_ref_sys. Each report uses a client UUID and a WGS84 geography point from a fictional landmark. An advisory lock serializes retries. Assignment locks the case, checks duty and relies on a partial unique vehicle index until release. Events and state commit together. Redis sessions expire after eight hours.
+The first migration creates users, vehicles, incidents, reports, assignments and events. The runner owns migrations. PostGIS supplies spatial_ref_sys. Each report uses a client UUID and a WGS84 geography point from a fictional landmark. An advisory lock serializes retries. Assignment locks the case, checks duty and relies on a partial unique vehicle index until release. Events and state commit together. Redis sessions default to eight hours.
 
 ### Migration 002
 

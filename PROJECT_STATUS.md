@@ -2,7 +2,21 @@
 
 ## Current milestone
 
-### Milestone 12 · Dispatcher review and hospital coordination
+### Milestone 13 · User registration, accounts and organization access
+
+Built on 83058e5. Citizen-only signup, staff provisioning, account suspension and password changes, organization boundaries, geographic permissions, searchable administration and account settings are available through the existing six dashboards. Hospital colleagues share their facility's capacity and decisions. Crew records still require individual vehicle links. System administrators and dispatchers oversee the simulation network.
+
+### Results and verification
+
+- With TEST_ROADS and TEST_FORECAST enabled, `npm.cmd run check` passed lint, all 25 Node test results with no skips and the production build. Account tests include unauthorized role fields, suspended and restored sessions, socket removal, hospital isolation, the final enabled hospital account, settings conflicts and geographic assignment denial.
+- A separate disposable upgrade from 010 to 011 retained all six fictional password hashes, crew and hospital links, an existing incident and free capacity. The production dependency audit returned zero known vulnerabilities.
+- The first HTTPS run timed out on an exact text match for the service-area selector. After targeting its accessible combobox name, lint and the Edge account workflow passed. A 390 × 844 touch profile registered, changed its password and lost access on suspension. The administrator restored access, searched the directory, provisioned a provider and hospital colleague, and changed registration and session policy.
+- The next run exposed a timing issue in the saved policy comparison test. The result rendered while the saved list still had a disabled placeholder. The test now waits for the selected study option before sharing its ID with the dispatcher. Edge then passed the comparison, standby, multi-crew, referral, handover, exports and six-role Urdu checks.
+- The final `npm.cmd run test:https` completed successfully, including cache isolation, offline recovery, the 60-second emulated driver disconnect, stale alert, recovered availability and sign-out. The Git index check covered 112 files, including matching against local secret values and TLS key material. Local environment, logs, previews and certificates remained ignored.
+- The West/East split at 73.1° E is a simulation assumption. It applies to shift starts, proposed standby sites and new scene assignments. It leaves ongoing journeys and GPS reporting intact. Seed and registry accounts start with a shared local demo password. This installation is for trusted exercises. Physical device acceptance and external identity verification remain outside the automated evidence.
+- Next rehearse the [account demonstration](docs/demo.md#accounts-and-access-rehearsal) on trusted devices. The next software priority from the review is showing zone-level coverage changes before a dispatcher chooses a single ambulance.
+
+## Milestone 12 · Dispatcher review and hospital coordination
 
 Built on ba1d79a. The presentation review and finalized proposal informed seven additions. Fire, flood and industrial reports have a review-only closure. Dispatchers can request a landmark, apply an audited correction and toggle hospital and standby markers. Hospital managers publish enabled services. Paramedics see capacity age. Dispatchers review declined and expired referrals independently from inbox alerts.
 

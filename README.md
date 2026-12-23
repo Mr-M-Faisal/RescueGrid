@@ -20,6 +20,19 @@ npm.cmd run dev
 
 Open [RescueGrid](http://127.0.0.1:3000) using the exact host shown. The [readiness endpoint](http://127.0.0.1:4000/health/ready) checks both stores. On subsequent runs just use npm.cmd run dev from this directory. Using npm.cmd also works when PowerShell blocks npm.ps1.
 
+## Accounts and access
+
+Start the current version with `npm.cmd run dev` or run `npm.cmd run db:migrate` before a separate HTTPS launch. Migration 011 retains the seeded identities, current resource links and case history. Older sessions need a fresh sign-in.
+
+1. On the sign-in page select **Create citizen account**. Enter a fictional alias and a unique test password of 12–128 characters. The generated address ends in `@citizen.test`. Sign in with **Registered account**. Public signup grants citizen access only.
+2. Open **Change password** on any dashboard to replace the current password and end that account's sessions. Use the new password next time. This local simulation sends no email and has no remote reset service.
+3. As admin, open **Accounts and access**. Use **Provision staff** to create a dispatcher for the simulation network or another hospital administrator for a selected facility. These addresses end in `@staff.test`. Use individual test passwords.
+4. Use **Create fleet organization** to add a provider. Select it in **Resource registry** when creating an ambulance and its driver and paramedic. Citywide is unrestricted within the exercise. West covers longitudes below 73.1° E and East starts at 73.1° E. These fictional areas limit shift starts, new scene assignments and proposed standby sites. GPS updates and ongoing transport can cross the line.
+5. Search by account, organization or role. **Suspend** ends access across sessions. **Restore access** requires a fresh login. End the crew's shift first and keep at least one hospital account enabled. System administrators are protected.
+6. **Account settings** controls public signup and the lifetime of new sessions, from 1 to 24 hours. Existing sessions keep their original expiry. Actions appear in the operations audit.
+
+Seeded accounts and registry-generated staff start with the local shared demo password. Keep the exercise on a trusted network. Anyone who knows that password can sign in to unchanged demo accounts, including the administrator. Use fictional data only.
+
 ## Language, installation and recovery
 
 For a shared phone and laptop demonstration, use [local HTTPS setup](docs/deployment/README.md#shared-https-demonstration). The production build serves the app, API, downloads and live updates on one origin. The development addresses above only work on the development machine. Run `npm.cmd run db:migrate` on existing installations before starting the new API.
@@ -48,7 +61,7 @@ In **Simulation inbox**, the dispatcher can select **Review mission**, then **Re
 
 Run routing:setup once for local road times. It downloads a bounded central Faisalabad extract, prepares the OSRM driving graph on D and probes a route. Afterward dev starts the routing container automatically. Without a graph, dispatch requires a manual reason and routes remain unavailable. See [routing operations](docs/deployment/README.md).
 
-Sign in as admin to register ambulances with crew skills and equipment, or hospitals at simulated landmarks. Read the generated addresses in the registry. Choose **Registered staff account** at sign-in with that address and the local demo password. Each new ambulance gets a driver and paramedic. Each new facility gets its own manager.
+Sign in as admin to register ambulances with crew skills and equipment, or hospitals at simulated landmarks. Read the generated addresses in the registry. Choose **Registered account** at sign-in with that address and the local demo password. Each new ambulance gets a driver and paramedic. Each new facility gets its own manager.
 
 To compare units, start RG-01 at D Ground and RG-20 at Clock Tower using driver-rg-20@rescuegrid.test in a separate tab. Refresh both positions before assignment. Verify a report near Clock Tower with no requirements to compare times. Select monitor on another report to see RG-20 excluded. Use the reason field to choose a slower eligible unit. Publish free counts at both facilities to compare destinations. Travel times are fictional exercise estimates with no live traffic or response delay.
 

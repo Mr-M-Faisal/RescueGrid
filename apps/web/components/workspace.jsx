@@ -1,6 +1,7 @@
 "use client";
 import { useTranslate } from "@/lib/locale";
 
+import { Signup, Account, Administration } from "./accounts";
 import { Inbox, Recovery } from "./recovery";
 import { Registry, Eta } from "./allocation";
 import { Standby } from "./standby";
@@ -21,6 +22,8 @@ export default function Workspace({ role }) {
   const tr = useTranslate();
 
   const login = role === "login";
+  const [signup, register] = useState(false),
+    [address, fill] = useState("");
   const [selected, select] = useState("citizen"),
     [data, set] = useState(null),
     [error, warn] = useState(""),
@@ -104,7 +107,10 @@ export default function Workspace({ role }) {
       connect(true);
       load();
     });
-    socket.on("disconnect", () => connect(false));
+    socket.on("disconnect", (reason) => {
+      connect(false);
+      if (reason === "io server disconnect") load();
+    });
     socket.on("connect_error", () => {
       connect(false);
       load();
@@ -144,6 +150,7 @@ export default function Workspace({ role }) {
         return;
       }
       await refresh.current();
+      return result;
     } catch (e) {
       warn(e.message);
     } finally {
@@ -164,6 +171,19 @@ export default function Workspace({ role }) {
       {error && <p className="error">{tr(error)}</p>}
     </div>
   );
+  if (login && signup)
+    return (
+      <main className="wrap">
+        <Signup
+          cancel={() => register(false)}
+          done={(email) => {
+            fill(email);
+            select("registered");
+            register(false);
+          }}
+        />
+      </main>
+    );
   if (login)
     return (
       <main className="wrap">
@@ -185,9 +205,7 @@ export default function Workspace({ role }) {
           <label>
             {tr("Demo account")}
             <select value={selected} onChange={(e) => select(e.target.value)}>
-              <option value="registered">
-                {tr("Registered staff account")}
-              </option>
+              <option value="registered">{tr("Registered account")}</option>
               {Object.entries(roles).map(([k, v]) => (
                 <option value={k} key={k}>
                   {tr(v)}
@@ -198,7 +216,13 @@ export default function Workspace({ role }) {
           {selected === "registered" && (
             <label>
               {tr("Demo address")}
-              <input name="account" type="email" required />
+              <input
+                name="account"
+                autoComplete="username"
+                type="email"
+                required
+                defaultValue={address}
+              />
             </label>
           )}
           <label>
@@ -210,9 +234,26 @@ export default function Workspace({ role }) {
               autoComplete="current-password"
             />
           </label>
-          <p>{tr("Use DEMO_PASSWORD from your local .env file.")}</p>
+          <p>
+            {tr(
+              selected === "registered"
+                ? "Use the password set for your simulation account."
+                : "Use DEMO_PASSWORD from your local .env file.",
+            )}
+          </p>
           {message}
           <Button disabled={busy}>{tr("Open dashboard")}</Button>
+          <Button
+            type="button"
+            disabled={busy}
+            variant="outline"
+            onClick={() => {
+              warn("");
+              register(true);
+            }}
+          >
+            {tr("Create citizen account")}
+          </Button>
         </form>
       </main>
     );
@@ -253,6 +294,10 @@ export default function Workspace({ role }) {
           <h2>
             {tr(roles[role])} {tr("dashboard")}
           </h2>
+          <Account account={data.account} />
+          {role === "admin" && (
+            <Administration data={data} act={act} busy={busy} />
+          )}
           {["dispatcher", "admin"].includes(role) && (
             <>
               <Analytics />
@@ -286,7 +331,12 @@ export default function Workspace({ role }) {
           )}
           {role === "admin" ? (
             <>
-              <Registry rows={data.registry} act={act} busy={busy} />
+              <Registry
+                organizations={data.organizations}
+                rows={data.registry}
+                act={act}
+                busy={busy}
+              />
               <Audit entries={data.audit} />
             </>
           ) : (

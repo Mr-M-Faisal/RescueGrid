@@ -1,5 +1,25 @@
 # One application for Faisalabad
 
+## Milestone 13 · Account authority
+
+```mermaid
+flowchart LR
+  Signup[Public signup] --> Citizen[Citizen only]
+  Admin[System admin] --> Staff[Staff and resource provisioning]
+  Citizen --> Login[Single sign-in]
+  Staff --> Login
+  Login --> Redis[Expiring session]
+  Redis --> Guard{Current account matches}
+  Guard -->|No| Deny[Clear dashboard and sign in again]
+  Guard -->|Yes| Scope[Role, organization and record access]
+  Scope --> Team[Hospital membership or assigned crew]
+  Scope --> Fleet[Shift start and dispatch area]
+  Change[Password or access change] --> Commit[Increment generation and audit]
+  Commit --> Disconnect[Disconnect account sockets]
+```
+
+Hospital sockets join their facility room. Paramedics receive inventory refreshes and individual mission updates. Dashboard reads recheck record scope. New dispatch decisions check the corrected scene longitude against the provider area even for manual overrides. The synthetic research fixture continues to use its original citywide assumptions.
+
 ## Milestone 12 · Dispatcher review
 
 ```mermaid
@@ -88,15 +108,15 @@ Solid lines are implemented. Development uses two loopback ports. HTTPS mode run
 
 | Route | Read scope | Allowed now | Planned authority |
 |---|---|---|---|
-| /citizen | Own reports | Submit and track | Citizen-only registration |
+| /citizen | Own reports | Register, submit and track | Account recovery |
 | /report and /track | One guest link | Submit, status, landmark answer and approximate travel time | Private notifications |
 | /dispatcher | Single demo area | Review duplicates and alerts, verify, assign and release each casualty, replay exercises, inspect forecasts, review coverage, confirm moves and export reports | Multiple areas |
 | /driver | Own vehicle missions | Shift, foreground GPS, simulation, mission transitions, standby decisions, refusal and breakdown reports | Post-scene assistance |
 | /paramedic | Linked ambulance | Referrals, no transport and simulated handover | Multiple crews |
-| /hospital | Managed facility | Publish capacity, decide referrals, confirm receipt | Multiple facilities |
-| /admin | Operational history | Register units and hospitals, read audit, replay exercises, train demand models, manage sites, run studies and export reports | Organizations |
+| /hospital | Organization's facility | Publish capacity, decide referrals, confirm receipt | Multiple facilities |
+| /admin | Network and directory | Manage accounts, settings and organizations, register units and hospitals, read audit, replay exercises, train demand models, manage sites, run studies and export reports | Delegated administration |
 
-API sessions authorize one role. The URL selects a view only. Add organization and area checks before adding another organization. Staff provisioning will be administrative.
+API sessions authorize one role. The URL selects a view only. Hospital membership grants one facility. Crew access still requires the linked unit. Dispatchers supervise the entire demonstration network.
 
 ### Current incident lifecycle
 

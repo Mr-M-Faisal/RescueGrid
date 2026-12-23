@@ -6,7 +6,13 @@ Use JSON and send Authorization with Bearer and the sign-in token. Tokens live i
 |---|---|
 | GET /health | Process identity and simulation flag |
 | GET /health/ready | Database name, PostGIS version and Redis PONG |
-| POST /login | email and password return id, role and opaque token |
+| POST /register | Strict alias and password body. Returns id, fictional email and citizen role. |
+| POST /login | email and password return id, role, organization, organization_name, area, generation and opaque token. |
+| POST /account/password | Send current and next. A successful change returns 204 and invalidates all prior sessions. |
+| POST /management/organization | Admin sends name and area (Citywide, West or East). Returns the fleet organization ID. |
+| POST /management/staff | Admin sends alias, password, role and organization ID. Hospital staff require a facility organization and dispatchers require the central network. |
+| POST /management/access | Admin supplies id, enabled and current generation. Conflicting changes return 409. |
+| POST /management/settings | Admin supplies signup, hours (1–24) and revision. A stale revision returns 409. |
 | POST /logout | Invalidate this token and disconnect its sockets, 204 |
 | GET /dashboard/:role | Authorized incidents and role-scoped fleet including duty and availability |
 | POST /guest/reports | Public report payload plus a random 32-byte key encoded as 64 lowercase hex digits. Repeat both key and UUID on retry. Limit 20 attempts per IP per minute. |
@@ -31,6 +37,14 @@ Use JSON and send Authorization with Bearer and the sign-in token. Tokens live i
 Fire, Flood and Industrial accident are review-only. Verification and assignment are blocked. During review a citizen or guest sees `clarification: true` for a pending landmark request. Only the dispatcher receives the proposed landmark, current correction and original coordinates together. The change is explicit. Verification, linking or closure ends the opportunity to answer while the report is outside the open review state. Repeating a saved reply has no further effect.
 
 The dispatcher dashboard includes enabled stations and unreviewed referral failures, including the stage, resource, decision time and optional decline reason. Each hospital and destination recommendation includes `age_seconds` at read time (null before publication) and a `services` array. POST /capacity accepts any unique subset of beds, icu and ventilators. An empty list pauses all services. Omitting the field preserves the list. Requests and acceptance require an enabled service, fresh inventory and a free slot.
+
+### Accounts
+
+Aliases use 3–31 ASCII letters, digits or hyphens and start with a letter. Passwords must have at least 12 characters after trimming and at most 128 total. The server lowercases aliases and generates addresses in separate citizen.test and staff.test domains. Extra signup or management fields are rejected. Registration and password changes share a 15-attempt limit per IP per minute. Signup can be paused without disabling sign-in or guest reporting.
+
+GET /dashboard/:role includes the authorized account. Only admins receive accounts, organizations and settings. Directory records exclude password hashes and tokens. POST /registry for a unit accepts organization, defaulting to the central network. Registering a hospital also creates its organization. Account and settings writes commit their audit records before live invalidation. After a lost response, check the directory or sign in before repeating a change. Unique addresses and organization names prevent duplicate records.
+
+### Recovery
 
 All three recovery actions require a reason of 4–160 trimmed characters. Repeating the same action, assignment and reason by the same actor is idempotent. Driver actions on /missions/:id/:action must include the active assignment ID in assignment. Recovery is available only before the scene event. No transport or handover is silently reversed.
 
@@ -107,6 +121,6 @@ Each snapshot contains named tables with columns and rows. Null denotes unavaila
 
 ## Milestone 9 transport contract
 
-The API accepts the configured loopback web origin or requests without an Origin header. Foreign browser origins receive 403. Authenticated requests require the Bearer scheme and a valid 48-character session token. Authorization still comes from the Redis session. Responses use no-store, nosniff, no-referrer and a restrictive content security policy. Invalid JSON receives a generic 400. No locale parameters, role grants or schema changes are required.
+The API accepts the configured loopback web origin or requests without an Origin header. Foreign browser origins receive 403. Authenticated requests require the Bearer scheme and a valid 48-character session token. Express checks the Redis session against the enabled database account, generation, role and organization on each request and socket connection. Responses use no-store, nosniff, no-referrer and a restrictive content security policy. Invalid JSON receives a generic 400. No locale parameters, role grants or schema changes are required.
 
 After a successful shift move the driver receives immediate invalidation. Dispatcher invalidations are batched over 80 ms. Refresh represents an instruction to re-read authorized state. Consumers must tolerate duplicate or coalesced events. Shift start and end still notify the audit audience. A failed read does not authorize a write. An ambiguous report submission can be retried in the same form using the original request identifier and guest key.

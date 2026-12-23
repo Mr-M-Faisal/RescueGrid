@@ -493,6 +493,41 @@ article h3 {
 .failures button {
   margin-inline-end: 0.6rem;
 }
+.accessPanel,
+.accountBox {
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+.accountBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.accountBox form {
+  flex-basis: 100%;
+}
+.accessPanel details {
+  padding-block: 0.8rem;
+  border-bottom: 1px solid currentColor;
+}
+.accessPanel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.accessPanel form,
+.accountBox form {
+  max-width: 36rem;
+}
+.accountList {
+  max-height: 26rem;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.75rem;
+  padding: 0.25rem;
+}
 .geoMark.incident {
   background: #bd412c;
 }

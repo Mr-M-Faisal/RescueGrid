@@ -39,8 +39,8 @@ export async function overview(user) {
     `SELECT h.*,ST_X(h.location::geometry) lng,ST_Y(h.location::geometry) lat,
  floor(extract(epoch FROM now()-h.updated_at))::int age_seconds,coalesce(updated_at>now()-interval '15 minutes',false) fresh,
  (SELECT count(*) FROM referrals WHERE hospital=h.id AND status IN ('Accepted','Transporting')) reserved
- FROM hospitals h WHERE $1!='hospital' OR manager=$2 ORDER BY h.id`,
-    [user.role, user.id],
+ FROM hospitals h WHERE $1!='hospital' OR h.id=$2 ORDER BY h.id`,
+    [user.role, user.hospital],
   );
   return { hospitals: rows };
 }
@@ -64,12 +64,12 @@ export function coordinate(app, { io, fail, change }) {
       .parse(body);
     await transaction(async (db) => {
       const result = await db.query(
-        "UPDATE hospitals SET beds=$1,icu=$2,ventilators=$3,services=coalesce($6,services),updated_at=now(),revision=revision+1 WHERE manager=$4 AND revision=$5",
+        "UPDATE hospitals SET beds=$1,icu=$2,ventilators=$3,services=coalesce($6,services),updated_at=now(),revision=revision+1 WHERE id=$4 AND revision=$5",
         [
           data.beds,
           data.icu,
           data.ventilators,
-          user.id,
+          user.hospital,
           data.revision,
           data.services,
         ],
@@ -78,7 +78,9 @@ export function coordinate(app, { io, fail, change }) {
         fail(409, "Capacity changed. Reload and review current counts.");
       await audit(db, user, "Capacity published", data);
     });
-    io.to(["coordination", "dispatch", "audit"]).emit("refresh");
+    io.to(["hospital:" + user.hospital, "inventory", "dispatch", "audit"]).emit(
+      "refresh",
+    );
     res.json(await overview(user));
   });
   app.post("/missions/:id/:action", async ({ user, body, params }, res) => {
@@ -160,7 +162,7 @@ export function coordinate(app, { io, fail, change }) {
  WHERE r.incident=$1 AND r.status IN ('Pending','Accepted','Transporting') FOR UPDATE OF r`,
           [id],
         );
-        if (!ref || (role === "hospital" && ref.manager !== user.id))
+        if (!ref || (role === "hospital" && ref.hospital !== user.hospital))
           fail(403, "Referral unavailable");
         if (ref.id !== body?.referral || ref.expired)
           fail(409, "Referral changed or expired");
@@ -223,7 +225,9 @@ export function coordinate(app, { io, fail, change }) {
         if (audiences)
           io.to([
             "dispatch",
-            "coordination",
+            "inventory",
+            "hospital:" + audiences.hospital,
+            "user:" + audiences.paramedic,
             "audit",
             "user:" + audiences.driver,
             "user:" + audiences.citizen,
@@ -241,7 +245,7 @@ async function expire(id) {
     const {
       rows: [audiences],
     } = await db.query(
-      `SELECT v.driver,r.citizen,ARRAY(SELECT w.citizen FROM incidents x JOIN reports w ON w.incident=x.id WHERE x.merged_into=coalesce(i.parent_id,i.id) AND w.citizen IS NOT NULL) linked FROM incidents i JOIN mission_reports r ON r.incident=i.id JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle WHERE i.id=$1 AND a.released_at IS NULL FOR UPDATE OF i`,
+      `SELECT v.driver,v.paramedic,r.citizen,ARRAY(SELECT w.citizen FROM incidents x JOIN reports w ON w.incident=x.id WHERE x.merged_into=coalesce(i.parent_id,i.id) AND w.citizen IS NOT NULL) linked FROM incidents i JOIN mission_reports r ON r.incident=i.id JOIN assignments a ON a.incident=i.id JOIN vehicles v ON v.code=a.vehicle WHERE i.id=$1 AND a.released_at IS NULL FOR UPDATE OF i`,
       [id],
     );
     const {
@@ -268,6 +272,6 @@ async function expire(id) {
       [id],
     );
     await notify(db, "Referral expired", "expiry:" + ref.id, id);
-    return audiences;
+    return { ...audiences, hospital: ref.hospital };
   });
 }

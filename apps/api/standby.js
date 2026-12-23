@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { covers } from "../../packages/contracts/index.js";
 import { z } from "zod";
 import { pool, transaction } from "./db.js";
 import { audit } from "./coordination.js";
@@ -39,10 +40,10 @@ async function preview(db, input, fail) {
     "SELECT * FROM standby_sites WHERE enabled ORDER BY id",
   );
   const { rows: units } =
-    await db.query(`SELECT v.code name,v.driver,v.skills,v.equipment,s.id shift,
+    await db.query(`SELECT v.code name,o.area,v.driver,v.skills,v.equipment,s.id shift,
  ST_X(v.position::geometry) lng,ST_Y(v.position::geometry) lat,
  (SELECT count(*)::int FROM standby_orders WHERE shift=s.id AND outcome IS DISTINCT FROM 'declined') moves
- FROM vehicles v JOIN shifts s ON s.vehicle=v.code AND s.ended_at IS NULL
+ FROM vehicles v JOIN organizations o ON o.id=v.organization JOIN shifts s ON s.vehicle=v.code AND s.ended_at IS NULL
  WHERE v.on_duty AND v.paramedic IS NOT NULL AND v.located_at>clock_timestamp()-interval '30 seconds'
  AND NOT EXISTS(SELECT FROM assignments WHERE vehicle=v.code AND released_at IS NULL)
  AND NOT EXISTS(SELECT FROM standby_orders WHERE vehicle=v.code AND outcome IS NULL) ORDER BY v.code`);
@@ -60,7 +61,9 @@ async function preview(db, input, fail) {
     : [];
   units.forEach((u, i) => {
     u.times = roads[i].times;
-    u.options = roads[i].options.map((m) => ({ ...m, site: sites[m.site].id }));
+    u.options = roads[i].options
+      .filter((m) => covers(u.area, sites[m.site].lng))
+      .map((m) => ({ ...m, site: sites[m.site].id }));
     u.fixed = input.fixed[u.name];
   });
   const plan = optimize(units, weights, rules);
@@ -69,6 +72,7 @@ async function preview(db, input, fail) {
     jobs.map((job, j) => ({
       slots: 1,
       times: units.map((u, i) =>
+        covers(u.area, job.lng) &&
         job.needs.every((item) => [...u.skills, ...u.equipment].includes(item))
           ? roads[i].jobs[j]
           : null,

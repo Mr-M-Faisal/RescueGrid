@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { pool, transaction, hash } from "./db.js";
 import { rank, summary, route } from "./routing.js";
-import { capabilities, areas } from "../../packages/contracts/index.js";
+import { capabilities, areas, covers } from "../../packages/contracts/index.js";
 const skills = z.array(z.enum(capabilities.skills)).min(1);
 const equipment = z.array(z.enum(capabilities.equipment));
 const base = z.enum(Object.keys(areas));
 const unit = z.object({
   kind: z.literal("unit"),
+  organization: z.number().int().positive().default(1),
   code: z.string().regex(/^RG-[0-9]{2,5}$/),
   skills,
   equipment,
@@ -20,30 +21,51 @@ export const requirements = z
   .array(z.enum([...capabilities.skills, ...capabilities.equipment]))
   .max(6)
   .default([]);
+export async function hospitalOrg(db, id) {
+  const {
+    rows: [org],
+  } = await db.query(
+    "INSERT INTO organizations(hospital,name) SELECT id,name FROM hospitals WHERE id=$1 ON CONFLICT(hospital) DO UPDATE SET name=excluded.name RETURNING id",
+    [id],
+  );
+  return org.id;
+}
 export async function register(db, input) {
   const data = z.discriminatedUnion("kind", [unit, facility]).parse(input);
   const accounts = [];
-  async function account(role, tag) {
+  async function account(role, tag, org = data.organization) {
     const email = role + "-" + tag + "@rescuegrid.test";
     const {
       rows: [user],
     } = await db.query(
-      "INSERT INTO users(email,role,password_hash) VALUES($1,$2,$3) RETURNING id",
-      [email, role, await hash(process.env.DEMO_PASSWORD)],
+      "INSERT INTO users(email,role,password_hash,organization) VALUES($1,$2,$3,$4) RETURNING id",
+      [email, role, await hash(process.env.DEMO_PASSWORD), org],
     );
     accounts.push(email);
     return user.id;
   }
   if (data.kind === "unit") {
+    if (
+      !(
+        await db.query(
+          "SELECT FROM organizations WHERE id=$1 AND hospital IS NULL",
+          [data.organization],
+        )
+      ).rowCount
+    )
+      throw Object.assign(Error("Choose a fleet organization"), {
+        status: 400,
+      });
     const tag = data.code.toLowerCase();
     await db.query(
-      "INSERT INTO vehicles(code,driver,paramedic,equipment,skills,on_duty) VALUES($1,$2,$3,$4,$5,false)",
+      "INSERT INTO vehicles(code,driver,paramedic,equipment,skills,on_duty,organization) VALUES($1,$2,$3,$4,$5,false,$6)",
       [
         data.code,
         await account("driver", tag),
         await account("paramedic", tag),
         data.equipment,
         data.skills,
+        data.organization,
       ],
     );
   } else {
@@ -55,7 +77,7 @@ export async function register(db, input) {
     );
     await db.query("UPDATE hospitals SET manager=$2 WHERE id=$1", [
       h.id,
-      await account("hospital", h.id),
+      await account("hospital", h.id, await hospitalOrg(db, h.id)),
     ]);
   }
   return accounts;
@@ -79,16 +101,17 @@ async function units(db, id) {
   const incident = await scene(db, id);
   if (!incident) return [];
   const { rows } =
-    await db.query(`SELECT v.code name, EXISTS(SELECT FROM vehicles other WHERE other.code<>v.code AND other.on_duty AND other.located_at>clock_timestamp()-interval '30 seconds' AND ST_DWithin(v.position,other.position,2000) AND NOT EXISTS(SELECT FROM assignments WHERE vehicle=other.code AND released_at IS NULL)) nearby,v.skills,v.equipment,v.paramedic,v.on_duty,
+    await db.query(`SELECT v.code name,o.area, EXISTS(SELECT FROM vehicles other WHERE other.code<>v.code AND other.on_duty AND other.located_at>clock_timestamp()-interval '30 seconds' AND ST_DWithin(v.position,other.position,2000) AND NOT EXISTS(SELECT FROM assignments WHERE vehicle=other.code AND released_at IS NULL)) nearby,v.skills,v.equipment,v.paramedic,v.on_duty,
  ST_X(v.position::geometry) lng,ST_Y(v.position::geometry) lat,
  v.located_at>clock_timestamp()-interval '30 seconds' fresh,
- EXISTS(SELECT FROM assignments WHERE vehicle=v.code AND released_at IS NULL) busy FROM vehicles v ORDER BY v.code`);
+ EXISTS(SELECT FROM assignments WHERE vehicle=v.code AND released_at IS NULL) busy FROM vehicles v JOIN organizations o ON o.id=v.organization ORDER BY v.code`);
   return rank(
     rows.map((v) => {
       const blocked = [];
       if (!v.on_duty) blocked.push("Off duty");
       else if (!v.fresh) blocked.push("Stale location");
       if (v.busy) blocked.push("Busy");
+      if (!covers(v.area, incident.lng)) blocked.push("Outside service area");
       if (!v.paramedic) blocked.push("No paramedic");
       for (const item of incident.needs)
         if (![...v.skills, ...v.equipment].includes(item))
@@ -207,7 +230,7 @@ export function allocation(app, { fail, io }) {
       );
       return created;
     });
-    io.to(["audit", "dispatch", "coordination"]).emit("refresh");
+    io.to(["audit", "dispatch", "inventory"]).emit("refresh");
     res.json({ accounts });
   });
   app.get("/plans/:id", async ({ params, user, query }, res) => {

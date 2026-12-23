@@ -16,12 +16,12 @@ import {
 import { coordinate, overview } from "./coordination.js";
 import express from "express";
 import { createServer } from "node:http";
-import { timingSafeEqual } from "node:crypto";
+import { matches, signup, manage, directoryData } from "./accounts.js";
 import { Server } from "socket.io";
 import { createClient } from "redis";
 import { z } from "zod";
 import pino from "pino";
-import { pool, transaction, hash, random, sessionKey } from "./db.js";
+import { pool, transaction, random, sessionKey } from "./db.js";
 import { publicRoutes, submit, fleet, shifts } from "./operations.js";
 const log = pino(),
   app = express();
@@ -85,6 +85,7 @@ app.get("/health/ready", async (_, res) => {
   );
   res.json({ ...rows[0], redis: await redis.ping() });
 });
+signup(app, { redis, io, fail });
 app.post("/login", async (req, res) => {
   const { email, password } = z
     .object({ email: z.email(), password: z.string().min(1).max(200) })
@@ -93,19 +94,26 @@ app.post("/login", async (req, res) => {
   const n = await redis.incr(key);
   if (n === 1) await redis.expire(key, 60);
   if (n > 60) fail(429, "Try again in one minute");
-  const u = (await pool.query("SELECT * FROM users WHERE email=$1", [email]))
-    .rows[0];
-  if (
-    !u ||
-    !timingSafeEqual(
-      Buffer.from(u.password_hash),
-      Buffer.from(await hash(password, u.password_hash.split(":")[0])),
-    )
-  )
+  const {
+    rows: [u],
+  } = await pool.query(
+    "SELECT a.*,u.password_hash,s.hours FROM account_access a JOIN users u USING(id) CROSS JOIN account_settings s WHERE lower(a.email)=lower($1) AND a.enabled",
+    [email],
+  );
+  if (!u || !(await matches(password, u.password_hash)))
     fail(401, "Check your demo password");
   const token = random(),
-    user = { id: u.id, role: u.role };
-  await redis.set(sessionKey(token), JSON.stringify(user), { EX: 28800 });
+    user = {
+      id: u.id,
+      role: u.role,
+      generation: u.generation,
+      organization: u.organization,
+      organization_name: u.organization_name,
+      area: u.area,
+    };
+  await redis.set(sessionKey(token), JSON.stringify(user), {
+    EX: 3600 * u.hours,
+  });
   res.json({ token, ...user });
 });
 async function authenticate(token) {
@@ -113,7 +121,14 @@ async function authenticate(token) {
     fail(401, "Sign in again");
   const user = JSON.parse(await redis.get(sessionKey(token)));
   if (!user) fail(401, "Sign in again");
-  return user;
+  const {
+    rows: [current],
+  } = await pool.query(
+    "SELECT id,role,generation,organization,organization_name,area,hospital FROM account_access WHERE id=$1 AND enabled AND generation=$2 AND role=$3 AND organization IS NOT DISTINCT FROM $4",
+    [user.id, user.generation, user.role, user.organization],
+  );
+  if (!current) fail(401, "Sign in again");
+  return current;
 }
 io.use(async (socket, next) => {
   try {
@@ -127,7 +142,8 @@ io.on("connection", (socket) => {
   const { id, role } = socket.data;
   socket.join(["user:" + id, sessionKey(socket.handshake.auth.token)]);
   if (role === "dispatcher") socket.join("dispatch");
-  if (["hospital", "paramedic"].includes(role)) socket.join("coordination");
+  if (role === "hospital") socket.join("hospital:" + socket.data.hospital);
+  if (role === "paramedic") socket.join("inventory");
   if (role === "admin") socket.join("audit");
   const timer = setInterval(async () => {
     try {
@@ -145,6 +161,7 @@ app.use(async (req, res, next) => {
   req.user = await authenticate(req.token);
   next();
 });
+manage(app, { redis, io, fail });
 intake(app, { fail, io });
 recovery(app, { io, fail });
 analytics(app, { io, fail });
@@ -197,9 +214,9 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
  LEFT JOIN report_reviews c ON c.incident=original.incident
  LEFT JOIN hospitals h ON h.id=f.hospital LEFT JOIN handovers t ON t.referral=f.id
  WHERE ($1='dispatcher' AND i.merged_into IS NULL) OR ($1='citizen' AND i.parent_id IS NULL AND r.citizen=$2) OR ($1='driver' AND v.driver=$2)
- OR ($1='paramedic' AND v.paramedic=$2) OR ($1='hospital' AND h.manager=$2 AND f.status NOT IN ('Declined','Expired'))
+ OR ($1='paramedic' AND v.paramedic=$2) OR ($1='hospital' AND h.id=$3 AND f.status NOT IN ('Declined','Expired'))
  ORDER BY i.id DESC`,
-    [user.role, user.id],
+    [user.role, user.id, user.hospital],
   );
   await Promise.all(
     rows.map(async (item) => {
@@ -217,6 +234,8 @@ app.get("/dashboard/:role", async ({ params, user }, res) => {
   );
   res.json({
     incidents: rows,
+    account: user,
+    ...(user.role === "admin" ? await directoryData() : {}),
     ...(await inbox(user)),
     ...(user.role === "dispatcher"
       ? { reviews: await reviewQueue(), ...(await deskReview()) }
@@ -231,7 +250,7 @@ async function change(res, user, fn) {
     const {
       rows: [row],
     } = await db.query(
-      `SELECT i.id,CASE WHEN i.merged_into IS NULL THEN i.status ELSE cp.public_status END status,r.citizen,v.driver,cp.root FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN mission_reports r ON i.id=r.incident LEFT JOIN assignments a ON a.incident=i.id AND a.released_by IS NULL LEFT JOIN vehicles v ON a.vehicle=v.code WHERE i.id=$1`,
+      `SELECT i.id,CASE WHEN i.merged_into IS NULL THEN i.status ELSE cp.public_status END status,r.citizen,v.driver,v.paramedic,(SELECT hospital FROM referrals WHERE incident=i.id ORDER BY id DESC LIMIT 1) facility,cp.root FROM incidents i JOIN case_progress cp ON cp.id=i.id JOIN mission_reports r ON i.id=r.incident LEFT JOIN assignments a ON a.incident=i.id AND a.released_by IS NULL LEFT JOIN vehicles v ON a.vehicle=v.code WHERE i.id=$1`,
       [id],
     );
     if (!existing)
@@ -267,7 +286,9 @@ async function change(res, user, fn) {
   io.to([
     "dispatch",
     "audit",
-    ...(driver ? ["coordination"] : []),
+    ...(result.paramedic ? ["user:" + result.paramedic] : []),
+    ...(result.facility ? ["hospital:" + result.facility] : []),
+    ...(status === "Accepted" ? ["inventory"] : []),
     "user:" + citizen,
     ...linked.rows.map((row) => "user:" + row.citizen),
     "user:" + driver,

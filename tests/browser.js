@@ -135,6 +135,11 @@ try {
             () => document.documentElement.scrollWidth <= window.innerWidth,
           ),
         );
+        // The result renders before the refreshed catalog contains its ID.
+        await trainer
+          .getByLabel("Saved comparisons")
+          .locator("option:checked:not([disabled])")
+          .waitFor({ state: "attached" });
         const study = await trainer
           .getByLabel("Saved comparisons")
           .inputValue();

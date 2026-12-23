@@ -8,6 +8,15 @@ Use fictional details only. Begin by identifying the app as an academic simulati
 2. For the live exercise, follow the [Windows setup](../README.md) and start the local application if it is stopped. Check readiness, local routing and a saved seed-42 forecast. Reserve separate tabs for each role using the sign-in page. Use only synthetic shifts and capacity in a dedicated demo environment.
 3. Confirm the demo driver is free, the hospital can publish a free bed and there are no conflicting open assignments. Do not clear an existing database to prepare the demo.
 
+## Accounts and access rehearsal
+
+Use the isolated HTTPS test setup or separate browser profiles for each role. Never project the sign-in values. Start with a fictional citizen alias. Sign in, change the test password and re-enter the citizen dashboard with the new password.
+
+1. In a second profile, sign in as administrator. Search Accounts and access for the alias. Suspend it and show that the first profile loses the dashboard. Restore access and demonstrate a fresh login.
+2. Provision a hospital colleague under Canal Simulation Hospital. Sign in separately and verify that only this facility's inventory appears. A different dashboard URL must be denied.
+3. Create a West fleet organization and register a new unit under it. Try a shift start at Canal Road, then at Clock Tower. Verify a fictional Canal Road incident and inspect the exclusion. Use a citywide crew for that mission.
+4. In a disposable exercise only, pause citizen registration, check the refusal and re-enable it. Inspect the admin audit without sharing addresses, session tokens or passwords.
+
 ## Dispatch and hospital rehearsal
 
 Use a separate fictional Fire report. Keep its guest tracking link off the presentation screen. Ask for a landmark, reply with D Ground, then apply the correction from the dispatcher tab. Compare the original and corrected locations and close without dispatch. Hide the station and hospital markers to inspect overlapping pins.

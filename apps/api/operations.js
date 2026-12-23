@@ -4,7 +4,12 @@ import { audit } from "./coordination.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { pool, transaction } from "./db.js";
-import { areas, categories, bounds } from "../../packages/contracts/index.js";
+import {
+  areas,
+  categories,
+  bounds,
+  covers,
+} from "../../packages/contracts/index.js";
 
 const point = z.tuple([
   z.number().min(bounds[0]).max(bounds[2]),
@@ -156,6 +161,18 @@ export function shifts(app, { fail, io }) {
           if (!result.rowCount)
             fail(409, "Position is outdated or shift changed");
           return;
+        }
+        if (action === "start") {
+          if (!covers(user.area, coords[0])) fail(403, "Outside service area");
+          if (
+            (
+              await db.query(
+                "SELECT FROM users WHERE id IN ($1,$2) AND NOT enabled",
+                [v.driver, v.paramedic],
+              )
+            ).rowCount
+          )
+            fail(409, "Crew account suspended");
         }
         if (action === "start")
           await db.query("INSERT INTO shifts(vehicle,driver) VALUES($1,$2)", [

@@ -39,13 +39,19 @@ async function database(seed) {
         await db.query("INSERT INTO migrations VALUES ($1)", [name]);
       }
       if (!seed) return;
-      const { register } = await import("../apps/api/allocation.js");
+      const { register, hospitalOrg } =
+        await import("../apps/api/allocation.js");
       if (!process.env.DEMO_PASSWORD) throw Error("Set DEMO_PASSWORD in .env");
       for (const role of Object.keys(roles)) {
         const email = role + "@rescuegrid.test";
         const result = await db.query(
-          "INSERT INTO users(email,role,password_hash) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id",
-          [email, role, await hash(process.env.DEMO_PASSWORD)],
+          "INSERT INTO users(email,role,password_hash,organization) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id",
+          [
+            email,
+            role,
+            await hash(process.env.DEMO_PASSWORD),
+            role === "citizen" ? null : 1,
+          ],
         );
         if (role === "driver" && result.rowCount)
           await db.query(
@@ -59,6 +65,16 @@ async function database(seed) {
       await db.query(
         "INSERT INTO hospitals(name,manager) SELECT 'Canal Simulation Hospital',id FROM users WHERE email='hospital@rescuegrid.test' AND role='hospital' ON CONFLICT DO NOTHING",
       );
+      const {
+        rows: [primary],
+      } = await db.query(
+        "SELECT h.id,h.manager FROM hospitals h JOIN users u ON u.id=h.manager WHERE u.email='hospital@rescuegrid.test'",
+      );
+      if (primary)
+        await db.query(
+          "UPDATE users SET organization=$1 WHERE id=$2 AND organization IS DISTINCT FROM $1",
+          [await hospitalOrg(db, primary.id), primary.manager],
+        );
       if (!(await db.query("SELECT FROM vehicles WHERE code='RG-20'")).rowCount)
         await register(db, {
           kind: "unit",

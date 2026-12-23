@@ -1267,6 +1267,216 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
       }
     },
   );
+  await t.test(
+    "Citizen signup, password rotation, access and session policy",
+    async () => {
+      const password = crypto.randomUUID(),
+        alias = "exercise-reader";
+      const signup = { alias, password };
+      await call(null, "/register", { ...signup, role: "admin" }, 400);
+      await call(null, "/register", { ...signup, organization: 1 }, 400);
+      await call(null, "/register", { ...signup, password: "x" }, 400);
+      const person = await call(null, "/register", signup);
+      assert.equal(person.role, "citizen");
+      await call(
+        null,
+        "/register",
+        { alias: alias.toUpperCase(), password },
+        409,
+      );
+      const login = async (password, status = 200) =>
+        call(null, "/login", { email: person.email, password }, status);
+      const session = await login(password);
+      assert.equal(session.organization, null);
+      tokens.reader = session.token;
+      assert.equal(
+        (await call("reader", "/dashboard/citizen")).incidents.length,
+        0,
+      );
+      await call("reader", "/management/access", { id: person.id }, 403);
+      const next = crypto.randomUUID();
+      await call(
+        "reader",
+        "/account/password",
+        { current: "invalid", next },
+        400,
+      );
+      await call(
+        "reader",
+        "/account/password",
+        { current: password, next },
+        204,
+      );
+      await call("reader", "/dashboard/citizen", null, 401);
+      await login(password, 401);
+      tokens.reader = (await login(next)).token;
+      const socket = io(url, { auth: { token: tokens.reader } });
+      sockets.push(socket);
+      await once(socket, "connect", { signal: AbortSignal.timeout(4000) });
+      const admin = await dash("admin");
+      assert.ok(!JSON.stringify(admin).includes(next));
+      assert.ok(!JSON.stringify(admin).includes("password_hash"));
+      const access = (id, enabled, generation, status) =>
+        call(
+          "admin",
+          "/management/access",
+          { id, enabled, generation },
+          status,
+        );
+      await access(admin.account.id, false, 0, 403);
+      const disconnected = once(socket, "disconnect", {
+        signal: AbortSignal.timeout(5000),
+      });
+      await access(person.id, false, 1);
+      await disconnected;
+      await login(next, 401);
+      await access(person.id, true, 1, 409);
+      await access(person.id, true, 2);
+      await call("reader", "/dashboard/citizen", null, 401);
+      await login(next);
+      const settings = { signup: false, hours: 2, revision: 0 };
+      await call("admin", "/management/settings", settings);
+      await call("admin", "/management/settings", settings, 409);
+      await call(null, "/register", { ...signup, alias: "paused-test" }, 403);
+      await call("admin", "/management/settings", {
+        signup: true,
+        hours: 8,
+        revision: 1,
+      });
+    },
+  );
+  await t.test(
+    "Hospital team isolation, staff restrictions and geographic eligibility",
+    async () => {
+      const admin = await dash("admin");
+      const facility = admin.organizations.find((o) => o.hospital);
+      const password = crypto.randomUUID(),
+        alias = "shift-worker";
+      const data = {
+        alias,
+        password,
+        organization: facility.id,
+        role: "hospital",
+      };
+      await call("citizen", "/management/staff", data, 403);
+      await call(
+        "admin",
+        "/management/staff",
+        { ...data, organization: 1 },
+        400,
+      );
+      await call("admin", "/management/staff", { ...data, role: "admin" }, 400);
+      const staff = await call("admin", "/management/staff", data);
+      const session = await call(null, "/login", {
+        email: staff.email,
+        password,
+      });
+      tokens.worker = session.token;
+      const home = await call("worker", "/dashboard/hospital");
+      assert.deepEqual(
+        home.hospitals.map((h) => h.id),
+        [facility.hospital],
+      );
+      const other = admin.organizations.find(
+        (o) => o.hospital && o.id !== facility.id,
+      );
+      const before = (
+        await alternate.query("SELECT revision FROM hospitals WHERE id=$1", [
+          other.hospital,
+        ])
+      ).rows[0];
+      await call("worker", "/capacity", {
+        beds: 8,
+        icu: 2,
+        ventilators: 1,
+        revision: home.hospitals[0].revision,
+      });
+      assert.deepEqual(
+        (
+          await alternate.query("SELECT revision FROM hospitals WHERE id=$1", [
+            other.hospital,
+          ])
+        ).rows[0],
+        before,
+      );
+      assert.equal((await dash("hospital")).hospitals[0].beds, 8);
+      await call("admin", "/management/access", {
+        id: staff.id,
+        generation: 0,
+        enabled: false,
+      });
+      const primary = admin.accounts.find(
+        (a) => a.organization === facility.id,
+      );
+      await call(
+        "admin",
+        "/management/access",
+        { id: primary.id, generation: 0, enabled: false },
+        409,
+      );
+      const provider = await call("admin", "/management/organization", {
+        name: "Test west service",
+        area: "West",
+      });
+      const unit = {
+        kind: "unit",
+        code: "RG-763",
+        skills: ["basic"],
+        equipment: [],
+        organization: provider.id,
+      };
+      await call(
+        "admin",
+        "/registry",
+        { ...unit, organization: facility.id },
+        400,
+      );
+      const { accounts } = await call("admin", "/registry", unit);
+      const driver = await call(null, "/login", {
+        email: accounts[0],
+        password: env.DEMO_PASSWORD,
+      });
+      tokens.west = driver.token;
+      assert.equal(driver.organization, provider.id);
+      await call("west", "/shift/start", { point: [73.13, 31.43] }, 403);
+      await call("west", "/shift/start", { point: [73.08, 31.42] });
+      await call(
+        "admin",
+        "/management/access",
+        { id: driver.id, generation: 0, enabled: false },
+        409,
+      );
+      const { id } = await call("citizen", "/reports", {
+        ...body,
+        landmark: "Canal Road",
+        point: [73.13, 31.43],
+        requestId: crypto.randomUUID(),
+      });
+      await call("dispatcher", "/incidents/" + id + "/verify", {});
+      const plan = await call("dispatcher", "/plans/" + id);
+      assert.ok(
+        plan
+          .find((v) => v.name === unit.code)
+          .blocked.includes("Outside service area"),
+      );
+      await call(
+        "dispatcher",
+        "/incidents/" + id + "/assign",
+        { vehicle: unit.code, reason: "Test alternate" },
+        409,
+      );
+      await call("west", "/shift/end", {});
+      const medic = (await dash("admin")).accounts.find(
+        (a) => a.email === accounts[1],
+      );
+      await call("admin", "/management/access", {
+        id: medic.id,
+        enabled: false,
+        generation: 0,
+      });
+      await call("west", "/shift/start", { point: [73.08, 31.42] }, 409);
+    },
+  );
 });
 
 test("Nearer unit can have a slower road route", async () => {

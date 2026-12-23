@@ -54,3 +54,12 @@ export const reportStatuses = [
 export const reportConditions = ["Baseline", "Surge", "Closure", "Outage"];
 
 export const escalationSeconds = 60;
+
+export const serviceAreas = ["Citywide", "West", "East"];
+export function covers(area, lng) {
+  return (
+    area === "Citywide" ||
+    (area === "West" && lng < 73.1) ||
+    (area === "East" && lng >= 73.1)
+  );
+}
