@@ -2,6 +2,10 @@
 
 A local academic simulation of ambulance coordination in Faisalabad, Pakistan. Use fictional data only. **This app cannot summon help.**
 
+## Milestone 19 · EC2 and production automation
+
+The [EC2 guide](docs/deployment/ec2.md) covers a private six-role demo, graph verification, CloudFormation, OIDC, ECR, SSM, backup recovery, CloudWatch and CloudPulse. The [deployment audit](docs/deployment-audit/README.md) records the earlier baseline. **No AWS deployment has been performed.** Pushes run validation only. A release requires manual dispatch, opt-in and configured environment approvals. The EC2 deployment uses the same Next.js app and Express API. Do not commit .local files, cloud sessions, road data or generated packages.
+
 ## Milestone 18 AWS configuration
 
 Use the [Lightsail staging guide](docs/deployment/aws.md) to prepare the private archive and review the CloudFormation template. Creating resources can incur charges. HTTPS starts restricted to the presenter's IP. The AWS instructions require a separate hostname and fresh credentials on the server.

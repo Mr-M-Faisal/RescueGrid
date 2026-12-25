@@ -39,9 +39,15 @@ try {
     (await fetch(document.querySelector("link[rel=manifest]").href)).json(),
   );
   assert.equal(manifest.display, "standalone");
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  // ready can resolve during activation, before clients.claim() completes.
+  await page.waitForFunction(async () => {
+    const controller = navigator.serviceWorker.controller;
+    return controller?.state === "activated" && Boolean(await caches.match("/offline.html"));
+  });
   await page.context().setOffline(true);
-  await page.goto(base + "/citizen");
+  await page.waitForFunction(() => !navigator.onLine);
+  const offline = await page.goto(base + "/citizen");
+  assert(offline?.fromServiceWorker(), "Expected navigation handled by the active worker");
   await page.getByText("RescueGrid is offline").waitFor();
   await page.context().setOffline(false);
   console.log("Desktop, dark, mobile, offline and manifest passed");
@@ -303,8 +309,16 @@ try {
       .waitFor();
     const marker = dispatcher.locator(".geoMark.vehicle");
     await marker.waitFor();
-    await dispatcher.waitForTimeout(800);
-    const start = (await marker.boundingBox()).x;
+    async function markerX(previous) {
+      const deadline = Date.now() + 10000;
+      while (Date.now() < deadline) {
+        const box = await marker.boundingBox({timeout: 3000});
+        if (box && box.width && (previous === undefined || Math.abs(box.x - previous)>10)) return box.x;
+        await dispatcher.waitForTimeout(100);
+      }
+      assert.fail("Dispatcher marker did not render the expected position");
+    }
+    const start = await markerX();
     await driver
       .context()
       .setGeolocation({ latitude: 31.419, longitude: 73.096, accuracy: 6 });
@@ -312,8 +326,7 @@ try {
       .locator(".control p")
       .filter({ hasText: /GPS .*6 m/ })
       .waitFor();
-    await dispatcher.waitForTimeout(1000);
-    assert.ok(Math.abs((await marker.boundingBox()).x - start) > 10);
+    await markerX(start);
     await driver.getByText("Stop sharing").click();
     const backup = process.env.TEST_ROADS
       ? await login("driver", "driver-rg-20@rescuegrid.test")

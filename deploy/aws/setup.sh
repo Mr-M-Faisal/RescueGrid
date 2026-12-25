@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run as ubuntu on a fresh Lightsail Ubuntu 24.04 host, after DNS resolves.
+# Run as ubuntu on a fresh Ubuntu 24.04 host, after DNS resolves.
 set -euo pipefail
 umask 077
 domain=${1:?Supply a DNS hostname}
@@ -12,7 +12,7 @@ check_dns() {
   local answers
   answers=$(getent ahostsv4 "$domain" | awk '{print $1}' | sort -u) || return 1
   if [[ "$answers" != "$address" ]]; then
-    echo "Expected a single IPv4 address matching the Lightsail static IP." >&2
+    echo "Expected a single IPv4 address matching the reserved IPv4." >&2
     return 1
   fi
 }
@@ -23,7 +23,7 @@ sudo apt-get install -y docker.io docker-compose-v2 certbot libatomic1 ca-certif
 sudo systemctl enable --now docker
 sudo usermod -aG docker ubuntu
 if ! id -nG | grep -qw docker; then
-  echo "Reconnect over SSH and run this command again to activate Docker membership."
+  echo "Reconnect to the operator session and run this command again to activate Docker membership."
   exit 2
 fi
 docker compose version

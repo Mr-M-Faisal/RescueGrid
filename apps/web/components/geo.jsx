@@ -320,7 +320,7 @@ export default function Geo({ pins = [], pick, focus, line }) {
                   : "Faisalabad • Simulated grid",
           )}
         </span>
-        {view && (
+        {view && !process.env.NEXT_PUBLIC_HOSTED && (
           <button
             type="button"
             title={tr(

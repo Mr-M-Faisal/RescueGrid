@@ -12,10 +12,12 @@ import { once } from "node:events";
 import { execFileSync, spawnSync } from "node:child_process";
 import { io } from "socket.io-client";
 import { chromium } from "playwright-core";
+const rehearsal = process.argv.includes("--ec2-rehearsal");
+if(rehearsal && !process.cwd().replaceAll("\\","/").endsWith("/.local/m19-rehearsal")) throw Error("Use the dedicated local rehearsal directory");
 const review = process.argv.includes("--aws-loopback");
-const project = review ? "rg-aws-review" : "rescuegrid-production";
+const project = rehearsal ? "rg-m19-rehearsal" : review ? "rg-aws-review" : "rescuegrid-production";
 const base = review ? ".local/aws-review/.local/" : ".local/";
-const origin = review
+const origin = rehearsal ? "https://127.0.0.1:9419" : review
   ? "https://demo.localhost:9443"
   : "https://127.0.0.1:8443";
 const ca = readFileSync(base + "tls/server.crt");

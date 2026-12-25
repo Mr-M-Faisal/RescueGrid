@@ -1,5 +1,31 @@
 # Verification
 
+## Milestone 19 release rehearsal
+
+Run `node --test tests/ec2.test.js` for local template invariants, graph rejection, immutable digest checks, compatible and incompatible rollback behavior, simulated CloudPulse registration and release gating. The test suite uses synthetic graph files under ignored .local. Run `npm run check` with TEST_ROADS and TEST_FORECAST set to 1 in a separate test workspace with the prepared graph, virtual environment and disposable development dependencies. Keep all application delivery deadlines intact. The extended dispatch suite allows five minutes for cold training, restarts and SQL tests.
+
+For the production-style Windows rehearsal use a fresh **private** checkout at .local/m19-rehearsal under the workspace. Provide dependencies and only city.osrm* in its own .local/routing. Never share settings or use a production database. Use the following in that copy only, on a machine where 9419 is free. Do not repeat initialization on existing credentials. Choose unique local tags on subsequent releases.
+
+```powershell
+$env:COMPOSE_PROJECT_NAME='rg-m19-rehearsal'
+$env:RG_TAG='m19a'
+node tests/loopback-cert.js
+node scripts/deploy.js init
+node scripts/presentation.js
+$settings='.local/production/settings.env'
+(Get-Content -Raw $settings).Replace('8443','9419') | Set-Content -Encoding ascii $settings
+node scripts/graph.js | Set-Content -Encoding ascii .local/production/graph.sha256
+node deploy/aws/ec2-preflight.mjs --rehearse
+docker build --target api --build-arg RG_TAG=m19a -t rescuegrid-api:m19a .
+docker build --target web --build-arg RG_TAG=m19a -t rescuegrid-web:m19a .
+node scripts/deploy.js promote m19a --ec2
+node tests/presentation.js
+```
+
+Stop on any failure. Wait at least a full minute between authentication suites to respect the hosted per-IP limit. Run `node tests/deployment.js --ec2-rehearsal` to verify the mission and browser. Run `node scripts/backup-offsite.js rehearse` for a local copy and restore, without using AWS. Check `node scripts/monitor.js` reports Healthy 1 and BackupFresh 0 with exit 1 until a verified S3 upload exists. Build a second compatible tag, promote it and run `node scripts/deploy.js rollback m19a --ec2`. Inspect the original counts and re-run health. No volumes need removal.
+
+Use a different Compose project for browser development dependencies. Run `npm run test:https`, `node tests/load.js --smoke` and `node tests/secure.js --render --smoke`. These harnesses create isolated databases. Keep tests on loopback and use synthetic GPS. Never export logs, private keys, session files or record dumps to GitHub.
+
 ## AWS staging checks
 
 Validate the [Lightsail template](../../deploy/aws/lightsail.json) with cfn-lint and run `node --test tests/aws.test.js`. These tests use simulated AWS CLI results. Complete the [CloudShell check](../deployment/aws.md#2-review-a-stack-before-creating-it) separately.

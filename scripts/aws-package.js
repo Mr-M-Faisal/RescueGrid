@@ -1,3 +1,5 @@
+import {graphNames,fingerprint} from "./graph.js";
+import {contract} from "./contract.js";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -26,34 +28,8 @@ files.push(
   "scripts/migrations.js",
   "scripts/provision.js",
 );
-const graph = ".local/routing/city.osrm";
-for (const ext of [
-  "",
-  "cnbg",
-  "cnbg_to_ebg",
-  "datasource_names",
-  "ebg",
-  "ebg_nodes",
-  "edges",
-  "enw",
-  "fileIndex",
-  "geometry",
-  "hsgr",
-  "icd",
-  "maneuver_overrides",
-  "names",
-  "nbg_nodes",
-  "properties",
-  "ramIndex",
-  "restrictions",
-  "timestamp",
-  "tld",
-  "tls",
-  "turn_duration_penalties",
-  "turn_penalties_index",
-  "turn_weight_penalties",
-])
-  files.push(graph + (ext ? "." + ext : ""));
+files.push("compose.ec2.yaml", "deploy/aws/ec2-setup.sh","deploy/aws/ec2-preflight.mjs",...["monitor","backup"].flatMap(k=>["timer","service"].map(ext=>"deploy/aws/rescuegrid-"+k+"."+ext)),...["cloudpulse","contract","graph","monitor","release-ec2","presentation","backup-offsite"].map(k=>"scripts/"+k+".js"),...graphNames.map(n=>".local/routing/"+n));
+const graphHash=fingerprint();
 // Check the bytes being transferred, including local uncommitted edits.
 const sensitive = [];
 if (fs.existsSync(".env")) {
@@ -111,3 +87,5 @@ console.log(
   "files",
   digest,
 );
+
+console.log("Contract",contract(),"Graph",graphHash);

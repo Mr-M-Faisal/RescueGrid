@@ -1,5 +1,7 @@
 # One application for Faisalabad
 
+The [Milestone 19 single-host diagram](../deployment/ec2.md#deployment-layout) shows the EC2 overlay, manual image promotion, separate monitoring paths and encrypted off-site storage. PostgreSQL remains authoritative. Each API process owns a single exercise slot and one forecasting slot. Keep one API replica with the current in-process socket rooms.
+
 ## Milestone 17 · Single-host release
 
 ```mermaid

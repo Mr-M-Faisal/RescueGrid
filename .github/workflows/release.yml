@@ -1,0 +1,94 @@
+name: Approved EC2 release
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [promote, rollback]
+        required: true
+      revision:
+        description: Full approved main SHA or previously verified rollback SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: rescuegrid-production
+  cancel-in-progress: false
+jobs:
+  checks:
+    if: github.ref == 'refs/heads/main' && vars.RG_ENABLE_RELEASE == 'true'
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: checks
+    if: inputs.operation == 'promote' && inputs.revision == github.sha
+    environment: publisher
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Build matched images
+        run: |
+          set -euo pipefail
+          contract=$(node scripts/contract.js)
+          for service in api web; do
+            docker build --target "$service" --build-arg RG_TAG="$GITHUB_SHA" --label "org.rescuegrid.contract=$contract" -t "rescuegrid-$service:$GITHUB_SHA" .
+          done
+      - uses: aws-actions/configure-aws-credentials@56679e1868ea189f7c467cc2e6a5aa126e4a9ec4
+        with:
+          role-to-assume: ${{ vars.RG_PUBLISH_ROLE }}
+          aws-region: ${{ vars.RG_REGION }}
+      - name: Publish immutable release
+        run: |
+          set -euo pipefail
+          registry="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          for service in api web; do
+            tag="rescuegrid-$service:$GITHUB_SHA"
+            docker tag "$tag" "$registry/$tag"
+            docker push "$registry/$tag"
+          done
+  deploy:
+    needs: [checks, publish]
+    if: >-
+      !cancelled() && needs.checks.result == 'success' &&
+      ((inputs.operation == 'promote' && inputs.revision == github.sha && needs.publish.result == 'success') ||
+      (inputs.operation == 'rollback' && needs.publish.result == 'skipped'))
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      id-token: write
+    steps:
+      - uses: aws-actions/configure-aws-credentials@56679e1868ea189f7c467cc2e6a5aa126e4a9ec4
+        with:
+          role-to-assume: ${{ vars.RG_DEPLOY_ROLE }}
+          aws-region: ${{ vars.RG_REGION }}
+      - name: Run restricted SSM release document
+        env:
+          SHA: ${{ inputs.revision }}
+          OP: ${{ inputs.operation }}
+          TARGET: ${{ vars.RG_INSTANCE }}
+        run: |
+          set -euo pipefail
+          [[ $SHA =~ ^[0-9a-f]{40}$ && $TARGET =~ ^i-[0-9a-f]{17}$ ]]
+          cmd=$(aws ssm send-command --document-name RescueGridRelease --instance-ids "$TARGET" --parameters "Release=$SHA,Operation=$OP" --query Command.CommandId --output text)
+          for i in {1..190}; do
+            sleep 10
+            state=$(aws ssm get-command-invocation --command-id "$cmd" --instance-id "$TARGET" --query Status --output text)
+            case "$state" in
+              Success) exit 0 ;;
+              Pending|InProgress|Delayed) continue ;;
+              *) echo "Release status $state"; exit 1 ;;
+            esac
+          done
+          exit 1

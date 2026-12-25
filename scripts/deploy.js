@@ -112,10 +112,13 @@ async function health() {
 if (action === "health") await health();
 else {
   if (
-    !["release", "rollback", "prepare"].includes(action) ||
+    !["release", "rollback", "prepare","promote"].includes(action) ||
     !/^[a-z0-9][a-z0-9.-]{0,63}$/.test(tag || "")
   )
     throw Error("Specify a release tag");
+  const ec2 = process.argv.includes("--ec2");
+  if(action==="promote" && !ec2) throw Error("Promotion requires EC2 settings");
+  const overlay=ec2?["-f","compose.ec2.yaml"]:[];
   const options = {
     stdio: "inherit",
     env: { ...process.env, ...env, RG_SUFFIX: suffix, RG_TAG: tag },
@@ -129,6 +132,7 @@ else {
         settings,
         "-f",
         "compose.production.yaml",
+        ...overlay,
         ...args,
       ],
       options,
@@ -143,8 +147,8 @@ else {
       .some((row) => row.endsWith(" release " + tag));
   if (action === "rollback" && !released)
     throw Error("Rollback requires a previously verified release");
+  if ((action==="release" || action==="promote") && released) throw Error("Choose a new release tag");
   if (action === "release") {
-    if (released) throw Error("Choose a new release tag");
     // Keep the Next.js compiler and Python dependency installation apart on small hosts.
     compose("build", "api");
     compose("build", "web");
@@ -158,7 +162,7 @@ else {
       );
   compose("up", "-d", "--wait", "db", "redis", "routing");
   if (action !== "prepare") {
-    if (action === "release") {
+    if (action === "release" || action==="promote") {
       const existing = execFileSync(
         "docker",
         [
@@ -185,7 +189,7 @@ else {
       if (existing)
         execFileSync(
           process.execPath,
-          ["scripts/backup.js", "--production"],
+          ec2 && host!=="127.0.0.1" ? ["scripts/backup-offsite.js","upload"] : ["scripts/backup.js", "--production"],
           options,
         );
       compose("run", "--rm", "--no-deps", "migrate");
@@ -203,7 +207,7 @@ else {
 
     fs.appendFileSync(
       base + "history.log",
-      new Date().toISOString() + " " + action + " " + tag + "\n",
+      new Date().toISOString() + " " + (action==="promote"?"release":action) + " " + tag + "\n",
     );
   }
 }

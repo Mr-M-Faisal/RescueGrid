@@ -1,6 +1,24 @@
-# RescueGrid milestone report · 24 December 2026
+# RescueGrid milestone report · 25 December 2026
 
 ## Current milestone
+
+### Milestone 19 · EC2 deployment remediation and production automation
+
+Implementation and local verification only. **No AWS resources were created, no cloud release was triggered, and no live CloudPulse settings were changed.** See the [EC2 runbook](docs/deployment/ec2.md), [test procedure](docs/testing/README.md) and [pre-remediation audit](docs/deployment-audit/README.md).
+
+- Added the single-host Ubuntu EC2 stack template, presenter-only HTTPS, SSM administration, retained encrypted data storage, versioned backup bucket, two immutable ECR repositories, CloudWatch alarms and optional environment-bound OIDC roles. Kept Lightsail separate.
+- Added a release contract hash, a 24-file graph fingerprint, EC2 preflight, host setup and prebuilt promotion. A newly extracted 127-file private archive matched both digests. Hosted maps use the local grid. No external tile traffic is needed.
+- Fresh EC2 initialization issues independent credentials for six fictional roles. Only the maintenance service mounts presentation credentials. The isolated stack passed all six logins, closed registration, HTTP 429 on overlapping exercises, successful retry and citizen denial. It served the six-role HTTPS mission including guest idempotency, forecasting, authenticated sockets, capacity, referral, handover, closure, logout and mobile admin after Docker restarted.
+- Verified two local release tags and rollback using the same tested image pair. The separate offline copy restored to a new database and matched 11 migrations, 11 users, two incidents, two reports and one assignment. No database was restored over live data. The monitor reported healthy HTTPS and correctly flagged absent off-site backup evidence. Local recovery archives and verification clones remain private.
+- Added manual opt-in promotion through GitHub Actions, OIDC, ECR and a restricted SSM document. Branch pushes run CI only. The Linux CI baseline excludes local road and Python fixtures. The full local approval suite remains required. Tested CloudPulse with a fake HTTP client, and simulated a failed health check with compatible and incompatible rollback targets.
+- The first local check exhausted the two-minute parent test deadline after a cold forecast and API restart. Its teardown caused follow-on request errors. Extended the forecast-enabled suite budget only. With roads and ML enabled the repeat passed lint, 39/39 tests with zero skipped and the production Next build. Next warned about the extra lockfile in the nested test copy. The final EC2-specific suite passed 7/7 including two additional role and rollback tests. YAML parsing, Bash syntax checks and local template invariants passed.
+- The initial HTTPS browser run timed out waiting for offline navigation. The check now waits for a controlling, activated service worker and the cached fallback, then verifies that the worker served the navigation. The complete HTTPS rerun passed, including one-minute disconnect and recovery, mobile accounts, forecasts, allocation, GPS, handover, report exports, all six RTL roles, update handling and local cache boundaries.
+- 50 simulated drivers sent 150 updates per smoke run. The first delivery p95 was 2,643 ms and missed the 2,000 ms target. Two independent repeats passed at 1,150 and 1,257 ms. All three delivered 150/150 with zero errors. The separate HTTPS render check passed 150/150 at 1,715 ms p95. The cause of the initial latency spike was not established. Run a sustained load test on the intended host before making a performance commitment.
+- The API stopped cleanly with its configured memory and process limits. The EC2 Redis wrapper initially required a forced stop. Changed the overlay to pass authentication via stdin and replace the shell with the entrypoint. A new Redis-only rehearsal passed authenticated readiness and exited with code 0. The final 127-file package, graph and release fingerprints were checked again. The release workflow cannot deploy on push.
+
+Remaining verification requires separate approval for a paid host, IAM and SSM execution, real ECR promotion, independently restored S3 backup, public DNS and certificate renewal, live alert delivery and physical phones. The single host is for controlled academic use. Next review the private rollout gates with the owner.
+
+## Previous milestones
 
 ### Milestone 18 · AWS deployment configuration
 

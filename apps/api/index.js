@@ -15,6 +15,7 @@ import {
   requirements,
 } from "./allocation.js";
 import { coordinate, overview } from "./coordination.js";
+import { setTimeout } from "node:timers";
 import express from "express";
 import { createServer } from "node:http";
 import { matches, signup, manage, directoryData } from "./accounts.js";
@@ -86,7 +87,9 @@ app.use(
 app.get("/health", (_, res) =>
   res.json({ service: "RescueGrid", simulation: true }),
 );
+let draining = false;
 app.get("/health/ready", async (_, res) => {
+  if (draining) return res.status(503).json({ready:false});
   const { rows } = await pool.query(
     "SELECT postgis_version() AS postgis, current_database() AS database",
   );
@@ -427,6 +430,26 @@ app.use((err, req, res, _next) => {
       err.status && err.status !== 413 ? err.message : "Service unavailable",
   });
 });
+if (hosted) {
+  const shutdown = () => {
+    if (draining) return;
+    draining = true;
+    log.info("Draining API");
+    const deadline = setTimeout(() => process.exit(1), 70000);
+    deadline.unref();
+    io.close(async () => {
+      try {
+        await pool.end();
+        redis.destroy();
+        process.exit(0);
+      } catch {
+        process.exit(1);
+      }
+    });
+  };
+  process.once("SIGTERM",shutdown);
+  process.once("SIGINT",shutdown);
+}
 server.listen(port, host, () => {
   log.info("API ready");
   process.send?.(server.address().port);

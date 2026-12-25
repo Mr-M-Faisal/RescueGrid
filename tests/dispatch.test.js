@@ -10,7 +10,10 @@ import pg from "pg";
 import { pairsFor } from "../services/simulation/experiments.js";
 import { roles } from "../packages/contracts/index.js";
 
-test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
+// The extended suite also cold-starts Python, trains a forecast and restarts
+// the API. Keep individual freshness and delivery deadlines unchanged.
+const dispatchDeadline = process.env.TEST_FORECAST ? 300000 : 120000;
+test("PostGIS dispatch and recovery", { timeout: dispatchDeadline }, async (t) => {
   const name = "rg_test_" + crypto.randomUUID().replaceAll("-", "");
   const env = {
     ...process.env,
@@ -1645,6 +1648,8 @@ test("PostGIS dispatch and recovery", { timeout: 120000 }, async (t) => {
     await t.test(
       "Five-unit dispatch-only planning, excluded slots and stale joint confirmation",
       async () => {
+        // Keep older fixtures from crossing the GPS expiry boundary mid-review.
+        await alternate.query("UPDATE vehicles SET located_at=now()-interval '1 minute' WHERE on_duty");
         const drivers = [];
         for (let i = 0; i < 5; i++) {
           const code = "RG-89" + i;

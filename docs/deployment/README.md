@@ -1,5 +1,7 @@
 # Local operations
 
+For the Milestone 19 EC2 path see [host preparation and release controls](ec2.md). The [Lightsail procedure](aws.md) remains independent. Never run a presentation or recovery harness against the default project.
+
 Start Docker Desktop with Linux containers. Compose maps loopback ports 5432 and 6379 and maintains two named volumes in Docker's managed storage. The Node processes bind 127.0.0.1 on 3000 and 4000. Port 4301 is the local development stop signal. Keep the same .env when reusing a volume. Changing PostgreSQL environment variables does not rotate credentials in existing data. Never remove volumes to troubleshoot a failed login.
 
 For the isolated Milestone 17 deployment follow the [release runbook](release.md). The remaining procedures on this page apply to local development and shared classroom demonstrations.

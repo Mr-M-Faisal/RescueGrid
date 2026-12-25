@@ -1,3 +1,5 @@
+import { register } from "../apps/api/allocation.js";
+import { readFileSync } from "node:fs";
 import { migrate } from "./migrations.js";
 import { hosted, pool, transaction, hash, secret } from "../apps/api/db.js";
 if (!hosted) throw Error("Use the migration container");
@@ -29,6 +31,20 @@ try {
         [await hash(secret("bootstrap"))],
       );
       await db.query("UPDATE account_settings SET signup=false,hours=2");
+      if (process.argv.includes("--presentation")) {
+        const passwords = JSON.parse(readFileSync("/run/secrets/presentation","utf8"));
+        const roles = ["citizen","dispatcher","hospital","driver","paramedic"];
+        const values = roles.map(r=>passwords[r]);
+        if (!values.every(v=>typeof v==="string" && /^[a-f0-9]{64}$/.test(v)) ||
+            new Set([...values,secret("bootstrap"),secret("owner"),secret("runtime")]).size!==8)
+          throw Error("Invalid presentation credentials");
+        for (const role of roles.slice(0,2))
+          await db.query("INSERT INTO users(email,role,organization,password_hash) VALUES($1,$2,$3,$4)",
+            [role+"-demo@rescuegrid.test",role,role==="citizen"?null:1,await hash(passwords[role])]);
+        await register(db,{kind:"unit", code:"RG-190",skills:["basic","advanced","rescue"], equipment:["monitor","oxygen","extrication"],passwords});
+        await register(db,{kind:"hospital",name:"Simulation Teaching Hospital",base:"University Road",passwords});
+        await db.query("UPDATE hospitals SET beds=4,icu=2,ventilators=1,updated_at=now(),revision=revision+1 WHERE name='Simulation Teaching Hospital'");
+      }
     }
   });
   console.log("Schema and permissions ready");

@@ -38,11 +38,14 @@ const query = (db, sql) =>
 const id = randomUUID().replaceAll("-", "");
 const clone = "rg_restore_" + id;
 fs.mkdirSync(".local/backups", { recursive: true, mode: 0o700 });
-const file =
-  ".local/backups/" + (production ? "hosted" : "demo") + "-" + id + ".dump";
+const verify = process.argv[3] === "--verify-copy";
+const copy = process.argv[4];
+if (verify && (!production || !/^[a-f0-9]{32}$/.test(copy))) throw Error("Invalid backup identifier");
+const file = ".local/backups/" + (verify ? "copy-" + copy : (production ? "hosted" : "demo") + "-" + id) + ".dump";
 const count =
   "SELECT (SELECT count(*) FROM migrations),(SELECT count(*) FROM users),(SELECT count(*) FROM incidents),(SELECT count(*) FROM reports),(SELECT count(*) FROM assignments)";
-const before = query(source, count);
+const before = verify ? process.argv[6] : query(source, count);
+if(!verify){
 const out = fs.openSync(file, "wx", 0o600);
 try {
   run(
@@ -52,9 +55,12 @@ try {
 } finally {
   fs.closeSync(out);
 }
+}
 const digest = createHash("sha256");
 for await (const chunk of fs.createReadStream(file)) digest.update(chunk);
-fs.writeFileSync(file + ".sha256", digest.digest("hex") + "\n", {
+const sum = digest.digest("hex");
+if(verify && sum!==process.argv[5]) throw Error("Downloaded dump integrity failure");
+fs.writeFileSync(file + ".sha256", sum + "\n", {
   flag: "wx",
   mode: 0o600,
 });
@@ -70,6 +76,8 @@ try {
 }
 if (query(clone, count) !== before)
   throw Error("Counts changed. Quiesce writes and repeat verification.");
+if(production && query(clone,"SELECT ST_DWithin('POINT(73 31)'::geography,'POINT(73 31)'::geography,1)")!=="t")
+  throw Error("Restored spatial extension unavailable");
 console.log(
   "Verified backup",
   file,

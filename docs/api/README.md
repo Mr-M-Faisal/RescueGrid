@@ -1,5 +1,9 @@
 # Local interface
 
+## Milestone 19 runtime behavior
+
+POST /exercises permits one active generation per API process. An overlapping authorized request receives 429 before work starts. Wait for the active job to settle, review history and retry deliberately. A failed generation releases the slot. Dispatchers and administrators retain the existing payload and simulation limits. This is separate from the forecast job lock. Hosted GET /health/ready returns 503 during shutdown. The reverse proxy exposes it as /api/health/ready. The hosted map uses the local grid, with the same road and GPS calculations. No CloudPulse session is sent through the application API.
+
 ## Hosted simulation
 
 The proxy publishes only HTTPS. Express accepts the configured origin, checks the current database account on every authenticated request and trusts one forwarding hop behind Nginx. Hosted login allows ten attempts per minute per client IP and uses a generic 401 response. The hosted readiness response is `{"ready":true}` after PostGIS, account access, Redis and routing succeed. Dependency outages return a failure. Responses use no-store. Socket.IO still needs a valid session.

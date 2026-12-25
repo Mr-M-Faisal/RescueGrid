@@ -1,0 +1,22 @@
+# 06 · PostgreSQL, PostGIS and data lifecycle
+
+**Start clean on encrypted gp3.** No laptop database transfer is needed for an academic exercise. PostgreSQL 16.15 with PostGIS 3.5.7 worked inside Compose. Keep pgdata in the postgres volume on retained EBS, preserve Compose identity and verify the mounted device before Docker starts. Prefer separate retained data storage or a protected root volume with explicit termination safeguards. No public 5432.
+
+## Initialization and changes
+
+1. Stage restricted file secrets, matching graph, image pair and TLS. Start db and redis, confirm SCRAM host authentication and readiness. POSTGRES_PASSWORD_FILE only initializes an empty cluster. Rotation also requires a database role change.
+2. Run the maintenance migrate service once per release after a verified restore point. scripts/provision.js uses owner within a transaction. scripts/migrations.js takes a transaction advisory lock, sorts 001–011, records filenames, and skips applied names. Do not edit old migrations. Add checksums, preflight pending names, lock timeouts and an expand/contract policy. Never run the development seed on hosted data.
+3. Verify extension, 11 entries at this revision, account settings, organization reference, restricted grants, and exactly one administrator on first provision. Signup starts disabled and sessions default to two hours. Rotate bootstrap login and protect its recovery path. Provision fictional organizations, facility inventory, crew accounts and vehicles through authorized registry flows. Test a shift and GPS update before presenting. Empty dispatch resources are expected until this step.
+4. Keep development shared-password sample accounts (scripts/manage.js) strictly local. Keep presentation fixtures separate and clearly fictional. Research data lives in exercises, demand_runs, policy studies and report snapshots. Restrict exports and impose retention. Offline research files are not required for startup.
+
+## Integrity and performance
+
+apps/api/db.js:13–36 uses pg.Pool with 5 s acquisition timeout and library pool defaults, transactions with rollback and release. Runtime rg_api is distinct from owner, no schema create or user delete in grant test. Inspect newly added grants on every release. Geography and GiST support proximity, with event history, duplicate checks, spatial ST_DWithin and active assignment constraints in database/migrations/001.sql through 011.sql. Local catalog counts were 25 primary, 50 foreign, 17 unique, 31 check constraints and 58 public indexes including extension objects. These counts do not prove index use at scale. Capture EXPLAIN (ANALYZE, BUFFERS) on realistic synthetic history, including proximity, outstanding referrals, open incidents and per-organization summaries. Bound lists and route fan-out. Monitor pool waiting, autovacuum, long transactions and WAL growth.
+
+## Backup decision
+
+scripts/backup.js --production creates custom-format pg_dump without ACL/owner, a SHA-256 sidecar, then restores into a unique template0 database with pg_restore in one transaction. First quiesce writes. The five count checks can fail under concurrent changes and do not validate contents or runtime grants. Audit restore matched 11 migrations, 6 users, 2 incidents, 2 reports and 1 assignment. Production backup is not a migration rehearsal. Verification databases and dumps accumulate on the same disk. Never assume a local dump covers host loss.
+
+Before public access, schedule nightly and pre-change exports, verify checksum after transfer and store encrypted in private versioned S3. Keep 7 daily and 4 weekly copies, expire noncurrent versions deliberately, limit uploader to a prefix and separate recovery access. Keep 7 daily application-consistent EBS snapshots, capture before upgrades, and maintain a manifest linking schema, graph, images and config. Budget for copies and clones. Test clean-host recovery monthly and before presentations. Target RPO 24 h at most, RTO 2 h, both unproven. See 15 for procedure. Require operator review before removing any retained data.
+
+RDS PostgreSQL could reduce patching, enable managed backups and later Multi-AZ, with separate compute, storage and networking cost. It would require a configurable endpoint, verified TLS and PostGIS support, role and migration changes because the existing provisioning assumes local owner privileges. For this scale Docker is cheaper to operate financially and already tested. Reconsider when downtime, recovery requirements or sustained DB pressure exceed one host.

@@ -1,0 +1,21 @@
+schemaVersion: '2.2'
+description: Deploy or restore a verified RescueGrid image pair
+parameters:
+  Release:
+    type: String
+    allowedPattern: '^[a-f0-9]{40}$'
+    interpolationType: ENV_VAR
+  Operation:
+    type: String
+    allowedValues: [promote, rollback]
+    interpolationType: ENV_VAR
+mainSteps:
+  - action: aws:runShellScript
+    name: ReleaseRescueGrid
+    inputs:
+      timeoutSeconds: '1800'
+      runCommand:
+        - |
+          set -eu
+          cd /opt/rescuegrid
+          exec runuser -u ubuntu -- env HOME=/home/ubuntu PATH=/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin flock -n .local/production/deploy.lock /home/ubuntu/.local/bin/node scripts/release-ec2.js "$SSM_Operation" "$SSM_Release"

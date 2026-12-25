@@ -73,7 +73,19 @@ export function exercises(app, { io, fail }) {
     if (!row) fail(404, "Exercise not found");
     res.json(row);
   });
-  app.post("/exercises", async ({ user, body }, res) => {
+  // One API process owns the research slot. Release only after the job
+  // settles, even if the browser aborts the request.
+  let busy = false;
+  app.post("/exercises", async (req, res) => {
+    if (busy) fail(429, "Exercise in progress. Retry shortly.");
+    busy = true;
+    try {
+      await generate(req, res);
+    } finally {
+      busy = false;
+    }
+  });
+  async function generate({ user, body }, res) {
     const config = input.parse(body);
     let calls, roads;
     if (body.source !== undefined) {
@@ -128,5 +140,5 @@ export function exercises(app, { io, fail }) {
     });
     io.to("audit").emit("refresh");
     res.json({ ...result, replay: data });
-  });
+  }
 }

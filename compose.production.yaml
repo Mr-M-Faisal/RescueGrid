@@ -52,6 +52,7 @@ services:
     secrets: [owner, runtime, bootstrap]
   api:
     <<: *service
+    stop_grace_period: 80s
     image: rescuegrid-api:${RG_TAG:?release required}
     pull_policy: never
     build: {context: ., target: api, args: {RG_TAG: "${RG_TAG}"}}
