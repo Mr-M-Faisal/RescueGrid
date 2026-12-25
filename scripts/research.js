@@ -1,13 +1,13 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { standbyExample } from "../services/simulation/rehearsal.js";
-import { dispatchPolicy } from "../packages/contracts/index.js";
+import { standbyExample } from "../simulation/experiments/rehearsal.js";
+import { dispatchPolicy } from "../shared/contracts/index.js";
 import {
   digest,
   experiment,
   pairsFor,
-} from "../services/simulation/experiments.js";
+} from "../simulation/experiments/experiments.js";
 const read = (path) =>
-  readFile(new URL("../services/simulation/" + path, import.meta.url), "utf8");
+  readFile(new URL("../simulation/" + path, import.meta.url), "utf8");
 const inputs = JSON.parse(await read("fixtures/faisalabad.json"));
 if (
   digest(inputs) !==
@@ -63,7 +63,7 @@ for (const [name, rows] of Object.entries({
   await csv(name, rows);
 await save(
   "defense.html",
-  (await read("defense.html")).replace("/*DATA*/", () =>
+  (await read("reports/defense.html")).replace("/*DATA*/", () =>
     JSON.stringify({ ...manifest, timings }).replaceAll("<", "\\u003c"),
   ),
 );

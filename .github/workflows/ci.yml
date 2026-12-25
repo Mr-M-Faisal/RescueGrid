@@ -26,9 +26,9 @@ jobs:
       - run: npm run check
       - name: Validate release assets
         run: |
-          bash -n deploy/aws/ec2-setup.sh
-          bash -n deploy/aws/setup.sh
-          bash -n deploy/aws/renew.sh
-          RG_TAG=ci RG_HOST=127.0.0.1 docker compose -f compose.production.yaml -f compose.ec2.yaml config --quiet
+          bash -n deployment/aws/ec2-setup.sh
+          bash -n deployment/aws/setup.sh
+          bash -n deployment/aws/renew.sh
+          RG_TAG=ci RG_HOST=127.0.0.1 docker compose -f docker-compose.prod.yml -f docker-compose.ec2.yml config --quiet
           docker build --target api --build-arg RG_TAG=ci -t rescuegrid-api:ci .
           docker build --target web --build-arg RG_TAG=ci -t rescuegrid-web:ci .

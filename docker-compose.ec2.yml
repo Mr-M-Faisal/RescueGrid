@@ -1,0 +1,25 @@
+# Use only with docker-compose.prod.yml. Secrets never enter API or web images.
+services:
+  migrate:
+    command: ["node", "deployment/scripts/provision.js", "--presentation"]
+    secrets: [presentation]
+  redis:
+    mem_limit: 160m
+    # Replace the shell so Redis receives SIGTERM. Pass auth only on stdin.
+    command:
+      - sh
+      - -ec
+      - |
+        exec docker-entrypoint.sh redis-server - --save '' --appendonly no --maxmemory 96mb --maxmemory-policy noeviction <<EOF
+        requirepass $$(cat /run/secrets/cache)
+        EOF
+  api:
+    mem_limit: 1100m
+    pids_limit: 200
+  routing:
+    mem_limit: 384m
+  web:
+    mem_limit: 640m
+secrets:
+  presentation:
+    file: ./.local/production/presentation

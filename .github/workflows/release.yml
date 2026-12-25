@@ -39,7 +39,7 @@ jobs:
       - name: Build matched images
         run: |
           set -euo pipefail
-          contract=$(node scripts/contract.js)
+          contract=$(node deployment/scripts/contract.js)
           for service in api web; do
             docker build --target "$service" --build-arg RG_TAG="$GITHUB_SHA" --label "org.rescuegrid.contract=$contract" -t "rescuegrid-$service:$GITHUB_SHA" .
           done

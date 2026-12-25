@@ -1,0 +1,10 @@
+[Unit]
+Description=RescueGrid aggregate health checks
+After=docker.service network-online.target
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/opt/rescuegrid
+Environment=PATH=/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/ubuntu/.local/bin/node deployment/scripts/monitor.js --publish
+TimeoutStartSec=90

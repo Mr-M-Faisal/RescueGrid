@@ -1,0 +1,107 @@
+name: rescuegrid-production
+x-service: &service
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: local
+    options: { max-size: "5m", max-file: "3" }
+x-health: &health
+  interval: 10s
+  timeout: 6s
+  retries: 8
+  start_period: 10s
+services:
+  db:
+    <<: *service
+    image: postgis/postgis:16-3.5-alpine@sha256:47e961a569fd52ff31f0fe205ed91eeab17d9f5fff6722e6d7ea6b588748b293
+    command: ["postgres","-c","log_min_error_statement=panic","-c","log_error_verbosity=terse","-c","log_parameter_max_length_on_error=0"]
+    environment:
+      POSTGRES_DB: rescuegrid
+      POSTGRES_USER: rg_owner
+      POSTGRES_PASSWORD_FILE: /run/secrets/owner
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    secrets: [owner]
+    networks: [backend]
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      <<: *health
+      test: ["CMD","pg_isready","-h","127.0.0.1","-U","rg_owner","-d","rescuegrid"]
+  redis:
+    <<: *service
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    networks: [backend]
+    secrets: [cache]
+    command: ["sh","-ec","printf 'requirepass %s\\n' \"$$(cat /run/secrets/cache)\" | docker-entrypoint.sh redis-server - --save '' --appendonly no"]
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL","REDISCLI_AUTH=$$(cat /run/secrets/cache) redis-cli ping | grep PONG"]
+  routing:
+    <<: *service
+    image: osrm/osrm-backend:v5.25.0@sha256:bdfa60e64ae1376bff6ff5605991be50600132a27469a4a9e77c23afd3a6d555
+    networks: [backend]
+    volumes: ["./.local/routing:/data:ro"]
+    command: ["osrm-routed","--algorithm","ch","--threads","2","--verbosity","WARNING","/data/city.osrm"]
+    logging: {driver: none}
+  migrate:
+    image: rescuegrid-api:${RG_TAG:?release required}
+    pull_policy: never
+    profiles: [maintenance]
+    command: ["node","deployment/scripts/provision.js"]
+    environment: {POSTGRES_DB: rescuegrid}
+    networks: [backend]
+    secrets: [owner, runtime, bootstrap]
+  api:
+    <<: *service
+    stop_grace_period: 80s
+    image: rescuegrid-api:${RG_TAG:?release required}
+    pull_policy: never
+    build: {context: ., target: api, args: {RG_TAG: "${RG_TAG}"}}
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [backend, edge]
+    environment:
+      POSTGRES_DB: rescuegrid
+      RG_ORIGIN: https://${RG_HOST:?host required}${RG_SUFFIX:-}
+    secrets: [runtime, cache]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      routing: {condition: service_started}
+    healthcheck:
+      <<: *health
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4000/health/ready').then(async r=>{if(!(await r.json()).ready)process.exit(1)})"]
+  web:
+    <<: *service
+    image: rescuegrid-web:${RG_TAG:?release required}
+    pull_policy: never
+    build: {context: ., target: web, args: {RG_TAG: "${RG_TAG}"}}
+    networks: [edge]
+    cap_drop: [ALL]
+    healthcheck:
+      <<: *health
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)})"]
+  proxy:
+    <<: *service
+    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    ports: ["${RG_BIND:-127.0.0.1}:${RG_PORT:-8443}:443"]
+    networks: [edge]
+    environment:
+      RG_HOST: ${RG_HOST:?host required}
+      NGINX_ENVSUBST_FILTER: ^RG_HOST$
+    volumes:
+      - ./deployment/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./.local/tls:/etc/nginx/tls:ro
+    depends_on:
+      web: {condition: service_healthy}
+      api: {condition: service_healthy}
+networks:
+  backend: {internal: true}
+  edge: {}
+volumes:
+  postgres:
+secrets:
+  owner: {file: ./.local/production/owner}
+  runtime: {file: ./.local/production/runtime}
+  cache: {file: ./.local/production/cache}
+  bootstrap: {file: ./.local/production/bootstrap}

@@ -42,7 +42,7 @@ Run `npm.cmd run research` before presenting. Open `.local/research/defense.html
 | Paramedic | Request an appropriate destination and record handover | Referral and patient mission status |
 | Hospital administrator | Refresh capacity, respond to referral and confirm receipt | Reservation and release history |
 
-Follow the [architecture and incident lifecycle](architecture/README.md) if asked how authorization and state changes work. Keep the local evidence files private. Demonstrate the live sequence below only with fictional accounts.
+Follow the [architecture and incident lifecycle](./architecture.md) if asked how authorization and state changes work. Keep the local evidence files private. Demonstrate the live sequence below only with fictional accounts.
 
 ## Before the demonstration
 
@@ -90,4 +90,4 @@ If a report response is lost, retry in the original form. If routing is unavaila
 
 For a recovery rehearsal, start two eligible fictional crews. Have the first decline before acknowledgement or report a breakdown en route. The dispatcher opens the alert, confirms release with a reason and assigns the other crew. Verify that the former driver loses access to the mission and the replacement can acknowledge it. A breakdown also ends the first shift. Leave one assignment unacknowledged for a minute to demonstrate escalation. Dismissing an alert never releases a unit.
 
-The [verification guide](testing/README.md) includes the full browser suite, the Urdu checks and load test. The [final report](research/final-report.md) explains interpretation. Generated data stay in the ignored workspace. Run the evaluation again to replace its five generated files.
+The [verification guide](./testing.md) includes the full browser suite, the Urdu checks and load test. The [final report](./research/final-report.md) explains interpretation. Generated data stay in the ignored workspace. Run the evaluation again to replace its five generated files.

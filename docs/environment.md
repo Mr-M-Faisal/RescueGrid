@@ -1,24 +1,22 @@
-# Windows readiness audit
+# Environment configuration
 
-22 December 2026, before initialization. Version targets are local project baselines. No system upgrades or separate database installations were needed.
+Use a private working directory. Keep the repository root as the working directory for every npm command, even when starting the API and web app separately.
 
-| Component | Observed | Project target | Compatibility and action |
-|---|---|---|---|
-| Windows | 10 Pro 19045.7943 x64 | Windows x64 with PowerShell | Local development works. Check vendor support before any deployment. |
-| CPU | Intel Core i7-6600U x64 | amd64 | Compatible. Restrict build workers to one. |
-| Memory | 7.88 GiB visible, 1.31 GiB free | Enough headroom for Docker and Node | Limited. Keep research services stopped. |
-| C drive | 13.80 GiB free | Space for Docker Desktop storage | Monitor Docker growth. No cleanup performed. |
-| D drive | 7.21 GiB free | Workspace, npm cache and dependencies | Keep datasets and model downloads deferred. |
-| Virtualization | Firmware flag reported false | Functional WSL2 | Docker Linux engine started. No firmware change needed. |
-| Node.js | 24.21.0 | >=22.13 | Compatible |
-| npm | 11.19.0 | 10+ | Compatible |
-| Git | 2.55.0.windows.5 | 2.x | Compatible. Local main branch only. |
-| Python | 3.14.3 | 3.11+ for generator | Generator verified. Research packages deferred. |
-| pip | 25.3 | 23+ | Available via python -m pip |
-| Docker Desktop | 4.100.0.246961 | Linux containers | Started existing installation |
-| Docker Engine | 29.9.3 | 24+ | Compatible |
-| Docker Compose | 5.7.1 | v2+ with --wait | Compatible |
-| WSL | 3.0.5.0, kernel 6.18.58.1 | WSL2 | docker-desktop was the only listed distribution, initially stopped |
-| Ports | 3000, 4000, 5432, 6379 | Free loopback listeners | No matching listeners at audit |
+## Development
 
-The selected folder was empty with no repository or package configuration. Docker's own managed storage is separate from D. The repository uses a project-local npm cache and an ignored environment file. No global tools, routing datasets or AI models were installed.
+Run `npm.cmd run infra:up` with Docker Desktop running. If the root environment file is missing, this command uses [.env.example](../.env.example) to create it and fills the password fields with independent random values. It leaves an existing file unchanged.
+
+| Setting | Purpose |
+|---|---|
+| POSTGRES_USER and POSTGRES_DB | Local database user and database name, shared by Compose and Express |
+| POSTGRES_PASSWORD | Local database login, fixed at first initialization |
+| REDIS_PASSWORD | Local session store password |
+| DEMO_PASSWORD | Initial password for seeded, fictional users |
+
+Keep `.env`, TLS keys, maintenance credentials and database exports outside Git. Preserve the environment file alongside its matching volumes. Existing accounts keep their passwords on subsequent seeds. A changed environment file alone cannot rotate the password stored in PostgreSQL.
+
+Use Node 24, npm, Docker Compose with Linux containers, and a Python virtual environment for the pinned [forecast packages](../ai-engine/forecast.txt). The [original Windows inventory](internal/windows-baseline.md) records the development machine at project start. For local test dependencies and flags see [verification](testing.md).
+
+## Hosted exercise
+
+Production uses mounted secrets and private settings under `.local/production`. Keep these separate from demo credentials. Use the [release guide](deployment/release.md) for initialization, [EC2 instructions](deployment/ec2.md) for host configuration and [operations guide](deployment.md) for TLS. Never put private values in public Next.js variables.

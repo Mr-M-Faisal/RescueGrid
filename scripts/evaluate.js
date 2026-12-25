@@ -1,14 +1,14 @@
-import { renderReport } from "../services/simulation/report.js";
+import { renderReport } from "../simulation/reports/report.js";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { policies, study, scenario } from "../services/simulation/study.js";
-import { reportConditions } from "../packages/contracts/index.js";
+import { policies, study, scenario } from "../simulation/experiments/study.js";
+import { reportConditions } from "../shared/contracts/index.js";
 
 const file = new URL(
-  "../services/simulation/fixtures/faisalabad.json",
+  "../simulation/fixtures/faisalabad.json",
   import.meta.url,
 );
 const inputs = JSON.parse(readFileSync(file, "utf8"));

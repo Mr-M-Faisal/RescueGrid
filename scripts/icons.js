@@ -7,4 +7,4 @@ for (const size of [192, 512])
   )
     .resize(size)
     .png()
-    .toFile("apps/web/public/icon-" + size + ".png");
+    .toFile("frontend/public/icon-" + size + ".png");

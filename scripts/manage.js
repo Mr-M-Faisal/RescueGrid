@@ -1,4 +1,4 @@
-import { migrate } from "./migrations.js";
+import { migrate } from "../deployment/scripts/migrations.js";
 import fs from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -19,14 +19,14 @@ function initialize() {
     );
 }
 async function database(seed) {
-  const { pool, transaction, hash } = await import("../apps/api/db.js");
-  const { roles } = await import("../packages/contracts/index.js");
+  const { pool, transaction, hash } = await import("../backend/src/config/db.js");
+  const { roles } = await import("../shared/contracts/index.js");
   try {
     await transaction(async (db) => {
       await migrate(db);
       if (!seed) return;
       const { register, hospitalOrg } =
-        await import("../apps/api/allocation.js");
+        await import("../backend/src/routes/allocation.js");
       if (!process.env.DEMO_PASSWORD) throw Error("Set DEMO_PASSWORD in .env");
       for (const role of Object.keys(roles)) {
         const email = role + "@rescuegrid.test";
@@ -123,11 +123,11 @@ if (mode === "stop" || mode === "dev") {
     process.on("SIGTERM", shutdown);
     control.listen(4301, "127.0.0.1", () => {
       for (const args of [
-        ["apps/api/index.js"],
+        ["backend/src/server.js"],
         [
           "node_modules/next/dist/bin/next",
           "dev",
-          "apps/web",
+          "frontend",
           "--webpack",
           "-H",
           "127.0.0.1",

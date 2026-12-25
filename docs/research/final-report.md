@@ -17,7 +17,7 @@ Keep standby relocation under dispatcher review. In the baseline replay, adding 
 
 The extended experiment adds E, the Milestone 14 coverage-aware recommendation, to the four policies below. Baseline E reached 26.60% within six minutes versus 26.27% for B. The difference of +0.33 points (−0.25 to +0.90) is inconclusive. Served-call P90 changed by +1.25 seconds (−2.75 to +5.20). Use E as an option for review. The original table below keeps its four conditions for reproducibility.
 
-The [extended protocol](README.md#milestone-15-protocol) specifies the paired analysis, generated labels, timing boundaries and ordered fingerprints. Run `npm.cmd run research` for the complete offline tables and briefing.
+The [extended protocol](../research.md#protocol) specifies the paired analysis, generated labels, timing boundaries and ordered fingerprints. Run `npm.cmd run research` for the complete offline tables and briefing.
 
 ## System delivered
 
@@ -39,7 +39,7 @@ On average D recorded 33.58 km of relocation per baseline run. The 55.08 km diff
 
 ### Reproduction evidence
 
-The [model manifest](../../services/simulation/fixtures/model-manifest.json) records the seed, time boundaries, per-zone choices, held-out errors and package versions. All 1,690 frozen forecast values were reproduced locally. See the [training and exercise protocol](README.md#milestone-16-model-provenance), [architecture and incident states](../architecture/README.md) and [test evidence](../testing/README.md). The earlier request-to-read load run used Windows 10 build 19045, Node 24.21, an i7-6600U and about 8 GiB of RAM. The Milestone 16 test measured from API receipt to a positioned map marker in headless Edge over loopback HTTPS. On Windows 10 build 19045, Node 24.21.0, Core i7-6600U and 8 GiB RAM, all 9,000 positions were observed over 15 minutes. P95 was 731 ms and the maximum was 2,008 ms. The two-second percentile criterion passed. The two tests have different start and end points. Their times cannot be interpreted as a speedup. A physical phone and Wi-Fi link remain unmeasured.
+The [model manifest](../../simulation/fixtures/model-manifest.json) records the seed, time boundaries, per-zone choices, held-out errors and package versions. All 1,690 frozen forecast values were reproduced locally. See the [training and exercise protocol](../research.md#model-provenance), [architecture and incident states](../architecture.md) and [test evidence](../testing.md). The earlier request-to-read load run used Windows 10 build 19045, Node 24.21, an i7-6600U and about 8 GiB of RAM. The Milestone 16 test measured from API receipt to a positioned map marker in headless Edge over loopback HTTPS. On Windows 10 build 19045, Node 24.21.0, Core i7-6600U and 8 GiB RAM, all 9,000 positions were observed over 15 minutes. P95 was 731 ms and the maximum was 2,008 ms. The two-second percentile criterion passed. The two tests have different start and end points. Their times cannot be interpreted as a speedup. A physical phone and Wi-Fi link remain unmeasured.
 
 ## Research question and design
 
@@ -82,6 +82,6 @@ Under baseline demand, six zones improved and four lost coverage. University Roa
 
 ## Reproduction and limitations
 
-Run `npm.cmd run evaluate` at the repository root. Open `.local/evaluation/comparison.html` and inspect the companion CSV files and Markdown summary. The [protocol](README.md) explains forecasting, road inputs and assumptions. The [demo](../demo.md) connects those results to the six dashboards.
+Run `npm.cmd run evaluate` at the repository root. Open `.local/evaluation/comparison.html` and inspect the companion CSV files and Markdown summary. The [protocol](../research.md) explains forecasting, road inputs and assumptions. The [demo](../demo.md) connects those results to the six dashboards.
 
 The local fixture contains only synthetic station names, model output, road costs, seeds and policy settings. Replaying it fixes the road matrix and forecast. A new road extract, changed sites or retraining can change results. The intervals are exploratory with no multiple-comparison adjustment. Around half of calls in this deliberately constrained fleet were unserved. The findings do not establish clinical benefit, real travel times or suitability for operational use. Next test additional fleet sizes, alternative demand profiles and zone-level safeguards. Validate installation and recovery on physical devices before making device claims.

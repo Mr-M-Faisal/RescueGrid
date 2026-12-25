@@ -1,1 +1,1 @@
-deploy/aws/*.sh text eol=lf
+deployment/aws/*.sh text eol=lf
