@@ -47,7 +47,7 @@ if (!fs.existsSync(path.join(dir, "ready"))) {
     );
   fs.writeFileSync(path.join(dir, "ready"), image);
 }
-run("docker", "compose", "up", "-d", "routing");
+run("docker", "compose", "--env-file", ".env", "-f", "deployment/docker/docker-compose.yml", "up", "-d", "routing");
 for (let i = 0; i < 30; i++) {
   try {
     const data = await (

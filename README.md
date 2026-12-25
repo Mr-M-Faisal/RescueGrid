@@ -41,8 +41,7 @@ shared/contracts/  Shared roles, validation values and dispatch policy
 database/          Ordered SQL migrations
 ai-engine/         Forecast worker, evaluation and dependencies
 simulation/        Scenarios, algorithms, experiments, fixtures and reports
-deployment/        AWS templates, Nginx and release scripts
-scripts/           Development, routing and research commands
+deployment/        Local and production Compose, AWS, Nginx and startup scripts
 tests/             Unit, integration, browser, performance, research and release tests
 docs/              Guides, research results and internal history
 ```
@@ -71,6 +70,8 @@ With the infrastructure running and development stopped, run `npm.cmd run check`
 Open **Simulation lab** as an administrator or dispatcher to compare fictional calls. Use `npm.cmd run evaluate` for the frozen study or `npm.cmd run test:research` to generate the comparative experiments and verify the offline briefing in Edge. Results stay under `.local`. Read the [research protocol](docs/research.md) and [limitations](docs/research/final-report.md) before interpreting the results.
 
 ## AWS deployment
+
+Run Docker commands from the repository root. The [production Dockerfile](deployment/docker/Dockerfile) and both production Compose files live in [deployment/docker](deployment/docker). See [Docker paths and build commands](docs/deployment/infrastructure.md) for the build context and volume layout.
 
 The [EC2 guide](docs/deployment/ec2.md) describes the single-host Compose configuration, Nginx, TLS, release approvals, backups and monitoring. Review the [private rehearsal](docs/deployment/release.md) before preparing a host. Deployment requires separate configuration and explicit approval.
 

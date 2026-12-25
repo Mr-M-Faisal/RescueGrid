@@ -1,5 +1,37 @@
 # RescueGrid milestone report · 25 December 2026
 
+## Root consolidation · 25 December 2026
+
+The working directory now has 23 entries including four local items. The tracked root has 19. The development Compose file and environment template moved into [deployment/docker](../../deployment/docker). Use the root [npm commands](../development.md) to select the correct file and private environment. Startup and routing live under deployment, with model tooling under ai-engine, experiments under simulation and icon generation under frontend. Dispatch and scenario playback both import simulation algorithms. The [optional Explorer script](../../deployment/scripts/explorer.ps1) was previewed only.
+
+The replacement `.local/venv` passed dependency checks, both Python tests, a local FastAPI health probe and predictions with ten archived models. Five historical test junctions now point there. The former environment and two old pre-merge Next.js caches were removed. The 500-run experiment matched six deterministic research outputs and five evaluation files. Timing and the two timing-dependent briefing formats varied. The offline briefing passed at 360 and 1440 pixels.
+
+The development Compose configuration matched the previous resolved configuration. The isolated test project passed the migration and backup rehearsal, all 41 Node tests, lint, the production frontend build and five HTTPS browser scripts including six roles, tracking, Urdu, draft recovery and manifest checks. These were emulated browser checks. Bash syntax, both workflow files and SSM YAML parsing, three CloudFormation lint checks and the 131-file local deployment package passed.
+
+The full check and both Python tests passed again after removing the old environment. The development supervisor started and stopped successfully. Edge opened the landing page, registration form and driver dashboard. The 50-vehicle smoke test delivered 150 updates with zero errors. Rendering all 150 markers took 2,044 ms at p95 during concurrent builds, exceeding the 2,000 ms limit. The unchanged repeat passed at 1,890 ms. This short run does not establish sustained performance.
+
+Both Docker targets built from the working directory as `root40`. Only the isolated rehearsal copy used `rg-root40` in its two project-name guards. Preflight, both running image IDs, Nginx syntax, HTTPS, WSS, all six sign-ins, dispatch through closure, guest tracking, forecast delivery and mobile admin access passed. Two restores matched 11 migrations, 11 users, two incidents, two reports and one assignment. Database and API restarts passed. Monitoring reported Healthy 1 and exited 1 for BackupFresh 0 without a remote upload. The test stacks were stopped with volumes retained.
+
+Next, allow additional disk space before repeating cold builds and run the sustained marker benchmark on an idle host. Stage matching release assets and images together because the host contract changed. Live AWS, remote Actions, off-site uploads and physical phones remain unverified. No publication or cloud changes were made.
+
+## Earlier root directory cleanup · 25 December 2026
+
+The earlier restructure reached main at `40a7dec`. This follow-up stays local. Production Docker definitions now live in [deployment/docker](../../deployment/docker). The root Compose file still starts development services. The shared Python environment remains at the root. npm uses `.local/npm-cache`. The obsolete apps tree contained only the former Next.js build. Historical reports below retain the paths used at the time.
+
+Offline installation resolved 483 packages. The full check passed lint, 41 Node tests and the production frontend build. Both Python tests and all five HTTPS scripts passed. The six deterministic research outputs and five evaluation files matched the prior run. The comparison covered 29 browser screenshots with no dimension changes. Dynamic content varied.
+
+The normalized production and EC2 Compose configurations matched their predecessors except for the intended Dockerfile location. Bash syntax, workflow and SSM YAML parsing, CloudFormation lint, graph preflight and the 131-file release package passed. Docker's web build check passed. The API build reached image export after its Python and Node checks. Export was stopped because the Windows system drive was nearly full. The fresh web image was deferred. The isolated rehearsal used the previously verified rgref227 images with the updated Compose files, a private loopback certificate and a separate rg-cleanup40 project. Only that test copy pinned the rehearsal guard to its new project name.
+
+The rehearsal passed Nginx syntax, TLS, WSS, six-role sign-in, dispatch through handover, guest tracking and backup restoration. The copy contained 11 migrations, 11 synthetic users, two incidents, two reports and one assignment. The monitor returned Healthy 1 and exited 1 as expected for BackupFresh 0 without an off-site upload. The test containers were stopped with volumes preserved.
+
+### Docker build follow-up
+
+Both [production targets](../deployment/infrastructure.md) built and exported locally with the tag `final40`. An isolated copy of the current source used the earlier line endings where normalized text matched, allowing Docker to reuse dependency layers. The working checkout was unchanged. The test verified both running image IDs, 11 SQL migrations, PWA assets, Nginx syntax, TLS, WSS, access controls, forecasting and a six-role mission through closure. Only the disposable rehearsal copy pinned its preflight and log reader to `rg-final40`.
+
+The local backup restored with matching counts before and after the database restart. Both database and API restart checks passed. The monitor reported Healthy 1 and BackupFresh 0 as expected without an off-site upload. The rehearsal stopped with its volumes preserved. All 21 original volumes and all six originally running container IDs were still present. Docker reclaimed 457.2 MB internally without shrinking its Windows virtual disk.
+
+Next, restore Windows disk headroom before another cold build. The new layout changes the host contract digest. Stage matching assets and images together. Live AWS and remote GitHub Actions remain untested for this change.
+
 ## Local structure review · 25 December 2026
 
 The [pre-merge report](../testing/pre-merge-report.md) records the comparison with 227253e. The final run passed 41 Node and two Python tests, the production build, all five HTTPS scripts, research replay, both container builds, private six-role deployment, restore and same-image rollback. The initial Urdu test import failed and was corrected. Marker timing and reconnect checks failed under concurrent load and passed on repeat. From the actual repository root, the supervisor started with the isolated environment and Compose file. Edge passed the landing page, registration form, driver login and live dashboard checks. The nested startup delay remains unexplained.

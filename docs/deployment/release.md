@@ -1,5 +1,7 @@
 # Private release rehearsal
 
+Run the release scripts from the repository root. They select [production Compose](../../deployment/docker/docker-compose.prod.yml) explicitly. See the [build and mount paths](infrastructure.md) before changing the layout.
+
 RescueGrid is a fictional classroom simulation. No connection to real emergency services exists. The release target is one Docker host and one API replica. A new Compose project named `rescuegrid-production` has a separate PostGIS volume. Never point it at the development volume. The public deployment decision remains with the operator.
 
 ## Prepare the host
@@ -17,7 +19,7 @@ Use a new lowercase tag for each release. Freeze writes first. For upgrades, all
 ```powershell
 node deployment/scripts/deploy.js release rehearsal-1
 node deployment/scripts/deploy.js health
-docker compose -p rescuegrid-production ps
+docker ps --filter label=com.docker.compose.project=rescuegrid-production
 ```
 
 The release builds the Next.js image and the Express image with a local Python forecast worker. It starts the internal services, backs up and verifies an existing schema, then runs the single-use migration job. The job applies SQL, grants and first-time provisioning in a transaction. Runtime containers lack owner and bootstrap secrets. The proxy routes the PWA, API and Socket.IO on one HTTPS origin. Release history is appended to `.local/production/history.log` only after the checks pass. A failed health probe exits nonzero and needs operator review. A failed release can leave updated containers running. There is no automatic data downgrade.

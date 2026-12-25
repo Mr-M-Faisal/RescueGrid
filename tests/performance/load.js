@@ -43,7 +43,7 @@ const login = async (email) =>
   (await request("/login", { email, password: env.DEMO_PASSWORD })).token;
 await pool.query("CREATE DATABASE " + database);
 try {
-  execFileSync(process.execPath, ["scripts/manage.js", "seed"], { env });
+  execFileSync(process.execPath, ["deployment/scripts/manage.js", "seed"], { env });
   await db.connect();
   const password = await hash(env.DEMO_PASSWORD);
   for (const u of units)

@@ -1,5 +1,5 @@
 .env*
-!.env.example
+!deployment/docker/development.env.example
 *.pem
 *.key
 *.pfx
@@ -15,6 +15,9 @@
 *credentials*
 *secret*
 .npm-cache/
+.npm/
+.cache/
+.eslintcache
 .local/
 node_modules/
 .next/

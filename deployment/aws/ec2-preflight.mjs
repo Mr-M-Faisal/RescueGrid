@@ -26,7 +26,7 @@ export function preflight(local=false){
  }
  const run=(...args)=>execFileSync("docker",args,{encoding:"utf8"}).trim();
  if(!/^linux\/(amd64|x86_64)$/.test(run("info","--format","{{.OSType}}/{{.Architecture}}")))throw Error("Expected Docker Linux amd64");
- run("compose","--env-file",dir+"settings.env","-f","docker-compose.prod.yml","-f","docker-compose.ec2.yml","config","--quiet");
+ run("compose","--env-file",dir+"settings.env","-f","deployment/docker/docker-compose.prod.yml","-f","deployment/docker/docker-compose.ec2.yml","config","--quiet");
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
  process.env.RG_TAG="preflight";

@@ -1,13 +1,13 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { standbyExample } from "../simulation/experiments/rehearsal.js";
-import { dispatchPolicy } from "../shared/contracts/index.js";
+import { standbyExample } from "../../simulation/experiments/rehearsal.js";
+import { dispatchPolicy } from "../../shared/contracts/index.js";
 import {
   digest,
   experiment,
   pairsFor,
-} from "../simulation/experiments/experiments.js";
+} from "../../simulation/experiments/experiments.js";
 const read = (path) =>
-  readFile(new URL("../simulation/" + path, import.meta.url), "utf8");
+  readFile(new URL("../../simulation/" + path, import.meta.url), "utf8");
 const inputs = JSON.parse(await read("fixtures/faisalabad.json"));
 if (
   digest(inputs) !==
@@ -17,7 +17,7 @@ if (
     "Study input changed. Review the protocol before updating the pin.",
   );
 const { evidence, runs, traces, timings } = experiment(inputs);
-const output = new URL("../.local/research/", import.meta.url);
+const output = new URL("../../.local/research/", import.meta.url);
 await mkdir(output, { recursive: true });
 const save = (name, data) => writeFile(new URL(name, output), data);
 async function csv(name, rows) {

@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { z } from "zod";
-import { pool, transaction } from "../config/db.js";
+import { hosted, pool, transaction } from "../config/db.js";
 import { audit } from "./coordination.js";
 import { locations } from "../../../simulation/algorithms/replay.js";
 
@@ -34,8 +34,8 @@ const fields = "id,seed,created_at,snapshot";
 async function train(seed, fail) {
   const python =
     process.platform === "win32"
-      ? ".venv/Scripts/python.exe"
-      : ".venv/bin/python";
+      ? ".local/venv/Scripts/python.exe"
+      : hosted ? ".venv/bin/python" : ".local/venv/bin/python";
   try {
     const { stdout } = await run(
       python,

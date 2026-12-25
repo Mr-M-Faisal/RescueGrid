@@ -76,7 +76,7 @@ cd ~/rescuegrid
 export PATH="$HOME/.local/bin:$PATH"
 node deployment/scripts/deploy.js release aws-01 --local-probe
 node deployment/scripts/deploy.js health --local-probe
-RG_TAG=aws-01 docker compose -f docker-compose.prod.yml --env-file .local/production/settings.env config --quiet
+RG_TAG=aws-01 docker compose -f deployment/docker/docker-compose.prod.yml --env-file .local/production/settings.env config --quiet
 sudo certbot renew --dry-run
 ```
 

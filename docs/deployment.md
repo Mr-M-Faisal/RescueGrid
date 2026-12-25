@@ -21,7 +21,7 @@ Use a trusted private test network. Only the demonstration process needs a priva
 
 ```powershell
 npm.cmd run stop
-docker compose --profile roads up -d --wait
+docker compose --env-file .env -f deployment/docker/docker-compose.yml --profile roads up -d --wait
 npm.cmd run db:migrate
 npm.cmd run build
 $env:RG_HOST = "192.168.1.25"
@@ -31,7 +31,7 @@ npm.cmd run secure
 3. Visit `https://192.168.1.25:3443/api/health/ready` and then `https://192.168.1.25:3443/` on both devices using the chosen address. Check PostGIS and Redis readiness and a valid certificate with no browser warning. If LAN access is blocked, check the private network policy with the network owner. Do not disable the firewall or bypass certificate warnings.
 4. Confirm live updates and downloads on that origin. Use Ctrl+C in the secure process terminal to stop it. The default without RG_HOST is 127.0.0.1. Missing TLS files, expired certificates, mismatched IPs and unsupported bind addresses prevent startup.
 
-Optional research work uses a workspace .venv and ai-engine/requirements.txt when needed. No model or map downloads are part of setup.
+Optional research work uses a workspace .local/venv and ai-engine/requirements.txt when needed. No model or map downloads are part of setup.
 
 ## Local routing
 
@@ -43,7 +43,7 @@ The [OSRM route API](https://project-osrm.org/docs/v5.24.0/api/) is queried loca
 
 ## Forecasting environment
 
-Use npm.cmd run forecast:setup from the project root on Windows with 64-bit Python 3.14. The first installation downloads binary packages listed in ai-engine/forecast.txt into a local virtual environment. The package cache is under .local/pip. Run .venv\Scripts\python.exe -m pip check to verify dependencies.
+Use npm.cmd run forecast:setup from the project root on Windows with 64-bit Python 3.14. The first installation downloads binary packages listed in ai-engine/forecast.txt into a local virtual environment. The package cache is under .local/pip. Run .local\venv\Scripts\python.exe -m pip check to verify dependencies.
 
 Express invokes the isolated worker with a seed and zone count. A single training process runs at a time with a 60-second timeout. This local configuration needs no FastAPI listener, GPU, pretrained model file, OSRM or network access during training. Past snapshots can be viewed while training is unavailable. Keep the environment, package cache and database outside source control.
 

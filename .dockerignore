@@ -17,6 +17,7 @@
 !frontend/public/sw.js
 !shared/contracts/index.js
 !simulation/**/*.js
+simulation/scripts/
 !simulation/scenarios/scenario.py
 !simulation/fixtures/*.json
 !ai-engine/demand.py
@@ -27,5 +28,12 @@
 **/.env*
 **/node_modules
 **/.next
+**/.local
+**/.venv
+**/.npm-cache
+**/__pycache__
+**/*.log
+**/coverage
+**/test-results
 **/*secret*
 **/*credential*

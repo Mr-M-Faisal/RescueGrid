@@ -4,7 +4,9 @@ Use a private working directory. Keep the repository root as the working directo
 
 ## Development
 
-Run `npm.cmd run infra:up` with Docker Desktop running. If the root environment file is missing, this command uses [.env.example](../.env.example) to create it and fills the password fields with independent random values. It leaves an existing file unchanged.
+The project setting in `.npmrc` stores downloads under `.local/npm-cache`. Run `npm.cmd config get cache` from the root to check the effective path. The API and research tools use the same shared `.local/venv`. Keep it in place when moving caches.
+
+Run `npm.cmd run infra:up` with Docker Desktop running. If the root environment file is missing, this command uses [development.env.example](../deployment/docker/development.env.example) to create it and fills the password fields with independent random values. It leaves an existing file unchanged.
 
 | Setting | Purpose |
 |---|---|

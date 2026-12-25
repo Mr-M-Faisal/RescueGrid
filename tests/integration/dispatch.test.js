@@ -32,7 +32,7 @@ test("PostGIS dispatch and recovery", { timeout: dispatchDeadline }, async (t) =
     await pool.end();
   });
   const seed = () =>
-    execFileSync(process.execPath, ["scripts/manage.js", "seed"], { env });
+    execFileSync(process.execPath, ["deployment/scripts/manage.js", "seed"], { env });
   seed();
   seed();
   const alternate = new pg.Client({

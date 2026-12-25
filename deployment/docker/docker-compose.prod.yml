@@ -39,7 +39,7 @@ services:
     <<: *service
     image: osrm/osrm-backend:v5.25.0@sha256:bdfa60e64ae1376bff6ff5605991be50600132a27469a4a9e77c23afd3a6d555
     networks: [backend]
-    volumes: ["./.local/routing:/data:ro"]
+    volumes: ["../../.local/routing:/data:ro"]
     command: ["osrm-routed","--algorithm","ch","--threads","2","--verbosity","WARNING","/data/city.osrm"]
     logging: {driver: none}
   migrate:
@@ -55,7 +55,7 @@ services:
     stop_grace_period: 80s
     image: rescuegrid-api:${RG_TAG:?release required}
     pull_policy: never
-    build: {context: ., target: api, args: {RG_TAG: "${RG_TAG}"}}
+    build: {context: ../.., dockerfile: deployment/docker/Dockerfile, target: api, args: {RG_TAG: "${RG_TAG}"}}
     cap_drop: [ALL]
     read_only: true
     tmpfs: [/tmp]
@@ -75,7 +75,7 @@ services:
     <<: *service
     image: rescuegrid-web:${RG_TAG:?release required}
     pull_policy: never
-    build: {context: ., target: web, args: {RG_TAG: "${RG_TAG}"}}
+    build: {context: ../.., dockerfile: deployment/docker/Dockerfile, target: web, args: {RG_TAG: "${RG_TAG}"}}
     networks: [edge]
     cap_drop: [ALL]
     healthcheck:
@@ -90,8 +90,8 @@ services:
       RG_HOST: ${RG_HOST:?host required}
       NGINX_ENVSUBST_FILTER: ^RG_HOST$
     volumes:
-      - ./deployment/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
-      - ./.local/tls:/etc/nginx/tls:ro
+      - ../nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ../../.local/tls:/etc/nginx/tls:ro
     depends_on:
       web: {condition: service_healthy}
       api: {condition: service_healthy}
@@ -101,7 +101,7 @@ networks:
 volumes:
   postgres:
 secrets:
-  owner: {file: ./.local/production/owner}
-  runtime: {file: ./.local/production/runtime}
-  cache: {file: ./.local/production/cache}
-  bootstrap: {file: ./.local/production/bootstrap}
+  owner: {file: ../../.local/production/owner}
+  runtime: {file: ../../.local/production/runtime}
+  cache: {file: ../../.local/production/cache}
+  bootstrap: {file: ../../.local/production/bootstrap}

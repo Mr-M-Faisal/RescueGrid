@@ -16,8 +16,8 @@ $settings='.local/production/settings.env'
 (Get-Content -Raw $settings).Replace('8443','9419') | Set-Content -Encoding ascii $settings
 node deployment/scripts/graph.js | Set-Content -Encoding ascii .local/production/graph.sha256
 node deployment/aws/ec2-preflight.mjs --rehearse
-docker build --target api --build-arg RG_TAG=m19a -t rescuegrid-api:m19a .
-docker build --target web --build-arg RG_TAG=m19a -t rescuegrid-web:m19a .
+docker build -f deployment/docker/Dockerfile --target api --build-arg RG_TAG=m19a -t rescuegrid-api:m19a .
+docker build -f deployment/docker/Dockerfile --target web --build-arg RG_TAG=m19a -t rescuegrid-web:m19a .
 node deployment/scripts/deploy.js promote m19a --ec2
 node tests/deployment/presentation.js
 ```
@@ -46,7 +46,7 @@ $env:TEST_FORECAST = '1'
 $env:NEXT_TELEMETRY_DISABLED = '1'
 npm.cmd run check &&
   npm.cmd run test:https &&
-  .venv/Scripts/python.exe -B ai-engine/test_demand.py &&
+  .local/venv/Scripts/python.exe -B ai-engine/test_demand.py &&
   npm.cmd run research:models &&
   npm.cmd run evaluate &&
   npm.cmd run test:research &&
@@ -100,7 +100,7 @@ The HTTPS test uses a private guest tab to complete the Fire rehearsal. Edge als
 Use Windows PowerShell, Docker Desktop, Edge and Git for Windows. Follow the [setup instructions](../README.md) including `npm.cmd run setup`, `npm.cmd run routing:setup` and `npm.cmd run forecast:setup` on a fresh checkout. Stop other RescueGrid servers before building. Keep port 3443 free.
 
 ```powershell
-docker compose --profile roads up -d --wait
+docker compose --env-file .env -f deployment/docker/docker-compose.yml --profile roads up -d --wait
 $env:TEST_ROADS = "1"
 $env:TEST_FORECAST = "1"
 npm.cmd run check
@@ -155,7 +155,7 @@ Prepare forecasting and routing first. Run these from Windows PowerShell with Co
 
 ```powershell
 npm.cmd run forecast:setup
-.\.venv\Scripts\python.exe -B ai-engine/test_demand.py
+.\.local\venv\Scripts\python.exe -B ai-engine/test_demand.py
 $env:TEST_FORECAST='1'
 $env:TEST_ROADS='1'
 npm.cmd run check

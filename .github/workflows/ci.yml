@@ -22,13 +22,13 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: npm ci --no-audit --no-fund
-      - run: node scripts/manage.js up
+      - run: node deployment/scripts/manage.js up
       - run: npm run check
       - name: Validate release assets
         run: |
           bash -n deployment/aws/ec2-setup.sh
           bash -n deployment/aws/setup.sh
           bash -n deployment/aws/renew.sh
-          RG_TAG=ci RG_HOST=127.0.0.1 docker compose -f docker-compose.prod.yml -f docker-compose.ec2.yml config --quiet
-          docker build --target api --build-arg RG_TAG=ci -t rescuegrid-api:ci .
-          docker build --target web --build-arg RG_TAG=ci -t rescuegrid-web:ci .
+          RG_TAG=ci RG_HOST=127.0.0.1 docker compose -f deployment/docker/docker-compose.prod.yml -f deployment/docker/docker-compose.ec2.yml config --quiet
+          docker build -f deployment/docker/Dockerfile --target api --build-arg RG_TAG=ci -t rescuegrid-api:ci .
+          docker build -f deployment/docker/Dockerfile --target web --build-arg RG_TAG=ci -t rescuegrid-web:ci .

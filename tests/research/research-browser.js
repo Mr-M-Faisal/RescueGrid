@@ -12,7 +12,7 @@ const artifacts = [
 ];
 const read = (file) => readFileSync(".local/research/" + file);
 const first = artifacts.map(read);
-execFileSync(process.execPath, ["scripts/research.js"]);
+execFileSync(process.execPath, ["simulation/scripts/research.js"]);
 artifacts.forEach((file, i) =>
   assert.ok(read(file).equals(first[i]), file + " changed on replay"),
 );

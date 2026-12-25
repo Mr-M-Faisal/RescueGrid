@@ -5,7 +5,7 @@ umask 077
 domain=${1:?Supply a DNS hostname}
 address=${2:?Supply the DnsARecord IPv4 address from CloudFormation}
 [[ $(id -un) == ubuntu && $(id -u) == 1000 && $(uname -m) == x86_64 ]]
-[[ -f docker-compose.prod.yml && -s .local/routing/city.osrm.hsgr ]]
+[[ -f deployment/docker/docker-compose.prod.yml && -s .local/routing/city.osrm.hsgr ]]
 [[ $domain =~ ^([a-z0-9][a-z0-9-]*\.)+[a-z]{2,63}$ ]]
 [[ $address =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]
 check_dns() {

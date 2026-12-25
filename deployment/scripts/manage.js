@@ -1,16 +1,16 @@
-import { migrate } from "../deployment/scripts/migrations.js";
+import { migrate } from "./migrations.js";
 import fs from "node:fs";
 import { spawn, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 const mode = process.argv[2];
 const docker = (...args) =>
-  execFileSync("docker", ["compose", ...args], { stdio: "inherit" });
+  execFileSync("docker", ["compose", "--env-file", ".env", "-f", "deployment/docker/docker-compose.yml", ...args], { stdio: "inherit" });
 function initialize() {
   if (!fs.existsSync(".env"))
     fs.writeFileSync(
       ".env",
       fs
-        .readFileSync(".env.example", "utf8")
+        .readFileSync("deployment/docker/development.env.example", "utf8")
         .replace(
           /PASSWORD=$/gm,
           () => "PASSWORD=" + randomBytes(18).toString("hex"),
@@ -19,14 +19,14 @@ function initialize() {
     );
 }
 async function database(seed) {
-  const { pool, transaction, hash } = await import("../backend/src/config/db.js");
-  const { roles } = await import("../shared/contracts/index.js");
+  const { pool, transaction, hash } = await import("../../backend/src/config/db.js");
+  const { roles } = await import("../../shared/contracts/index.js");
   try {
     await transaction(async (db) => {
       await migrate(db);
       if (!seed) return;
       const { register, hospitalOrg } =
-        await import("../backend/src/routes/allocation.js");
+        await import("../../backend/src/routes/allocation.js");
       if (!process.env.DEMO_PASSWORD) throw Error("Set DEMO_PASSWORD in .env");
       for (const role of Object.keys(roles)) {
         const email = role + "@rescuegrid.test";

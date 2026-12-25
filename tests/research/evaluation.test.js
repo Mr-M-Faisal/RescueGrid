@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 test("Frozen study replays all paired scenarios and reproduces reported effects", () => {
   const verify = () =>
-    execFileSync(process.execPath, ["scripts/evaluate.js", "--verify"], {
+    execFileSync(process.execPath, ["simulation/scripts/evaluate.js", "--verify"], {
       encoding: "utf8",
     });
   const first = verify();

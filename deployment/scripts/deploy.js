@@ -118,7 +118,7 @@ else {
     throw Error("Specify a release tag");
   const ec2 = process.argv.includes("--ec2");
   if(action==="promote" && !ec2) throw Error("Promotion requires EC2 settings");
-  const overlay=ec2?["-f","docker-compose.ec2.yml"]:[];
+  const overlay=ec2?["-f","deployment/docker/docker-compose.ec2.yml"]:[];
   const options = {
     stdio: "inherit",
     env: { ...process.env, ...env, RG_SUFFIX: suffix, RG_TAG: tag },
@@ -131,7 +131,7 @@ else {
         "--env-file",
         settings,
         "-f",
-        "docker-compose.prod.yml",
+        "deployment/docker/docker-compose.prod.yml",
         ...overlay,
         ...args,
       ],
@@ -170,7 +170,7 @@ else {
           "--env-file",
           settings,
           "-f",
-          "docker-compose.prod.yml",
+          "deployment/docker/docker-compose.prod.yml",
           "exec",
           "-T",
           "db",

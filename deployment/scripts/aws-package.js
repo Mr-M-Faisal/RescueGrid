@@ -15,11 +15,11 @@ const files = tracked.filter((f) =>
   ),
 );
 files.push(
-  "Dockerfile",
+  "deployment/docker/Dockerfile",
   ".dockerignore",
   "package.json",
   "package-lock.json",
-  "docker-compose.prod.yml",
+  "deployment/docker/docker-compose.prod.yml",
   "deployment/nginx/default.conf.template",
   "deployment/aws/setup.sh",
   "deployment/aws/renew.sh",
@@ -28,7 +28,7 @@ files.push(
   "deployment/scripts/migrations.js",
   "deployment/scripts/provision.js",
 );
-files.push("docker-compose.ec2.yml", "deployment/aws/ec2-setup.sh","deployment/aws/ec2-preflight.mjs",...["monitor","backup"].flatMap(k=>["timer","service"].map(ext=>"deployment/aws/rescuegrid-"+k+"."+ext)),...["cloudpulse","contract","graph","monitor","release-ec2","presentation","backup-offsite"].map(k=>"deployment/scripts/"+k+".js"),...graphNames.map(n=>".local/routing/"+n));
+files.push("deployment/docker/docker-compose.ec2.yml", "deployment/aws/ec2-setup.sh","deployment/aws/ec2-preflight.mjs",...["monitor","backup"].flatMap(k=>["timer","service"].map(ext=>"deployment/aws/rescuegrid-"+k+"."+ext)),...["cloudpulse","contract","graph","monitor","release-ec2","presentation","backup-offsite"].map(k=>"deployment/scripts/"+k+".js"),...graphNames.map(n=>".local/routing/"+n));
 const graphHash=fingerprint();
 // Check the bytes being transferred, including local uncommitted edits.
 const sensitive = [];

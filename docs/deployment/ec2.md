@@ -23,7 +23,7 @@ flowchart LR
     CP[Optional CloudPulse monitors] -. HTTPS .-> Edge
 ```
 
-One amd64 Ubuntu 24.04 LTS machine runs docker-compose.prod.yml plus docker-compose.ec2.yml. Keep the host single-replica. The default t3.medium has two vCPUs and 4 GiB. Choose t3.large for more memory. Start with 40 GB encrypted gp3. See the [dated audit budget](../internal/deployment-audit/08-AWS-Cost-Estimation.md) and confirm current pricing, custom metric and alarm charges, backup growth and account quotas before any paid action. Set spend alerts and a retirement date. This remains a single point of failure.
+One amd64 Ubuntu 24.04 LTS machine runs deployment/docker/docker-compose.prod.yml plus deployment/docker/docker-compose.ec2.yml. Keep the host single-replica. The default t3.medium has two vCPUs and 4 GiB. Choose t3.large for more memory. Start with 40 GB encrypted gp3. See the [dated audit budget](../internal/deployment-audit/08-AWS-Cost-Estimation.md) and confirm current pricing, custom metric and alarm charges, backup growth and account quotas before any paid action. Set spend alerts and a retirement date. This remains a single point of failure.
 
 ## Before any cloud action
 

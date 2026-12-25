@@ -1,21 +1,21 @@
-import { renderReport } from "../simulation/reports/report.js";
+import { renderReport } from "../../simulation/reports/report.js";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { policies, study, scenario } from "../simulation/experiments/study.js";
-import { reportConditions } from "../shared/contracts/index.js";
+import { policies, study, scenario } from "../../simulation/experiments/study.js";
+import { reportConditions } from "../../shared/contracts/index.js";
 
 const file = new URL(
-  "../simulation/fixtures/faisalabad.json",
+  "../../simulation/fixtures/faisalabad.json",
   import.meta.url,
 );
 const inputs = JSON.parse(readFileSync(file, "utf8"));
 const digest = createHash("sha256")
   .update(JSON.stringify(inputs))
   .digest("hex");
-const out = fileURLToPath(new URL("../.local/evaluation/", import.meta.url));
+const out = fileURLToPath(new URL("../../.local/evaluation/", import.meta.url));
 const rows = [],
   runs = [],
   zoneRows = [];

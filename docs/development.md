@@ -2,6 +2,8 @@
 
 ## Run in Windows PowerShell
 
+Keep the working directory at the repository root. The npm scripts select deployment/docker/docker-compose.yml and the root .env explicitly. Production definitions are [configured separately](deployment/infrastructure.md).
+
 Start Docker Desktop, wait for Linux containers to be ready and run the following commands. On a fresh checkout run setup once. It generates random local passwords when .env is missing. If you manually created .env, fill in the empty values first.
 
 ```powershell
@@ -15,6 +17,19 @@ npm.cmd run dev
 Before sharing the screen, look up the generated demo password privately in the local environment file. Do not show credentials, personal information or tracking links on the projector. For the full verification sequence see [release checks](./testing.md#release-checks).
 
 Open [RescueGrid](http://127.0.0.1:3000) using the exact host shown. The [readiness endpoint](http://127.0.0.1:4000/health/ready) checks both stores. On subsequent runs just use npm.cmd run dev from this directory. Using npm.cmd also works when PowerShell blocks npm.ps1.
+
+Use `npm.cmd run infra:up` and `npm.cmd run infra:down` for infrastructure. Bare `docker compose` at the root no longer discovers the development file. To inspect services directly, use `docker compose --env-file .env -f deployment/docker/docker-compose.yml ps`.
+
+The optional FastAPI research service shares the forecasting environment. After `forecast:setup`, install its separate requirements and start it locally if needed.
+
+```powershell
+.\.local\venv\Scripts\python.exe -m pip install --cache-dir .local/pip -r ai-engine/requirements.txt
+.\.local\venv\Scripts\python.exe -m uvicorn main:app --app-dir ai-engine --host 127.0.0.1
+```
+
+### Optional Windows Explorer view
+
+Preview with `.\deployment\scripts\explorer.ps1 -WhatIf`. Omit `-WhatIf` to hide only visible `node_modules`, `.local` and `.git` folders. Run `.\deployment\scripts\explorer.ps1 -Undo` to restore the folders the script hid. It records their names under `%LOCALAPPDATA%\RescueGrid` for this checkout. Explorer can still display them when **Hidden items** is enabled. Visibility provides no access protection.
 
 ## Accounts and access
 
@@ -134,7 +149,7 @@ All six roles have dedicated controls or read-only views. To install, use the do
 | npm.cmd run | Purpose |
 |---|---|
 | setup | Create missing .env, install locked local dependencies, wait for Compose, apply migrations and insert missing demo accounts |
-| forecast:setup | Prepare the optional local forecasting worker in .venv |
+| forecast:setup | Prepare the optional local forecasting worker in .local/venv |
 | routing:setup | Prepare the local road network and verify a positive OSRM route |
 | dev | Start or reuse infrastructure, migrate, seed and supervise the API and Next.js together |
 | dev:web | Next development server only on 3000 |
@@ -150,4 +165,4 @@ All six roles have dedicated controls or read-only views. To install, use the do
 | test:https | Run the [isolated HTTPS browser workflow](./testing.md#https-workflow) after building |
 | stop | Stop processes launched by dev. Infrastructure stays available |
 
-Use Ctrl+C to end foreground development. Pause dependencies with `docker compose --profile roads stop` to keep the containers and volumes. Express starts short-lived Python workers on demand. No additional web service is required.
+Use Ctrl+C to end foreground development. Pause dependencies with `docker compose --env-file .env -f deployment/docker/docker-compose.yml --profile roads stop` to keep the containers and volumes. Express starts short-lived Python workers on demand. No additional web service is required.

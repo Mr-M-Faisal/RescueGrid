@@ -10,9 +10,9 @@ const compose = production
       "--env-file",
       ".local/production/settings.env",
       "-f",
-      "docker-compose.prod.yml",
+      "deployment/docker/docker-compose.prod.yml",
     ]
-  : [];
+  : ["--env-file", ".env", "-f", "deployment/docker/docker-compose.yml"];
 const { POSTGRES_USER: user, POSTGRES_DB: source } = production
   ? { POSTGRES_USER: "rg_owner", POSTGRES_DB: "rescuegrid" }
   : parseEnv(fs.readFileSync(".env", "utf8"));
@@ -87,7 +87,7 @@ console.log(
   before,
 );
 if (!production && process.argv.includes("--rehearse")) {
-  execFileSync(process.execPath, ["scripts/manage.js", "migrate"], {
+  execFileSync(process.execPath, ["deployment/scripts/manage.js", "migrate"], {
     env: { ...process.env, POSTGRES_DB: clone },
     stdio: "inherit",
   });

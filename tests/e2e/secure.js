@@ -20,7 +20,7 @@ const env = {
 let server;
 await pool.query("CREATE DATABASE " + database);
 try {
-  execFileSync(process.execPath, ["scripts/manage.js", "seed"], { env });
+  execFileSync(process.execPath, ["deployment/scripts/manage.js", "seed"], { env });
   server = fork("backend/src/server.js", ["--secure"], { env, silent: true });
   server.stdout.resume();
   server.stderr.pipe(process.stderr);

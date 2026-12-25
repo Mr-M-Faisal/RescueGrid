@@ -41,7 +41,7 @@ jobs:
           set -euo pipefail
           contract=$(node deployment/scripts/contract.js)
           for service in api web; do
-            docker build --target "$service" --build-arg RG_TAG="$GITHUB_SHA" --label "org.rescuegrid.contract=$contract" -t "rescuegrid-$service:$GITHUB_SHA" .
+            docker build -f deployment/docker/Dockerfile --target "$service" --build-arg RG_TAG="$GITHUB_SHA" --label "org.rescuegrid.contract=$contract" -t "rescuegrid-$service:$GITHUB_SHA" .
           done
       - uses: aws-actions/configure-aws-credentials@56679e1868ea189f7c467cc2e6a5aa126e4a9ec4
         with:
